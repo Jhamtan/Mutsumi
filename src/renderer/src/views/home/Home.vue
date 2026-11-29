@@ -5,14 +5,9 @@ import avatarUrl from '@renderer/assets/0.jpg'
 
 const i18nStore = useI18nStore()
 const userStore = useUserStore()
-const router = useRouter()
 
 const user = computed(() => userStore.currentUser)
 const greeting = computed(() => i18nStore.t.home.greeting.replace('{name}', user.value?.name ?? ''))
-
-function goWrite() {
-  router.push('/notebooks')
-}
 </script>
 
 <template>
@@ -54,21 +49,6 @@ function goWrite() {
           {{ i18nStore.t.home.note }}
         </p>
       </div>
-
-      <section class="home-cta-card flex flex-col justify-center rounded-3xl p-9">
-        <span
-          class="mb-4 inline-flex h-12 w-12 items-center justify-center rounded-[15px] bg-white/75 text-[22px] text-brand-700"
-          aria-hidden="true"
-        >
-          <span class="i-ep-edit-pen"></span>
-        </span>
-        <h2 class="text-2xl font-semibold tracking-[-0.03em]">{{ i18nStore.t.home.cta }}</h2>
-        <p class="mt-1.5 text-[13px] text-ink-muted">{{ i18nStore.t.home.ctaHint }}</p>
-        <button type="button" class="btn-primary mt-6 max-w-[220px]" @click="goWrite">
-          {{ i18nStore.t.home.cta }}
-          <span class="i-ep-right" aria-hidden="true"></span>
-        </button>
-      </section>
     </div>
   </div>
 </template>
@@ -81,11 +61,7 @@ function goWrite() {
 }
 
 .home-shell {
-  display: grid;
-  max-width: 1040px;
-  grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
-  align-items: stretch;
-  gap: 24px;
+  max-width: 520px;
   margin: 0 auto;
 }
 
@@ -100,17 +76,9 @@ function goWrite() {
   box-shadow: 0 10px 22px -12px rgb(45 98 158 / 45%);
 }
 
-.home-cta-card {
-  background: linear-gradient(150deg, #e1f5e9 0%, #edf8f5 45%, #e1eefc 100%);
-}
-
 @media (max-width: 860px) {
   .home-page {
     padding: 24px;
-  }
-
-  .home-shell {
-    grid-template-columns: 1fr;
   }
 }
 </style>

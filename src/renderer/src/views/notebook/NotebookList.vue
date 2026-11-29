@@ -272,7 +272,7 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-else-if="notebooks.length === 0" class="empty-state max-w-[1040px]">
+    <div v-else-if="notebooks.length === 0" class="empty-state mx-auto max-w-[1040px]">
       <span class="empty-icon" aria-hidden="true"><span class="i-ep-notebook"></span></span>
       <p class="empty-title">{{ i18nStore.t.notebook.empty }}</p>
       <p class="empty-hint">{{ i18nStore.t.notebook.emptyHint }}</p>

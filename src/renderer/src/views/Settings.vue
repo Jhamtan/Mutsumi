@@ -5,11 +5,9 @@ import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatDate } from '@renderer/utils/date'
 import type { CloseAction, UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
 
-const router = useRouter()
 const i18nStore = useI18nStore()
 const userStore = useUserStore()
 const operations = useSessionOperation()
-const loggingOut = ref(false)
 
 const user = computed(() => userStore.currentUser)
 
@@ -99,32 +97,11 @@ function saveCloseAction(value: unknown) {
   const operation = operations.capture()
   void operation.call(() => window.api.setCloseBehavior({ action: value })).catch(() => undefined)
 }
-
-const handleLogout = async () => {
-  if (loggingOut.value) return
-  const attempt = userStore.beginLogout()
-  if (attempt === undefined) return
-  loggingOut.value = true
-  try {
-    const response = await window.api.logout()
-    if (!response.success) {
-      if (userStore.failLogout(attempt)) ElMessage.error('Logout failed')
-      return
-    }
-    if (!userStore.completeLogout(attempt)) return
-    ElMessage.success(i18nStore.t.nav.logoutSuccess)
-    await router.replace('/login')
-  } catch {
-    if (userStore.failLogout(attempt)) ElMessage.error('Logout failed')
-  } finally {
-    loggingOut.value = false
-  }
-}
 </script>
 
 <template>
   <div class="page-container">
-    <div class="mx-auto grid max-w-[720px] gap-[18px]">
+    <div class="mx-auto grid max-w-[960px] items-start gap-[18px] md:grid-cols-2">
       <section class="app-surface rounded-[18px] p-6">
         <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.account }}</h2>
         <dl class="m-0 grid gap-1">
@@ -152,46 +129,49 @@ const handleLogout = async () => {
       </section>
 
       <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.language }}</h2>
-        <div class="flex items-center justify-between gap-4">
-          <span class="text-sm font-semibold">{{
-            i18nStore.locale === 'zh' ? '中文' : 'English'
-          }}</span>
+        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.preferences }}</h2>
+        <div class="flex items-center justify-between gap-4 py-1">
+          <span class="text-sm font-semibold">{{ i18nStore.t.settings.language }}</span>
           <button type="button" class="locale-button" @click="i18nStore.toggleLocale()">
             <span class="i-carbon-language text-base" aria-hidden="true"></span>
             {{ i18nStore.t.common.switchLanguage }}
           </button>
         </div>
+        <div class="border-t border-[#eef5f3]"></div>
+        <div class="flex items-center justify-between gap-4 py-1">
+          <span class="text-sm font-semibold">{{ i18nStore.t.settings.closeBehavior }}</span>
+          <el-radio-group v-model="closeAction" @change="saveCloseAction">
+            <el-radio value="tray">{{ i18nStore.t.close.tray }}</el-radio>
+            <el-radio value="quit">{{ i18nStore.t.close.quit }}</el-radio>
+          </el-radio-group>
+        </div>
       </section>
 
       <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.closeBehavior }}</h2>
-        <el-radio-group v-model="closeAction" @change="saveCloseAction">
-          <el-radio value="tray">{{ i18nStore.t.close.tray }}</el-radio>
-          <el-radio value="quit">{{ i18nStore.t.close.quit }}</el-radio>
-        </el-radio-group>
-      </section>
-
-      <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.about }}</h2>
-        <dl class="m-0 grid gap-1">
-          <div
-            class="flex min-w-0 items-center justify-between gap-4 border-b border-[#eef5f3] py-2.5 last:border-b-0"
-          >
-            <dt class="shrink-0 text-xs text-ink-soft">{{ i18nStore.t.settings.version }}</dt>
-            <dd class="m-0 text-[13px] font-medium">{{ appInfo.version }}</dd>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <h2 class="m-0 text-[15px] font-semibold">{{ i18nStore.t.settings.about }}</h2>
+          <div class="flex flex-wrap items-center gap-2">
+            <span
+              v-if="appInfo.version"
+              class="inline-flex items-center rounded-full border border-solid border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700"
+            >
+              v{{ appInfo.version }}
+            </span>
+            <span
+              class="inline-flex items-center rounded-full border border-solid border-[#e3efee] bg-[#f8fbfa] px-2.5 py-1 text-xs font-semibold text-ink-muted"
+            >
+              GPL-3.0
+            </span>
+            <a class="text-link" :href="appInfo.repoUrl" target="_blank" rel="noreferrer">
+              <span class="i-ep-link" aria-hidden="true"></span>
+              {{ i18nStore.t.settings.repo }}
+            </a>
           </div>
-          <div class="flex min-w-0 items-center justify-between gap-4 py-2.5">
-            <dt class="shrink-0 text-xs text-ink-soft">{{ i18nStore.t.settings.repo }}</dt>
-            <dd class="m-0 min-w-0 truncate text-[13px] font-medium">
-              <a class="text-link" :href="appInfo.repoUrl" target="_blank" rel="noreferrer">
-                {{ appInfo.repoUrl }}
-              </a>
-            </dd>
-          </div>
-        </dl>
+        </div>
 
-        <div class="mt-3 flex items-center justify-between gap-4 border-t border-[#eef5f3] pt-4">
+        <div
+          class="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#eef5f3] pt-4"
+        >
           <div class="flex min-w-0 items-center gap-2">
             <span
               v-if="updateStatus.state === 'downloading'"
@@ -200,56 +180,43 @@ const handleLogout = async () => {
             ></span>
             <span class="min-w-0 truncate text-[13px] text-ink-muted">{{ statusText }}</span>
           </div>
-          <button
-            v-if="updateStatus.state === 'downloaded'"
-            type="button"
-            class="btn-primary shrink-0"
-            @click="handleInstallUpdate"
-          >
-            {{ i18nStore.t.settings.restartInstall }}
-          </button>
-          <button
-            v-else
-            type="button"
-            class="btn-secondary shrink-0"
-            :disabled="checkingUpdate"
-            @click="handleCheckUpdate"
-          >
-            <span class="i-ep-refresh text-base" aria-hidden="true"></span>
-            {{ checkingUpdate ? i18nStore.t.settings.checking : i18nStore.t.settings.checkUpdate }}
-          </button>
-        </div>
-
-        <div class="mt-4 flex items-center justify-between gap-4 border-t border-[#eef5f3] pt-4">
-          <div class="min-w-0">
-            <p class="m-0 text-[13px] font-semibold">{{ i18nStore.t.settings.autoCheck }}</p>
-            <p class="m-0 mt-0.5 text-xs text-ink-soft">{{ i18nStore.t.settings.autoCheckHint }}</p>
+          <div class="flex items-center gap-4">
+            <div class="flex items-center gap-2" :title="i18nStore.t.settings.autoCheckHint">
+              <span class="text-[13px] font-medium">{{ i18nStore.t.settings.autoCheck }}</span>
+              <el-switch v-model="autoCheck" @change="saveAutoCheck" />
+            </div>
+            <button
+              v-if="updateStatus.state === 'downloaded'"
+              type="button"
+              class="btn-primary check-button shrink-0"
+              @click="handleInstallUpdate"
+            >
+              {{ i18nStore.t.settings.restartInstall }}
+            </button>
+            <button
+              v-else
+              type="button"
+              class="btn-secondary check-button shrink-0"
+              :disabled="checkingUpdate"
+              @click="handleCheckUpdate"
+            >
+              <span class="i-ep-refresh text-base" aria-hidden="true"></span>
+              {{
+                checkingUpdate ? i18nStore.t.settings.checking : i18nStore.t.settings.checkUpdate
+              }}
+            </button>
           </div>
-          <el-switch v-model="autoCheck" @change="saveAutoCheck" />
         </div>
-      </section>
-
-      <section class="app-surface rounded-[18px] p-6">
-        <p class="mb-4 text-xs leading-[1.7] text-ink-muted">{{ i18nStore.t.settings.note }}</p>
-        <button
-          type="button"
-          class="btn-secondary logout-button"
-          :disabled="loggingOut || userStore.logoutPending"
-          @click="handleLogout"
-        >
-          <span class="i-ep-switch-button text-base" aria-hidden="true"></span>
-          {{ i18nStore.t.settings.logout }}
-        </button>
       </section>
     </div>
   </div>
 </template>
 
 <style scoped>
-/* Cover the width/height of  btn-secondary , used only on this page */
-.logout-button {
+/* Compact update buttons; btn-* shortcuts default to full width. */
+.check-button {
   width: auto;
-  min-height: 42px;
-  padding: 0 20px;
+  min-height: 38px;
+  padding: 0 16px;
 }
 </style>

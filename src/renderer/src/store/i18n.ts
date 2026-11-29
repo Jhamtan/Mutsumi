@@ -95,9 +95,7 @@ export const useI18nStore = defineStore('i18n', () => {
         account: '当前账号',
         status: '账号状态',
         active: '正常',
-        note: '账号信息仅保存在本机，退出后需要重新登录。',
-        cta: '开始写日记',
-        ctaHint: '记录今天的一点一滴。'
+        note: '账号信息仅保存在本机，退出后需要重新登录。'
       },
       notebook: {
         title: '我的日记本',
@@ -405,11 +403,9 @@ export const useI18nStore = defineStore('i18n', () => {
         email: '邮箱',
         joined: '注册时间',
         language: '界面语言',
+        preferences: '偏好设置',
         closeBehavior: '关闭应用时',
-        logout: '退出登录',
-        note: '日记数据加密保存在本机，请牢记日记本密码。',
         about: '关于',
-        version: '版本',
         repo: 'GitHub 仓库',
         checkUpdate: '检查更新',
         checking: '正在检查更新…',
@@ -513,9 +509,7 @@ export const useI18nStore = defineStore('i18n', () => {
         account: 'Signed in as',
         status: 'Status',
         active: 'Active',
-        note: 'Your account stays on this device. You will need to sign in again after logging out.',
-        cta: 'Write a diary',
-        ctaHint: 'Capture a little of today.'
+        note: 'Your account stays on this device. You will need to sign in again after logging out.'
       },
       notebook: {
         title: 'My notebooks',
@@ -839,11 +833,9 @@ export const useI18nStore = defineStore('i18n', () => {
         email: 'Email',
         joined: 'Joined',
         language: 'Language',
+        preferences: 'Preferences',
         closeBehavior: 'When closing the app',
-        logout: 'Log out',
-        note: 'Your diaries are encrypted on this device. Keep your notebook passwords safe.',
         about: 'About',
-        version: 'Version',
         repo: 'GitHub repository',
         checkUpdate: 'Check for updates',
         checking: 'Checking for updates…',
