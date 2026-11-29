@@ -86,6 +86,12 @@ const api = {
     const listener = (_event, status): void => callback(status)
     ipcRenderer.on('update:status', listener)
     return () => ipcRenderer.removeListener('update:status', listener)
+  },
+  // Subscribe to main-process session revocation (system lock / shutdown).
+  onSessionRevoked: (callback) => {
+    const listener = (): void => callback()
+    ipcRenderer.on('session:revoked', listener)
+    return () => ipcRenderer.removeListener('session:revoked', listener)
   }
 }
 

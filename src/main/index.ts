@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron'
+import { app, shell, BrowserWindow, Tray, Menu, nativeImage, powerMonitor } from 'electron'
 import { join } from 'path'
 import { mkdirSync } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -7,7 +7,7 @@ import { AppInitializer } from './init'
 import Store from 'electron-store'
 import { WindowState } from './types'
 import { pathToFileURL } from 'node:url'
-import { trustIpcSender } from './ipc/security'
+import { trustIpcSender, revokeAllSessions } from './ipc/security'
 import { isAllowedRendererNavigation, getSafeExternalUrl } from './window/navigation-policy'
 import { bindWindow, handleClose, showMainWindow, quitApplication } from './window/window-control'
 import { initUpdater } from './updater'
@@ -196,6 +196,18 @@ app.whenReady().then(async () => {
   // Wire up the auto-updater (GitHub Releases) before the window opens so
   // status broadcasts are captured from the very first render.
   initUpdater()
+
+  // End every authenticated session when the screen locks or the system shuts
+  // down, so in-memory notebook keys never outlive the user's lock screen.
+  powerMonitor.on('lock-screen', () => {
+    revokeAllSessions()
+    for (const window of BrowserWindow.getAllWindows()) {
+      window.webContents.send('session:revoked')
+    }
+  })
+  powerMonitor.on('shutdown', () => {
+    revokeAllSessions()
+  })
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.

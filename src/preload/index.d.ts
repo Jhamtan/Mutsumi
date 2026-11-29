@@ -114,6 +114,7 @@ declare global {
     checkForUpdates: () => Promise<IpcResponse<UpdateStatusDTO>>
     installUpdate: () => Promise<IpcResponse<null>>
     onUpdateStatus: (callback: (status: UpdateStatusDTO) => void) => () => void
+    onSessionRevoked: (callback: () => void) => () => void
   }
   interface Window {
     electron: { ipcRenderer: { send: (channel: 'vue-app-ready') => void } }

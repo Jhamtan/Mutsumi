@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { useI18nStore } from '@renderer/store/i18n'
+import { useUserStore } from '@renderer/store/user'
 import type { UpdateStatusDTO } from '@common/types'
 import CloseDialog from './components/CloseDialog.vue'
 
 const i18nStore = useI18nStore()
+const userStore = useUserStore()
+const router = useRouter()
 let lastNotifiedVersion: string | undefined
 
 // When an update finishes downloading, prompt once (per version) to restart and install,
@@ -22,8 +25,17 @@ function onUpdateStatus(status: UpdateStatusDTO) {
     .catch(() => undefined)
 }
 
+// When the main process revokes the session (system lock / shutdown), clear the
+// in-memory identity and return to the login screen.
+function onSessionRevoked() {
+  if (!userStore.isLoggedIn) return
+  userStore.logout()
+  void router.replace('/login').catch(() => undefined)
+}
+
 onMounted(() => {
   window.api.onUpdateStatus(onUpdateStatus)
+  window.api.onSessionRevoked(onSessionRevoked)
 })
 </script>
 

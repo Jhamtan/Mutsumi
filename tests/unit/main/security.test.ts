@@ -4,6 +4,7 @@ import {
   assertTrustedSender,
   setSession,
   clearSession,
+  revokeAllSessions,
   requireSession,
   beginAuthentication,
   captureSender,
@@ -96,6 +97,20 @@ describe('IPC sessions', () => {
     clearSession(first)
     clearSession(first)
     expect(() => requireSession(first)).toThrow(expect.objectContaining({ code: 'AUTH_REQUIRED' }))
+  })
+
+  it('revokes every session and unlocked key on system lock or shutdown', () => {
+    const first = createIpcEvent().event
+    const second = createIpcEvent().event
+    setSession(first, 1)
+    setSession(second, 2)
+    unlockNotebook(first, 7, Buffer.alloc(32, 7))
+    revokeAllSessions()
+    expect(() => requireSession(first)).toThrow(expect.objectContaining({ code: 'AUTH_REQUIRED' }))
+    expect(() => requireSession(second)).toThrow(expect.objectContaining({ code: 'AUTH_REQUIRED' }))
+    expect(() => requireUnlockedNotebook(first, 7)).toThrow(
+      expect.objectContaining({ code: 'AUTH_REQUIRED' })
+    )
   })
 
   it.each([

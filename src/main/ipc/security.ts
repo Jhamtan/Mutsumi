@@ -164,6 +164,20 @@ export function clearSession(event: IpcMainInvokeEvent): void {
 }
 
 /**
+ * Ends every authenticated session without an IPC event, used when the system
+ * locks or shuts down so in-memory notebook keys never outlive the lock screen.
+ * Mirrors the per-window clearSession barrier for all trusted senders.
+ */
+export function revokeAllSessions(): void {
+  for (const sender of [...trustedSenders.keys()]) {
+    const state = trustedSenders.get(sender)
+    if (!state) continue
+    state.revocationVersion++
+    invalidateSession(sender)
+  }
+}
+
+/**
  * Returns the authenticated user ID for the sender, throwing AUTH_REQUIRED
  * when no session exists. Callers must never accept a user ID from the renderer.
  */
