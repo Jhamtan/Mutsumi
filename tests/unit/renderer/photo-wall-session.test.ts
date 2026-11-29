@@ -291,7 +291,8 @@ describe('照片墙会话生命周期', () => {
       const pending = deferred<void>()
       confirm.mockReturnValue(pending.promise)
       const page = await mountPage(PhotoWall)
-      const selector = action === '清空' ? '.upload-button.btn-secondary' : '.text-link'
+      const selector =
+        action === '清空' ? '.upload-button.btn-secondary' : '[data-testid="remove-portrait"]'
       await page.wrapper.get(selector).trigger('click')
       expect(confirm).toHaveBeenCalledTimes(1)
       await invalidate(change, page)

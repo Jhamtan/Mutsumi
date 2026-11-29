@@ -85,7 +85,12 @@ export function createImageValidationBudget({
   }
 }
 
-function checkDimensions(width: number, height: number, frames = 1): ImageDimensions {
+function checkDimensions(
+  width: number,
+  height: number,
+  frames = 1,
+  maxFramePixels = MAX_FRAME_PIXELS
+): ImageDimensions {
   if (
     !Number.isSafeInteger(width) ||
     !Number.isSafeInteger(height) ||
@@ -96,7 +101,7 @@ function checkDimensions(width: number, height: number, frames = 1): ImageDimens
     height > MAX_DIMENSION ||
     frames < 1 ||
     frames > MAX_FRAMES ||
-    width * height > MAX_FRAME_PIXELS ||
+    width * height > maxFramePixels ||
     width * height * frames > MAX_TOTAL_PIXELS
   ) {
     throw invalidImage()
@@ -104,7 +109,7 @@ function checkDimensions(width: number, height: number, frames = 1): ImageDimens
   return { width, height, frames }
 }
 
-function pngDimensions(bytes: Buffer): ImageDimensions {
+function pngDimensions(bytes: Buffer, maxFramePixels = MAX_FRAME_PIXELS): ImageDimensions {
   if (
     bytes.length < 33 ||
     bytes.readUInt32BE(8) !== 13 ||
@@ -112,7 +117,12 @@ function pngDimensions(bytes: Buffer): ImageDimensions {
   ) {
     throw invalidImage()
   }
-  const dimensions = checkDimensions(bytes.readUInt32BE(16), bytes.readUInt32BE(20))
+  const dimensions = checkDimensions(
+    bytes.readUInt32BE(16),
+    bytes.readUInt32BE(20),
+    1,
+    maxFramePixels
+  )
   let offset = 8
   let hasPixels = false
   while (offset + 12 <= bytes.length) {
@@ -132,7 +142,7 @@ function pngDimensions(bytes: Buffer): ImageDimensions {
   throw invalidImage()
 }
 
-function jpegDimensions(bytes: Buffer): ImageDimensions {
+function jpegDimensions(bytes: Buffer, maxFramePixels = MAX_FRAME_PIXELS): ImageDimensions {
   if (bytes.length < 4 || bytes.readUInt16BE(bytes.length - 2) !== 0xffd9) {
     throw invalidImage()
   }
@@ -148,16 +158,26 @@ function jpegDimensions(bytes: Buffer): ImageDimensions {
     if (size < 2 || offset + size > bytes.length) break
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       if (size < 8) break
-      return checkDimensions(bytes.readUInt16BE(offset + 5), bytes.readUInt16BE(offset + 3))
+      return checkDimensions(
+        bytes.readUInt16BE(offset + 5),
+        bytes.readUInt16BE(offset + 3),
+        1,
+        maxFramePixels
+      )
     }
     offset += size
   }
   throw invalidImage()
 }
 
-function gifDimensions(bytes: Buffer): ImageDimensions {
+function gifDimensions(bytes: Buffer, maxFramePixels = MAX_FRAME_PIXELS): ImageDimensions {
   if (bytes.length < 13) throw invalidImage()
-  const { width, height } = checkDimensions(bytes.readUInt16LE(6), bytes.readUInt16LE(8))
+  const { width, height } = checkDimensions(
+    bytes.readUInt16LE(6),
+    bytes.readUInt16LE(8),
+    1,
+    maxFramePixels
+  )
   let offset = 13 + (bytes[10] & 0x80 ? 3 * (1 << ((bytes[10] & 7) + 1)) : 0)
   let frames = 0
   function skipBlocks(): void {
@@ -173,7 +193,7 @@ function gifDimensions(bytes: Buffer): ImageDimensions {
     const block = bytes[offset++]
     if (block === 0x3b) {
       if (offset !== bytes.length) throw invalidImage()
-      return checkDimensions(width, height, frames)
+      return checkDimensions(width, height, frames, maxFramePixels)
     }
     if (block === 0x21) {
       if (offset >= bytes.length) throw invalidImage()
@@ -185,9 +205,9 @@ function gifDimensions(bytes: Buffer): ImageDimensions {
       const top = bytes.readUInt16LE(offset + 2)
       const frameWidth = bytes.readUInt16LE(offset + 4)
       const frameHeight = bytes.readUInt16LE(offset + 6)
-      checkDimensions(frameWidth, frameHeight)
+      checkDimensions(frameWidth, frameHeight, 1, maxFramePixels)
       if (left + frameWidth > width || top + frameHeight > height) throw invalidImage()
-      checkDimensions(width, height, ++frames)
+      checkDimensions(width, height, ++frames, maxFramePixels)
       const packed = bytes[offset + 8]
       offset += 9 + (packed & 0x80 ? 3 * (1 << ((packed & 7) + 1)) : 0)
       if (offset >= bytes.length || bytes[offset] < 2 || bytes[offset] > 8) throw invalidImage()
@@ -200,7 +220,7 @@ function gifDimensions(bytes: Buffer): ImageDimensions {
   throw invalidImage()
 }
 
-function webpDimensions(bytes: Buffer): ImageDimensions {
+function webpDimensions(bytes: Buffer, maxFramePixels = MAX_FRAME_PIXELS): ImageDimensions {
   if (bytes.length < 20 || bytes.readUInt32LE(4) !== bytes.length - 8) throw invalidImage()
   let offset = 12
   let dimensions: ImageDimensions | undefined
@@ -216,7 +236,9 @@ function webpDimensions(bytes: Buffer): ImageDimensions {
       if (size !== 10 || dimensions) throw invalidImage()
       dimensions = checkDimensions(
         bytes.readUIntLE(start + 4, 3) + 1,
-        bytes.readUIntLE(start + 7, 3) + 1
+        bytes.readUIntLE(start + 7, 3) + 1,
+        1,
+        maxFramePixels
       )
     } else if (type === 'VP8 ' || type === 'VP8L') {
       let width: number
@@ -231,11 +253,11 @@ function webpDimensions(bytes: Buffer): ImageDimensions {
         width = (bits & 0x3fff) + 1
         height = ((bits >>> 14) & 0x3fff) + 1
       }
-      checkDimensions(width, height)
+      checkDimensions(width, height, 1, maxFramePixels)
       if (dimensions && (dimensions.width !== width || dimensions.height !== height)) {
         throw invalidImage()
       }
-      dimensions = checkDimensions(width, height)
+      dimensions = checkDimensions(width, height, 1, maxFramePixels)
       hasPixels = true
     } else if (type === 'ANMF') {
       if (size < 16 || !dimensions) throw invalidImage()
@@ -243,20 +265,24 @@ function webpDimensions(bytes: Buffer): ImageDimensions {
       const top = bytes.readUIntLE(start + 3, 3) * 2
       const width = bytes.readUIntLE(start + 6, 3) + 1
       const height = bytes.readUIntLE(start + 9, 3) + 1
-      checkDimensions(width, height)
+      checkDimensions(width, height, 1, maxFramePixels)
       if (left + width > dimensions.width || top + height > dimensions.height) throw invalidImage()
-      checkDimensions(dimensions.width, dimensions.height, ++frames)
+      checkDimensions(dimensions.width, dimensions.height, ++frames, maxFramePixels)
       hasPixels = true
     }
     offset = end
   }
   if (offset !== bytes.length || !dimensions || !hasPixels) throw invalidImage()
-  return checkDimensions(dimensions.width, dimensions.height, frames || 1)
+  return checkDimensions(dimensions.width, dimensions.height, frames || 1, maxFramePixels)
 }
 
-function inspectHeader(bytes: Buffer, mimeType: ImageMimeType): ImageDimensions {
+function inspectHeader(
+  bytes: Buffer,
+  mimeType: ImageMimeType,
+  maxFramePixels = MAX_FRAME_PIXELS
+): ImageDimensions {
   if (bytes.subarray(0, 8).equals(PNG_SIGNATURE) && mimeType === 'image/png') {
-    return pngDimensions(bytes)
+    return pngDimensions(bytes, maxFramePixels)
   }
   if (
     bytes.length >= 3 &&
@@ -265,23 +291,27 @@ function inspectHeader(bytes: Buffer, mimeType: ImageMimeType): ImageDimensions 
     bytes[2] === 0xff &&
     mimeType === 'image/jpeg'
   ) {
-    return jpegDimensions(bytes)
+    return jpegDimensions(bytes, maxFramePixels)
   }
   const signature = bytes.toString('latin1', 0, 6)
   if ((signature === 'GIF87a' || signature === 'GIF89a') && mimeType === 'image/gif') {
-    return gifDimensions(bytes)
+    return gifDimensions(bytes, maxFramePixels)
   }
   if (
     bytes.toString('latin1', 0, 4) === 'RIFF' &&
     bytes.toString('latin1', 8, 12) === 'WEBP' &&
     mimeType === 'image/webp'
   ) {
-    return webpDimensions(bytes)
+    return webpDimensions(bytes, maxFramePixels)
   }
   throw invalidImage()
 }
 
-export function parseImageDataUrl(dataUrl: string, maxBytes: number): ParsedImage {
+export function parseImageDataUrl(
+  dataUrl: string,
+  maxBytes: number,
+  maxFramePixels = MAX_FRAME_PIXELS
+): ParsedImage {
   let bytes: Buffer | undefined
   try {
     if (
@@ -307,7 +337,7 @@ export function parseImageDataUrl(dataUrl: string, maxBytes: number): ParsedImag
     bytes = Buffer.from(encoded, 'base64')
     if (bytes.length !== decodedLength || bytes.toString('base64') !== encoded) throw invalidImage()
     const mimeType = match[1] as ImageMimeType
-    inspectHeader(bytes, mimeType)
+    inspectHeader(bytes, mimeType, maxFramePixels)
     return { mimeType, bytes, dataUrl }
   } catch {
     bytes?.fill(0)
@@ -372,7 +402,8 @@ export async function validateImageDataUrl(
   dataUrl: string,
   maxBytes: number,
   budget: ImageValidationBudget = createImageValidationBudget(),
-  thumbnail?: ImageThumbnailOptions
+  thumbnail?: ImageThumbnailOptions,
+  maxFramePixels = MAX_FRAME_PIXELS
 ): Promise<ParsedImage & ImageDimensions & { previewDataUrl?: string }> {
   let parsed: ParsedImage | undefined
   let release: (() => void) | undefined
@@ -391,9 +422,9 @@ export async function validateImageDataUrl(
         thumbnail.maxBytes > 1024 * 1024)
     )
       throw invalidImage()
-    parsed = parseImageDataUrl(dataUrl, maxBytes)
+    parsed = parseImageDataUrl(dataUrl, maxBytes, maxFramePixels)
     budget.assertActive()
-    const dimensions = inspectHeader(parsed.bytes, parsed.mimeType)
+    const dimensions = inspectHeader(parsed.bytes, parsed.mimeType, maxFramePixels)
     // Charge the pixel budget before the expensive native decode.
     budget.consumePixels(dimensions.width * dimensions.height * dimensions.frames)
     budget.assertActive()

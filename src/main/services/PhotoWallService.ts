@@ -25,6 +25,7 @@ import {
   PHOTOWALL_MIN_IMAGES_MAX,
   PHOTOWALL_MIN_IMAGES_MIN,
   PHOTOWALL_PORTRAIT_MAX_BYTES,
+  PHOTOWALL_PORTRAIT_MAX_PIXELS,
   PHOTOWALL_BATCH_MAX_BYTES,
   PHOTOWALL_TOTAL_MAX_BYTES
 } from '@common/photowall'
@@ -77,7 +78,13 @@ export class PhotoWallService {
           guard?.()
           if (!image) throw new AppError('Image not found.', 'INVALID_INPUT')
           portrait = (
-            await this.validateImage(image.dataUrl, PHOTOWALL_PORTRAIT_MAX_BYTES, guard, budget)
+            await this.validateImage(
+              image.dataUrl,
+              PHOTOWALL_PORTRAIT_MAX_BYTES,
+              guard,
+              budget,
+              PHOTOWALL_PORTRAIT_MAX_PIXELS
+            )
           ).dataUrl
           guard?.()
         }
@@ -314,7 +321,13 @@ export class PhotoWallService {
         const validated =
           dataUrl === null
             ? null
-            : await this.validateImage(dataUrl, PHOTOWALL_PORTRAIT_MAX_BYTES, guard)
+            : await this.validateImage(
+                dataUrl,
+                PHOTOWALL_PORTRAIT_MAX_BYTES,
+                guard,
+                undefined,
+                PHOTOWALL_PORTRAIT_MAX_PIXELS
+              )
         guard?.()
         await this.images.deleteForWall(wall.id, 'portrait', undefined, { transaction })
         guard?.()
@@ -616,7 +629,9 @@ export class PhotoWallService {
     const { bytes } = await validateImageDataUrl(
       row.dataUrl,
       meta.type === 'photo' ? PHOTOWALL_IMAGE_HARD_MAX_BYTES : PHOTOWALL_PORTRAIT_MAX_BYTES,
-      budget
+      budget,
+      undefined,
+      meta.type === 'photo' ? undefined : PHOTOWALL_PORTRAIT_MAX_PIXELS
     )
     try {
       guard?.()
@@ -674,10 +689,11 @@ export class PhotoWallService {
     dataUrl: string,
     maxBytes: number,
     guard: Guard,
-    budget = this.imageBudget(guard)
+    budget = this.imageBudget(guard),
+    maxFramePixels?: number
   ): Promise<{ dataUrl: string; bytes: number }> {
     guard?.()
-    const image = await validateImageDataUrl(dataUrl, maxBytes, budget)
+    const image = await validateImageDataUrl(dataUrl, maxBytes, budget, undefined, maxFramePixels)
     try {
       guard?.()
       return { dataUrl: image.dataUrl, bytes: image.bytes.length }

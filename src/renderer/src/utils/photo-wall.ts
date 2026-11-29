@@ -85,6 +85,23 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   })
 }
 
+/** Decode a data URL and reject it when its pixel dimensions exceed the frame limits. */
+export async function assertImageDimensions(
+  dataUrl: string,
+  maxPixels = 16_000_000,
+  maxEdge = 16_384
+): Promise<void> {
+  const image = await loadImage(dataUrl)
+  if (
+    image.naturalWidth < 1 ||
+    image.naturalHeight < 1 ||
+    image.naturalWidth > maxEdge ||
+    image.naturalHeight > maxEdge ||
+    image.naturalWidth * image.naturalHeight > maxPixels
+  )
+    throw new PhotoWallImageError('pixel-limit')
+}
+
 /** Keep original clarity within the limit; on overflow, scale/compress a bounded number of times, and reject instead of silently ignoring the limit when it cannot be met. */
 export async function compressPhoto(
   file: File,

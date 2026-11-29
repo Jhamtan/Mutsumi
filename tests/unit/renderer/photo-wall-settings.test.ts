@@ -20,7 +20,8 @@ vi.mock('../../../src/renderer/src/utils/photo-wall', async (importOriginal) => 
     ...actual,
     compressPhoto: vi.fn<typeof actual.compressPhoto>(),
     readAsDataUrl: vi.fn<typeof actual.readAsDataUrl>(),
-    hashImageDataUrl: vi.fn<typeof actual.hashImageDataUrl>()
+    hashImageDataUrl: vi.fn<typeof actual.hashImageDataUrl>(),
+    assertImageDimensions: vi.fn<typeof actual.assertImageDimensions>().mockResolvedValue(undefined)
   }
 })
 
@@ -57,6 +58,14 @@ const ElInputNumberStub = defineComponent({
             emit('change', event.target.valueAsNumber)
         }
       })
+  }
+})
+
+const ElDialogStub = defineComponent({
+  name: 'ElDialog',
+  props: { modelValue: { type: Boolean, default: false } },
+  setup(props, { slots }) {
+    return () => (props.modelValue ? h('section', slots.default?.()) : null)
   }
 })
 
@@ -118,17 +127,24 @@ async function mountPage() {
   const session = useUserStore(pinia)
   session.setUser(user)
   const i18n = useI18nStore(pinia)
-  function mountCurrentPage() {
+  async function mountCurrentPage() {
     const wrapper = mount(PhotoWall, {
       global: {
         plugins: [pinia, router],
-        stubs: { ElInputNumber: ElInputNumberStub, ElSwitch: true, ElSkeleton: true }
+        stubs: {
+          ElInputNumber: ElInputNumberStub,
+          ElSwitch: true,
+          ElSkeleton: true,
+          ElDialog: ElDialogStub
+        }
       }
     })
     mounted.push(wrapper)
+    // Open the settings dialog so its controls are queryable.
+    await wrapper.get('[data-testid="open-photowall-settings"]').trigger('click')
     return wrapper
   }
-  const wrapper = mountCurrentPage()
+  const wrapper = await mountCurrentPage()
   await flushPromises()
   return { wrapper, router, session, i18n, mountCurrentPage }
 }
@@ -362,7 +378,7 @@ describe('照片墙容量设置', () => {
         if (change === '页面切换') await page.router.push('/other')
         else page.session.setUser({ ...user, id: change === '账号变化' ? 2 : 1 })
         limits = { imageMaxBytes: 7 * MiB, totalMaxBytes: 128 * MiB, usedBytes: 2 * MiB }
-        const current = page.mountCurrentPage()
+        const current = await page.mountCurrentPage()
         await flushPromises()
         expect(values(current)).toEqual([7, 128])
         const readCount = api.getPhotoWallLimits.mock.calls.length

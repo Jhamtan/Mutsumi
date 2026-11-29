@@ -1,6 +1,7 @@
 import sharp, { type OutputInfo } from 'sharp'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppError } from '../../../src/main/errors'
+import { PHOTOWALL_PORTRAIT_MAX_PIXELS } from '../../../src/common/photowall'
 import {
   parseImageDataUrl,
   validateImageDataUrl
@@ -221,6 +222,34 @@ describe('parseImageDataUrl 严格同步边界', () => {
     image.writeUInt32BE(4000, 20)
     expect(parseImageDataUrl(asDataUrl(image, 'image/png'), byteLimit).bytes.equals(image)).toBe(
       true
+    )
+  })
+
+  it('立绘可用更高的每帧像素上限，且仍拒绝超出上限', () => {
+    // Just over 16 MP is rejected by the default photo budget.
+    const overDefault = Buffer.from(fixtures.png)
+    overDefault.writeUInt32BE(5000, 16)
+    overDefault.writeUInt32BE(4000, 20)
+    expectInvalid(() => parseImageDataUrl(asDataUrl(overDefault, 'image/png'), byteLimit))
+
+    // The portrait budget accepts up to PHOTOWALL_PORTRAIT_MAX_PIXELS per frame.
+    const portrait = Buffer.from(fixtures.png)
+    portrait.writeUInt32BE(5000, 16)
+    portrait.writeUInt32BE(6400, 20)
+    expect(
+      parseImageDataUrl(
+        asDataUrl(portrait, 'image/png'),
+        byteLimit,
+        PHOTOWALL_PORTRAIT_MAX_PIXELS
+      ).bytes.equals(portrait)
+    ).toBe(true)
+
+    // Beyond the portrait budget is still rejected.
+    const tooBig = Buffer.from(fixtures.png)
+    tooBig.writeUInt32BE(5000, 16)
+    tooBig.writeUInt32BE(6401, 20)
+    expectInvalid(() =>
+      parseImageDataUrl(asDataUrl(tooBig, 'image/png'), byteLimit, PHOTOWALL_PORTRAIT_MAX_PIXELS)
     )
   })
 

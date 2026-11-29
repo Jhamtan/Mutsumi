@@ -347,9 +347,10 @@ export const useI18nStore = defineStore('i18n', () => {
         roleTip:
           '请选择以单个人物为主体的竖向立绘，优先使用已去除背景的透明PNG/WebP。立绘固定在底部、叠加于照片前方；不要使用16:9横向壁纸或带大面积背景的整幅图片，否则会遮挡照片。',
         portraitFormatHint:
-          '立绘支持PNG、JPEG、GIF、WebP，单图最多20MiB、每帧最多1600万像素；不会自动抠图。JPEG没有透明通道，白色背景也会保留。显示宽度最多占屏幕一半，导出同样生效。',
+          '立绘支持PNG、JPEG、GIF、WebP，单图最多20MiB、每帧最多3200万像素；不会自动抠图。JPEG没有透明通道，白色背景也会保留。显示宽度最多占屏幕一半，导出同样生效。',
         portraitTooLarge: '人物立绘单图最多20MiB，请缩小文件后重试；普通照片大小设置不适用于立绘。',
         settingsTitle: '照片墙设置',
+        settingsHint: '单图大小、总容量、最少数量与圆角等设置',
         singleImageLimit: '普通照片单图大小上限',
         singleImageSettingHint:
           '可设置1–10MiB，默认5MiB。限额内保留原图，超限时尝试压缩为JPEG；调小此值不会修改或删除已保存照片。',
@@ -371,6 +372,7 @@ export const useI18nStore = defineStore('i18n', () => {
         imageFormatHint:
           '无法识别图片内容，请使用有效的PNG、JPEG、GIF或WebP文件；仅修改文件后缀不能转换格式。',
         imagePixelLimit: '图片分辨率过高，请缩小到每帧1600万像素以内后重试。',
+        portraitPixelLimit: '人物立绘分辨率过高，请缩小到每帧 3200 万像素以内后重试。',
         compressionFailed: '图片压缩后仍无法满足单图上限，请自行缩小图片或提高单图上限。',
         export: '导出壁纸',
         exporting: '导出中…',
@@ -758,10 +760,11 @@ export const useI18nStore = defineStore('i18n', () => {
         roleTip:
           'Choose vertical artwork featuring one character, preferably a transparent PNG/WebP with the background removed. It stays at the bottom in front of the photos. Avoid 16:9 wallpapers or pictures with large backgrounds, which obscure the wall.',
         portraitFormatHint:
-          'PNG, JPEG, GIF and WebP are supported, up to 20MiB and 16 megapixels per frame. Backgrounds are not removed automatically; JPEG white backgrounds remain visible. Display width is limited to half of the screen, including exported wallpapers.',
+          'PNG, JPEG, GIF and WebP are supported, up to 20MiB and 32 megapixels per frame. Backgrounds are not removed automatically; JPEG white backgrounds remain visible. Display width is limited to half of the screen, including exported wallpapers.',
         portraitTooLarge:
           'Character cutouts are limited to 20MiB. Resize the file; the ordinary photo size setting does not apply to cutouts.',
         settingsTitle: 'Photo wall settings',
+        settingsHint: 'Photo size, capacity, minimum count and corner settings',
         singleImageLimit: 'Ordinary photo size limit',
         singleImageSettingHint:
           '1–10MiB, 5MiB by default. Originals within the limit are preserved; larger files are compressed to JPEG if possible. Lowering this limit does not change or delete saved photos.',
@@ -786,6 +789,8 @@ export const useI18nStore = defineStore('i18n', () => {
         imageFormatHint:
           'Image content could not be recognized. Use a valid PNG, JPEG, GIF or WebP; renaming an extension does not convert the file.',
         imagePixelLimit: 'The image resolution is too high. Reduce it to 16 megapixels per frame.',
+        portraitPixelLimit:
+          'The portrait resolution is too high. Reduce it to 32 megapixels per frame.',
         compressionFailed:
           'The image could not be compressed within the limit. Resize it or increase the photo limit.',
         export: 'Export wallpaper',

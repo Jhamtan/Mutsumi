@@ -6,6 +6,7 @@ import {
   PHOTOWALL_IMAGE_MAX_BYTES,
   PHOTOWALL_IMAGE_HARD_MAX_BYTES,
   PHOTOWALL_PORTRAIT_MAX_BYTES,
+  PHOTOWALL_PORTRAIT_MAX_PIXELS,
   PHOTOWALL_TOTAL_MAX_BYTES,
   PHOTOWALL_TOTAL_HARD_MAX_BYTES
 } from '@common/photowall'
@@ -16,6 +17,7 @@ import {
   readAsDataUrl,
   dataUrlBytes,
   hashImageDataUrl,
+  assertImageDimensions,
   PhotoWallImageError
 } from '@renderer/utils/photo-wall'
 import { loadPhotoWallPreview } from '@renderer/utils/photo-wall-preview'
@@ -42,6 +44,7 @@ const portraitInput = ref<HTMLInputElement | null>(null)
 const minImagesInput = ref(10)
 const savingMin = ref(false)
 const roundedInput = ref(false)
+const settingsVisible = ref(false)
 const usage = ref<PhotoWallUsageDTO>({
   imageMaxBytes: PHOTOWALL_IMAGE_MAX_BYTES,
   totalMaxBytes: PHOTOWALL_TOTAL_MAX_BYTES,
@@ -63,7 +66,9 @@ function showImageError(error: unknown, limit: number): void {
       error.reason === 'unsupported'
         ? t.value.imageFormatHint
         : error.reason === 'pixel-limit'
-          ? t.value.imagePixelLimit
+          ? limit === PHOTOWALL_PORTRAIT_MAX_BYTES
+            ? t.value.portraitPixelLimit
+            : t.value.imagePixelLimit
           : error.reason === 'file-too-large'
             ? limit === PHOTOWALL_PORTRAIT_MAX_BYTES
               ? t.value.portraitTooLarge
@@ -73,7 +78,9 @@ function showImageError(error: unknown, limit: number): void {
   } else ElMessage.error(t.value.uploadFail)
 }
 
-const enough = computed(() => !loadFailed.value && state.value.photoCount >= state.value.minImages)
+const enough = computed(
+  () => !loading.value && !loadFailed.value && state.value.photoCount >= state.value.minImages
+)
 
 async function load() {
   const operation = operations.capture()
@@ -316,8 +323,10 @@ async function onPortraitChange(event: Event) {
   }
   uploading.value = true
   try {
-    // Read the portrait at full quality, then submit it and reload.
+    // Read the portrait at full quality, verify its pixel budget, then submit it and reload.
     const dataUrl = await readAsDataUrl(file)
+    if (!operation.isActive()) return
+    await assertImageDimensions(dataUrl, PHOTOWALL_PORTRAIT_MAX_PIXELS)
     if (!operation.isActive()) return
     const res = await operation.call(() => window.api.setPhotoWallPortrait(dataUrl))
     if (!operation.isActive() || !res) return
@@ -511,7 +520,7 @@ onMounted(load)
             <button
               type="button"
               class="btn-primary upload-button"
-              :disabled="uploading || clearing || !limitsLoaded || savingLimits"
+              :disabled="loading || uploading || clearing || !limitsLoaded || savingLimits"
               @click="pickPhotos"
             >
               <span v-if="uploading" class="i-ep-loading animate-spin" aria-hidden="true"></span>
@@ -552,11 +561,11 @@ onMounted(load)
             >
               <img :src="state.portrait" class="h-full w-full object-contain" :alt="t.portrait" />
             </div>
-            <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 class="btn-secondary portrait-button"
-                :disabled="uploading || clearing || !limitsLoaded || savingLimits"
+                :disabled="loading || uploading || clearing || !limitsLoaded || savingLimits"
                 @click="pickPortrait"
               >
                 <span class="i-ep-picture" aria-hidden="true"></span>
@@ -565,10 +574,12 @@ onMounted(load)
               <button
                 v-if="state.portrait || loadFailed"
                 type="button"
-                class="text-link self-start"
+                class="btn-secondary portrait-button"
+                data-testid="remove-portrait"
                 :disabled="loading || uploading || clearing"
                 @click="removePortrait"
               >
+                <span class="i-ep-delete" aria-hidden="true"></span>
                 {{ t.removePortrait }}
               </button>
             </div>
@@ -583,95 +594,136 @@ onMounted(load)
         </section>
       </div>
 
-      <!-- 设置 -->
-      <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ t.settingsTitle }}</h2>
-        <div class="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label for="photo-single-limit" class="mb-2 block text-sm font-semibold">{{
-              t.singleImageLimit
-            }}</label>
-            <el-input-number
-              id="photo-single-limit"
-              v-model="imageLimitMiB"
-              :min="1"
-              :max="10"
-              :precision="0"
-              :step="1"
-              :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
-              data-testid="photo-single-limit"
-            />
-            <span class="ml-2 text-xs text-ink-muted">MiB</span>
-            <p class="mt-2 text-xs leading-relaxed text-ink-muted">
-              {{ t.singleImageSettingHint }}
-            </p>
-          </div>
-          <div>
-            <label for="photo-total-limit" class="mb-2 block text-sm font-semibold">{{
-              t.totalImageLimit
-            }}</label>
-            <el-input-number
-              id="photo-total-limit"
-              v-model="totalLimitMiB"
-              :min="64"
-              :max="512"
-              :precision="0"
-              :step="1"
-              :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
-              data-testid="photo-total-limit"
-            />
-            <span class="ml-2 text-xs text-ink-muted">MiB</span>
-            <p class="mt-2 text-xs leading-relaxed text-ink-muted">{{ t.totalImageSettingHint }}</p>
-          </div>
-        </div>
-        <div class="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p class="text-xs text-ink-muted" data-testid="photo-capacity-usage">
-            {{
-              t.capacityUsage
-                .replace('{used}', formatMiB(usage.usedBytes))
-                .replace('{limit}', formatMiB(usage.totalMaxBytes))
-            }}
-          </p>
-          <button
-            type="button"
-            class="btn-secondary save-button"
-            :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
-            data-testid="save-photo-limits"
-            @click="saveLimits"
-          >
-            {{ t.saveCapacity }}
-          </button>
-        </div>
-        <p class="mt-3 text-xs leading-relaxed text-ink-muted">{{ t.capacityPerformanceHint }}</p>
-        <div class="my-5 border-t border-solid border-[#eef5f3]"></div>
-        <h3 class="mb-1 text-[15px] font-semibold">{{ t.minImages }}</h3>
-        <p class="mb-4 text-xs text-ink-muted">{{ t.minImagesHint }}</p>
-        <div class="flex items-center gap-3">
-          <el-input-number v-model="minImagesInput" :min="2" :max="100" />
-          <button
-            type="button"
-            class="btn-secondary save-button"
-            :disabled="savingMin"
-            @click="saveMinImages"
-          >
-            {{ t.save }}
-          </button>
-        </div>
-
-        <div
-          class="mt-4 flex items-center justify-between border-t border-solid border-[#eef5f3] pt-4"
+      <!-- 照片墙设置入口 -->
+      <button
+        type="button"
+        class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-[18px] p-6 text-left transition-shadow hover:shadow-panel"
+        data-testid="open-photowall-settings"
+        @click="settingsVisible = true"
+      >
+        <span
+          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-lg text-brand-700"
+          aria-hidden="true"
         >
-          <div>
-            <h3 class="text-sm font-semibold">{{ t.rounded }}</h3>
-            <p class="mt-1 text-xs text-ink-muted">{{ t.roundedHint }}</p>
+          <span class="i-ep-setting"></span>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span class="block text-[15px] font-semibold">{{ t.settingsTitle }}</span>
+          <span class="mt-0.5 block text-xs text-ink-muted">{{ t.settingsHint }}</span>
+        </span>
+        <span class="i-ep-arrow-right text-base text-[#a5bbb9]" aria-hidden="true"></span>
+      </button>
+
+      <!-- 照片墙设置弹窗 -->
+      <el-dialog
+        v-model="settingsVisible"
+        :title="t.settingsTitle"
+        width="min(560px, 92vw)"
+        append-to-body
+        data-testid="photowall-settings-dialog"
+      >
+        <div class="flex flex-col gap-4">
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label for="photo-single-limit" class="mb-2 block text-sm font-semibold">{{
+                t.singleImageLimit
+              }}</label>
+              <el-input-number
+                id="photo-single-limit"
+                v-model="imageLimitMiB"
+                :min="1"
+                :max="10"
+                :precision="0"
+                :step="1"
+                :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
+                data-testid="photo-single-limit"
+              />
+              <span class="ml-2 text-xs text-ink-muted">MiB</span>
+              <p class="mt-2 text-xs leading-relaxed text-ink-muted">
+                {{ t.singleImageSettingHint }}
+              </p>
+            </div>
+            <div>
+              <label for="photo-total-limit" class="mb-2 block text-sm font-semibold">{{
+                t.totalImageLimit
+              }}</label>
+              <el-input-number
+                id="photo-total-limit"
+                v-model="totalLimitMiB"
+                :min="64"
+                :max="512"
+                :precision="0"
+                :step="1"
+                :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
+                data-testid="photo-total-limit"
+              />
+              <span class="ml-2 text-xs text-ink-muted">MiB</span>
+              <p class="mt-2 text-xs leading-relaxed text-ink-muted">
+                {{ t.totalImageSettingHint }}
+              </p>
+            </div>
           </div>
-          <el-switch v-model="roundedInput" @change="saveRounded" />
+
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-xs text-ink-muted" data-testid="photo-capacity-usage">
+              {{
+                t.capacityUsage
+                  .replace('{used}', formatMiB(usage.usedBytes))
+                  .replace('{limit}', formatMiB(usage.totalMaxBytes))
+              }}
+            </p>
+            <button
+              type="button"
+              class="btn-secondary save-button"
+              :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
+              data-testid="save-photo-limits"
+              @click="saveLimits"
+            >
+              {{ t.saveCapacity }}
+            </button>
+          </div>
+          <p class="text-xs leading-relaxed text-ink-muted">{{ t.capacityPerformanceHint }}</p>
+
+          <div class="border-t border-solid border-[#eef5f3]"></div>
+
+          <!-- 最少上传数量 与 圆角边框 同一行 -->
+          <div class="grid gap-4 sm:grid-cols-2">
+            <div class="flex flex-col gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">{{ t.minImages }}</h3>
+                <p class="mt-1 text-xs text-ink-muted">{{ t.minImagesHint }}</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <el-input-number v-model="minImagesInput" :min="2" :max="100" />
+                <button
+                  type="button"
+                  class="btn-secondary save-button"
+                  :disabled="savingMin"
+                  @click="saveMinImages"
+                >
+                  {{ t.save }}
+                </button>
+              </div>
+            </div>
+            <div class="flex flex-col gap-2">
+              <div>
+                <h3 class="text-sm font-semibold">{{ t.rounded }}</h3>
+                <p class="mt-1 text-xs text-ink-muted">{{ t.roundedHint }}</p>
+              </div>
+              <el-switch v-model="roundedInput" @change="saveRounded" />
+            </div>
+          </div>
         </div>
-      </section>
+      </el-dialog>
 
       <!-- 照片网格 -->
-      <div v-if="loading" class="app-surface rounded-[18px] p-6">
-        <el-skeleton :rows="4" animated />
+      <div v-if="loading" class="columns-2 gap-2 sm:columns-3 lg:columns-5">
+        <div
+          v-for="n in 12"
+          :key="n"
+          class="photo-skeleton mb-2 break-inside-avoid rounded-xl border border-solid border-[#e3efee]"
+          :style="{ height: `${150 + ((n * 53) % 90)}px` }"
+        ></div>
       </div>
 
       <div v-else-if="photos.length === 0 && !loadFailed" class="empty-state">
@@ -751,5 +803,21 @@ onMounted(load)
 
 .delete-overlay:hover {
   background: rgb(229 77 77 / 85%);
+}
+
+.photo-skeleton {
+  background: linear-gradient(110deg, #eef4f3 8%, #dfe9e7 18%, #eef4f3 33%);
+  background-size: 200% 100%;
+  animation: photo-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes photo-skeleton-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -20% 0;
+  }
 }
 </style>

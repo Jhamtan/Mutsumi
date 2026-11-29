@@ -24,6 +24,8 @@ export const PHOTOWALL_IMAGE_MIN_BYTES = 1024 * 1024
 export const PHOTOWALL_IMAGE_HARD_MAX_BYTES = 10 * 1024 * 1024
 /** Maximum bytes for the portrait image (keeps original clarity and transparency). */
 export const PHOTOWALL_PORTRAIT_MAX_BYTES = 20 * 1024 * 1024
+/** Maximum pixels per frame for the portrait image; Wallpaper Engine cutouts can be far larger than regular photos. */
+export const PHOTOWALL_PORTRAIT_MAX_PIXELS = 32_000_000
 /** Maximum total bytes per batch of uploaded photos. */
 export const PHOTOWALL_BATCH_MAX_BYTES = 25 * 1024 * 1024
 /** Default combined capacity for regular photos and the portrait, not the ZIP-compressed size. */
