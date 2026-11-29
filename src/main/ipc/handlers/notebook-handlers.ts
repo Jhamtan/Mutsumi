@@ -4,9 +4,21 @@
  */
 import { ipcMain } from 'electron'
 import { z } from 'zod'
-import { CreateNotebookSchema, NotebookIdSchema, UnlockNotebookSchema } from '../schemas'
+import {
+  CreateNotebookSchema,
+  DeleteNotebookSchema,
+  NotebookIdSchema,
+  RenameNotebookSchema,
+  UnlockNotebookSchema
+} from '../schemas'
 import { handleRevocation, handleWithValidation } from '../validator'
-import { captureNotebookOperation, captureSession, lockNotebook, unlockNotebook } from '../security'
+import {
+  captureNotebookOperation,
+  captureSession,
+  clearNotebookKey,
+  lockNotebook,
+  unlockNotebook
+} from '../security'
 import NotebookService from '../../services/NotebookService'
 
 const notebooks = new NotebookService()
@@ -77,5 +89,39 @@ export function registerNotebookHandlers(): void {
       lockNotebook(event, data.notebookId)
       return null
     })
+  )
+
+  ipcMain.handle(
+    'notebook:rename',
+    handleWithValidation(
+      RenameNotebookSchema,
+      async (data, event) => {
+        const { userId, assertActive } = captureSession(event)
+        return notebooks.rename(userId, data.notebookId, data.name, assertActive)
+      },
+      {
+        requireAuth: true,
+        maxPayloadBytes: 4 * 1024,
+        rateLimit: { bucket: 'notebook:rename', maxRequests: 20, windowMs: 60_000 }
+      }
+    )
+  )
+
+  ipcMain.handle(
+    'notebook:delete',
+    handleWithValidation(
+      DeleteNotebookSchema,
+      async (data, event) => {
+        const { userId, assertActive } = captureSession(event)
+        const deleted = await notebooks.delete(userId, data.notebookId, data.password, assertActive)
+        if (deleted) clearNotebookKey(event, data.notebookId)
+        return deleted
+      },
+      {
+        requireAuth: true,
+        maxPayloadBytes: 4 * 1024,
+        rateLimit: { bucket: 'notebook:delete', maxRequests: 10, windowMs: 60_000 }
+      }
+    )
   )
 }

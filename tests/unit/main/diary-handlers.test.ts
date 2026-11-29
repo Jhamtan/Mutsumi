@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   notebookCreate: vi.fn(),
   notebookList: vi.fn(),
   notebookUnlock: vi.fn(),
+  notebookRename: vi.fn(),
+  notebookDelete: vi.fn(),
   diaryList: vi.fn(),
   diaryListPage: vi.fn(),
   diaryGet: vi.fn(),
@@ -37,6 +39,8 @@ vi.mock('../../../src/main/services/NotebookService', () => ({
     create = mocks.notebookCreate
     list = mocks.notebookList
     unlock = mocks.notebookUnlock
+    rename = mocks.notebookRename
+    delete = mocks.notebookDelete
   }
 }))
 vi.mock('../../../src/main/services/DiaryService', () => ({
@@ -111,6 +115,8 @@ describe('notebook handlers', () => {
       'notebook:list',
       'notebook:unlock',
       'notebook:lock',
+      'notebook:rename',
+      'notebook:delete',
       'diary:list',
       'diary:get',
       'diary:create',
@@ -143,6 +149,38 @@ describe('notebook handlers', () => {
       success: true,
       data: []
     })
+  })
+
+  it('renames a notebook using the main-process session identity', async () => {
+    const source = authenticatedEvent(42)
+    const renamed = { ...notebook, name: 'Renamed' }
+    mocks.notebookRename.mockResolvedValue(renamed)
+    expect(
+      await invoke('notebook:rename', source.event, { notebookId: notebook.id, name: 'Renamed' })
+    ).toEqual({ success: true, data: renamed })
+    expect(mocks.notebookRename).toHaveBeenCalledExactlyOnceWith(
+      42,
+      notebook.id,
+      'Renamed',
+      expect.any(Function)
+    )
+  })
+
+  it('deletes a notebook after re-authenticating with the password', async () => {
+    const source = authenticatedEvent(42)
+    mocks.notebookDelete.mockResolvedValue(true)
+    expect(
+      await invoke('notebook:delete', source.event, {
+        notebookId: notebook.id,
+        password: 'notebook-password'
+      })
+    ).toEqual({ success: true, data: true })
+    expect(mocks.notebookDelete).toHaveBeenCalledExactlyOnceWith(
+      42,
+      notebook.id,
+      'notebook-password',
+      expect.any(Function)
+    )
   })
 
   it('requires authentication and rejects renderer-supplied identity', async () => {

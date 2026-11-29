@@ -24,7 +24,10 @@ const api = {
   createNotebook: (data) => ipcRenderer.invoke('notebook:create', data),
   listNotebooks: () => ipcRenderer.invoke('notebook:list'),
   unlockNotebook: (data) => ipcRenderer.invoke('notebook:unlock', data),
+  renameNotebook: (data) => ipcRenderer.invoke('notebook:rename', data),
   lockNotebook: (notebookId) => ipcRenderer.invoke('notebook:lock', { notebookId }),
+  deleteNotebook: (notebookId, password) =>
+    ipcRenderer.invoke('notebook:delete', { notebookId, password }),
   listDiaries: (notebookId) => ipcRenderer.invoke('diary:list', { notebookId }),
   listDiaryPage: (notebookId, options?) =>
     ipcRenderer.invoke('diary:list-page', {

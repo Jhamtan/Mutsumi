@@ -261,6 +261,25 @@ export function lockNotebook(event: IpcMainInvokeEvent, notebookId: number): voi
 }
 
 /**
+ * Wipes a notebook's in-memory data key after permanent deletion. Unlike
+ * lockNotebook, it does not bump the revocation barrier, so the delete handler's
+ * own post-operation guard still passes.
+ */
+export function clearNotebookKey(event: IpcMainInvokeEvent, notebookId: number): void {
+  requireSession(event)
+  if (!Number.isSafeInteger(notebookId) || notebookId <= 0) {
+    throw new AppError('Invalid notebook unlock state.', 'INVALID_INPUT')
+  }
+  const state = trustedSenders.get(event.sender)!
+  state.notebookVersion++
+  const keys = unlockedNotebooks.get(event.sender)
+  const key = keys?.get(notebookId)
+  key?.fill(0)
+  keys?.delete(notebookId)
+  if (keys?.size === 0) unlockedNotebooks.delete(event.sender)
+}
+
+/**
  * Returns an operation-owned copy, never the mutable cached key. The caller
  * MUST clear this copy in finally, including failed and cancelled operations.
  */

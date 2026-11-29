@@ -111,6 +111,21 @@ export class DiaryRepository extends BaseRepository<Diary, DiaryCreationAttribut
     )
   }
 
+  /** Hard-deletes every diary in the notebook, running destroy hooks. */
+  async deleteAllInNotebook(notebookId: number, options?: QueryOptions): Promise<number> {
+    try {
+      return await this.model.destroy({
+        where: { notebookId },
+        transaction: options?.transaction,
+        force: true,
+        hooks: true,
+        logging: false
+      })
+    } catch (error) {
+      return this.handleError(error)
+    }
+  }
+
   /** Loads a diary by id only if it belongs to `notebookId`. */
   async findInNotebook(
     notebookId: number,

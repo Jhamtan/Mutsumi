@@ -110,6 +110,19 @@ export const UnlockNotebookSchema = z
   .object({ notebookId: positiveId, password: notebookPassword })
   .strict()
 
+/** Payload for renaming a notebook; only the display name changes, the content key is untouched. */
+export const RenameNotebookSchema = z
+  .object({
+    notebookId: positiveId,
+    name: z.string().trim().min(NOTEBOOK_NAME_MIN_LENGTH).max(NOTEBOOK_NAME_MAX_LENGTH)
+  })
+  .strict()
+
+/** Payload for deleting a notebook; the password re-authenticates before removal. */
+export const DeleteNotebookSchema = z
+  .object({ notebookId: positiveId, password: notebookPassword })
+  .strict()
+
 /** Payload identifying a single notebook. */
 export const NotebookIdSchema = z.object({ notebookId: positiveId }).strict()
 

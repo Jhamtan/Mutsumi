@@ -13,11 +13,17 @@ import {
 } from '../crypto/notebook-crypto'
 import type { Notebook } from '../database/models/notebook.model'
 import NotebookRepository from '../database/repositories/NotebookRepository'
+import DiaryRepository from '../database/repositories/DiaryRepository'
+import DiaryImageRepository from '../database/repositories/DiaryImageRepository'
 import { registerTransactionGuard } from '../database/transaction'
 
 /** Manages notebook persistence, key wrapping, and ownership checks. */
 export class NotebookService {
-  constructor(private readonly notebooks = new NotebookRepository()) {}
+  constructor(
+    private readonly notebooks = new NotebookRepository(),
+    private readonly diaries = new DiaryRepository(),
+    private readonly images = new DiaryImageRepository()
+  ) {}
 
   /**
    * Creates a notebook and wraps a freshly generated data key under the user's
@@ -88,6 +94,53 @@ export class NotebookService {
     } catch (error) {
       dataKey.fill(0)
       throw error
+    }
+  }
+
+  /** Renames a notebook owned by the user; only the display name changes. */
+  async rename(
+    userId: number,
+    notebookId: number,
+    name: string,
+    guard?: () => void
+  ): Promise<NotebookSummaryDTO> {
+    guard?.()
+    const trimmed = name.trim()
+    await this.requireOwned(userId, notebookId, guard)
+    guard?.()
+    await this.notebooks.update(notebookId, { name: trimmed })
+    guard?.()
+    const refreshed = await this.requireOwned(userId, notebookId, guard)
+    guard?.()
+    return this.toSummary(refreshed)
+  }
+
+  /** Permanently deletes a notebook and all of its diaries and images, after re-authenticating with the password. */
+  async delete(
+    userId: number,
+    notebookId: number,
+    password: string,
+    guard?: () => void
+  ): Promise<boolean> {
+    guard?.()
+    // Verify the password first; this also confirms ownership.
+    const unlocked = await this.unlock(userId, notebookId, password, guard)
+    try {
+      guard?.()
+      return this.notebooks.transaction(async (transaction) => {
+        registerTransactionGuard(transaction, guard)
+        guard?.()
+        const diaries = await this.diaries.findMetadataInNotebook(notebookId, [], { transaction })
+        guard?.()
+        const diaryIds = diaries.map((diary) => diary.id)
+        await this.images.deleteAllForDiaries(diaryIds, { transaction })
+        guard?.()
+        await this.diaries.deleteAllInNotebook(notebookId, { transaction })
+        guard?.()
+        return this.notebooks.delete(notebookId, true, { transaction })
+      })
+    } finally {
+      unlocked.dataKey.fill(0)
     }
   }
 

@@ -8,6 +8,7 @@ export type {
   NotebookSummaryDTO,
   CreateNotebookDTO,
   UnlockNotebookDTO,
+  RenameNotebookDTO,
   DiarySummaryDTO,
   DiaryPageOptionsDTO,
   ListDiaryPageDTO,

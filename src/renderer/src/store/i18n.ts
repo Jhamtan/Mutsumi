@@ -128,6 +128,18 @@ export const useI18nStore = defineStore('i18n', () => {
         lock: '锁定',
         lockSuccess: '已锁定日记本',
         lockFail: '锁定失败，请重试',
+        rename: '改名',
+        renameTitle: '重命名日记本',
+        renameSubmit: '保存',
+        renameSuccess: '日记本已重命名',
+        renameFail: '重命名日记本失败，请稍后重试',
+        deleteNotebook: '删除日记本',
+        deleteTitle: '删除日记本',
+        deletePrompt: '删除后所有日记内容将无法恢复，请输入日记本密码确认。',
+        deleteSubmit: '删除',
+        deleteSuccess: '日记本已删除',
+        deleteFail: '删除日记本失败，请稍后重试',
+        deletePasswordWrong: '密码错误，删除已取消',
         updatedAt: '更新于 {time}'
       },
       backup: {
@@ -532,6 +544,19 @@ export const useI18nStore = defineStore('i18n', () => {
         lock: 'Lock',
         lockSuccess: 'Notebook locked',
         lockFail: 'Failed to lock. Please try again.',
+        rename: 'Rename',
+        renameTitle: 'Rename notebook',
+        renameSubmit: 'Save',
+        renameSuccess: 'Notebook renamed',
+        renameFail: 'Could not rename the notebook. Please try again later',
+        deleteNotebook: 'Delete notebook',
+        deleteTitle: 'Delete notebook',
+        deletePrompt:
+          'This permanently deletes all diaries. Enter the notebook password to confirm.',
+        deleteSubmit: 'Delete',
+        deleteSuccess: 'Notebook deleted',
+        deleteFail: 'Could not delete the notebook. Please try again later',
+        deletePasswordWrong: 'Incorrect password; deletion cancelled',
         updatedAt: 'Updated {time}'
       },
       backup: {

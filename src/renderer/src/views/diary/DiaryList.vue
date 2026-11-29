@@ -19,6 +19,12 @@ const diaries = ref<DiarySummaryDTO[]>([])
 const loading = ref(true)
 const locking = ref(false)
 const exporting = ref(false)
+const renaming = ref(false)
+const renameVisible = ref(false)
+const renameName = ref('')
+const deleting = ref(false)
+const deleteVisible = ref(false)
+const deletePassword = ref('')
 const page = ref(1)
 const pageSize = ref(DIARY_PAGE_SIZE_DEFAULT)
 const pageSizeInput = ref<number | string>(DIARY_PAGE_SIZE_DEFAULT)
@@ -152,6 +158,90 @@ async function handleLock() {
   }
 }
 
+function openRename() {
+  if (locking.value || exporting.value || renaming.value) return
+  if (!operations.capture().isActive()) return
+  renameName.value = notebookName.value
+  renameVisible.value = true
+}
+
+async function submitRename() {
+  if (renaming.value || locking.value) return
+  const name = renameName.value.trim()
+  if (!name) {
+    ElMessage.warning(i18nStore.t.notebook.nameReq)
+    return
+  }
+  const operation = operations.capture()
+  if (!operation.isActive()) return
+  renaming.value = true
+  try {
+    const res = await operation.call(
+      () => window.api.renameNotebook({ notebookId: notebookId.value, name }),
+      notebookId.value
+    )
+    if (!operation.isActive() || !res) return
+    if (!res.success || !res.data) {
+      ElMessage.error(res.message || i18nStore.t.notebook.renameFail)
+      return
+    }
+    notebookStore.setCurrent(res.data)
+    renameVisible.value = false
+    ElMessage.success(i18nStore.t.notebook.renameSuccess)
+  } catch {
+    if (operation.isActive()) ElMessage.error(i18nStore.t.notebook.renameFail)
+  } finally {
+    if (operation.isActive()) renaming.value = false
+  }
+}
+
+function openDelete() {
+  if (locking.value || exporting.value || renaming.value || deleting.value) return
+  if (!operations.capture().isActive()) return
+  deletePassword.value = ''
+  deleteVisible.value = true
+}
+
+async function submitDelete() {
+  if (deleting.value || locking.value) return
+  if (!deletePassword.value) {
+    ElMessage.warning(i18nStore.t.notebook.passReq)
+    return
+  }
+  const operation = operations.capture()
+  if (!operation.isActive()) return
+  deleting.value = true
+  try {
+    const res = await operation.call(
+      () => window.api.deleteNotebook(notebookId.value, deletePassword.value),
+      notebookId.value
+    )
+    if (!operation.isActive() || !res) return
+    if (!res.success) {
+      ElMessage.error(
+        res.code === 'INVALID_NOTEBOOK_PASSWORD'
+          ? i18nStore.t.notebook.deletePasswordWrong
+          : i18nStore.t.notebook.deleteFail
+      )
+      return
+    }
+    // Clear the deleted notebook from the store and return to the notebook list.
+    requestSequence++
+    notebookStore.lockNotebook(notebookId.value)
+    diaries.value = []
+    total.value = 0
+    hasLoaded.value = false
+    loadFailed.value = false
+    deleteVisible.value = false
+    ElMessage.success(i18nStore.t.notebook.deleteSuccess)
+    await router.push('/notebooks')
+  } catch {
+    if (operation.isActive()) ElMessage.error(i18nStore.t.notebook.deleteFail)
+  } finally {
+    if (operation.isActive()) deleting.value = false
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -189,6 +279,26 @@ onMounted(load)
           <span class="i-ep-lock" aria-hidden="true"></span>
           {{ i18nStore.t.notebook.lock }}
         </button>
+        <button
+          type="button"
+          class="btn-secondary rename-button"
+          data-testid="rename-notebook"
+          :disabled="renaming || locking || exporting"
+          @click="openRename"
+        >
+          <span class="i-ep-edit" aria-hidden="true"></span>
+          {{ i18nStore.t.notebook.rename }}
+        </button>
+        <button
+          type="button"
+          class="btn-secondary delete-button"
+          data-testid="delete-notebook"
+          :disabled="deleting || locking || exporting"
+          @click="openDelete"
+        >
+          <span class="i-ep-delete" aria-hidden="true"></span>
+          {{ i18nStore.t.notebook.deleteNotebook }}
+        </button>
         <button type="button" class="btn-primary create-button" @click="goNew">
           <span class="i-ep-edit-pen" aria-hidden="true"></span>
           {{ i18nStore.t.diary.create }}
@@ -196,7 +306,55 @@ onMounted(load)
       </div>
     </header>
 
-    <section class="pagination-controls max-w-[1040px]" :aria-label="i18nStore.t.diary.pageSize">
+    <div v-if="loadFailed" class="mx-auto mb-5 flex max-w-[1040px] items-center gap-3" role="alert">
+      <p>{{ i18nStore.t.diary.loadFail }}</p>
+      <button
+        type="button"
+        class="btn-secondary page-control"
+        data-testid="retry-page"
+        @click="retryLoad"
+      >
+        {{ i18nStore.t.photowall.retry }}
+      </button>
+    </div>
+
+    <div v-if="loading" class="card-grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
+      <div v-for="n in 4" :key="n" class="app-surface diary-card skeleton-card">
+        <el-skeleton :rows="4" animated />
+      </div>
+    </div>
+
+    <div v-else-if="hasLoaded && diaries.length === 0" class="empty-state mx-auto max-w-[1040px]">
+      <span class="empty-icon" aria-hidden="true"><span class="i-ep-tickets"></span></span>
+      <p class="empty-title">{{ i18nStore.t.diary.empty }}</p>
+      <p class="empty-hint">{{ i18nStore.t.diary.emptyHint }}</p>
+    </div>
+
+    <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
+      <button
+        v-for="diary in diaries"
+        :key="diary.id"
+        type="button"
+        class="app-surface diary-card"
+        data-testid="diary-card"
+        @click="openDiary(diary)"
+      >
+        <time class="text-xs font-semibold text-accent-600">
+          {{ formatDateTime(diary.occurredAt, i18nStore.locale) }}
+        </time>
+        <h2 class="mt-2.5 break-words text-[17px] font-semibold tracking-[-0.01em]">
+          {{ diary.title || i18nStore.t.diary.untitled }}
+        </h2>
+        <p class="mt-2 line-clamp-3 text-[13px] leading-[1.6] text-ink-muted">
+          {{ diary.preview || '' }}
+        </p>
+      </button>
+    </div>
+
+    <section
+      class="pagination-controls mx-auto max-w-[1040px]"
+      :aria-label="i18nStore.t.diary.pageSize"
+    >
       <label class="flex items-center gap-2">
         {{ i18nStore.t.diary.pageSize }}
         <input
@@ -254,50 +412,51 @@ onMounted(load)
       </template>
     </section>
 
-    <div v-if="loadFailed" class="mb-5 flex items-center gap-3" role="alert">
-      <p>{{ i18nStore.t.diary.loadFail }}</p>
-      <button
-        type="button"
-        class="btn-secondary page-control"
-        data-testid="retry-page"
-        @click="retryLoad"
-      >
-        {{ i18nStore.t.photowall.retry }}
-      </button>
-    </div>
+    <el-dialog
+      v-model="renameVisible"
+      :title="i18nStore.t.notebook.renameTitle"
+      width="min(400px, 92vw)"
+      append-to-body
+      data-testid="rename-notebook-dialog"
+    >
+      <el-form label-position="top" class="custom-form" @submit.prevent="submitRename">
+        <el-form-item :label="i18nStore.t.notebook.name">
+          <el-input
+            v-model="renameName"
+            maxlength="80"
+            :placeholder="i18nStore.t.notebook.namePlaceholder"
+          />
+        </el-form-item>
+        <button type="submit" class="btn-primary" :disabled="renaming" :aria-busy="renaming">
+          <span v-if="renaming" class="i-ep-loading animate-spin" aria-hidden="true"></span>
+          {{ i18nStore.t.notebook.renameSubmit }}
+        </button>
+      </el-form>
+    </el-dialog>
 
-    <div v-if="loading" class="card-grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
-      <div v-for="n in 4" :key="n" class="app-surface diary-card skeleton-card">
-        <el-skeleton :rows="4" animated />
-      </div>
-    </div>
-
-    <div v-else-if="hasLoaded && diaries.length === 0" class="empty-state max-w-[1040px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-tickets"></span></span>
-      <p class="empty-title">{{ i18nStore.t.diary.empty }}</p>
-      <p class="empty-hint">{{ i18nStore.t.diary.emptyHint }}</p>
-    </div>
-
-    <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
-      <button
-        v-for="diary in diaries"
-        :key="diary.id"
-        type="button"
-        class="app-surface diary-card"
-        data-testid="diary-card"
-        @click="openDiary(diary)"
-      >
-        <time class="text-xs font-semibold text-accent-600">
-          {{ formatDateTime(diary.occurredAt, i18nStore.locale) }}
-        </time>
-        <h2 class="mt-2.5 break-words text-[17px] font-semibold tracking-[-0.01em]">
-          {{ diary.title || i18nStore.t.diary.untitled }}
-        </h2>
-        <p class="mt-2 line-clamp-3 text-[13px] leading-[1.6] text-ink-muted">
-          {{ diary.preview || '' }}
-        </p>
-      </button>
-    </div>
+    <el-dialog
+      v-model="deleteVisible"
+      :title="i18nStore.t.notebook.deleteTitle"
+      width="min(400px, 92vw)"
+      append-to-body
+      data-testid="delete-notebook-dialog"
+    >
+      <p class="mb-[14px] text-[13px] text-ink-muted">{{ i18nStore.t.notebook.deletePrompt }}</p>
+      <el-form label-position="top" class="custom-form" @submit.prevent="submitDelete">
+        <el-form-item :label="i18nStore.t.notebook.password">
+          <el-input
+            v-model="deletePassword"
+            type="password"
+            show-password
+            :placeholder="i18nStore.t.notebook.passwordPlaceholder"
+          />
+        </el-form-item>
+        <button type="submit" class="btn-primary" :disabled="deleting" :aria-busy="deleting">
+          <span v-if="deleting" class="i-ep-loading animate-spin" aria-hidden="true"></span>
+          {{ i18nStore.t.notebook.deleteSubmit }}
+        </button>
+      </el-form>
+    </el-dialog>
   </div>
 </template>
 
@@ -307,7 +466,7 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-bottom: 20px;
+  margin-top: 20px;
 }
 
 .page-size-input {
@@ -326,10 +485,22 @@ onMounted(load)
 
 /* Covers the width/height of btn-*, used only on list pages. */
 .lock-button,
-.export-button {
+.export-button,
+.rename-button,
+.delete-button {
   width: auto;
   min-height: 42px;
   padding: 0 16px;
+}
+
+.delete-button {
+  border-color: #f2c9c4;
+  background: #fdf1f0;
+  color: #c0392b;
+}
+
+.delete-button:hover {
+  background: #fbe5e3;
 }
 
 .create-button {

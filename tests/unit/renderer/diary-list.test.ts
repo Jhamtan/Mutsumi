@@ -2,9 +2,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import { defineComponent } from 'vue'
 import DiaryList from '../../../src/renderer/src/views/diary/DiaryList.vue'
 import type { DiarySummaryDTO, IpcResponse, UserDTO } from '../../../src/common/types'
-import type { DiaryPageDTO } from '../../../src/common/diary'
+import type { DiaryPageDTO, NotebookSummaryDTO } from '../../../src/common/diary'
 import { useNotebookStore } from '../../../src/renderer/src/store/notebook'
 import { useUserStore } from '../../../src/renderer/src/store/user'
 import { useI18nStore } from '../../../src/renderer/src/store/i18n'
@@ -14,6 +15,14 @@ import { useI18nStore } from '../../../src/renderer/src/store/i18n'
  * and navigation to the detail page on click.
  */
 const ElSkeletonStub = { template: '<div class="el-skeleton-stub"></div>' }
+const ElDialogStub = defineComponent({
+  name: 'ElDialog',
+  props: { modelValue: { type: Boolean, default: false } },
+  emits: ['update:modelValue'],
+  template: '<section v-if="modelValue"><slot /></section>'
+})
+const ElFormStub = { template: '<form><slot /></form>' }
+const ElFormItemStub = { template: '<label><slot /></label>' }
 const messages = { success: vi.fn(), error: vi.fn(), warning: vi.fn() }
 
 const diaries: DiarySummaryDTO[] = [
@@ -70,6 +79,8 @@ let api: {
   listDiaryPage: ReturnType<typeof vi.fn<IAppApi['listDiaryPage']>>
   lockNotebook: ReturnType<typeof vi.fn<IAppApi['lockNotebook']>>
   exportDiaryBackup: ReturnType<typeof vi.fn<IAppApi['exportDiaryBackup']>>
+  renameNotebook: ReturnType<typeof vi.fn<IAppApi['renameNotebook']>>
+  deleteNotebook: ReturnType<typeof vi.fn<IAppApi['deleteNotebook']>>
 }
 
 function makeRouter() {
@@ -101,7 +112,16 @@ async function mountList() {
   useUserStore(pinia).setUser({ ...user })
   const wrapper = mount(DiaryList, {
     props: { notebookId: '7' },
-    global: { plugins: [pinia, router], stubs: { ElSkeleton: ElSkeletonStub } }
+    global: {
+      plugins: [pinia, router],
+      stubs: {
+        ElSkeleton: ElSkeletonStub,
+        ElDialog: ElDialogStub,
+        ElForm: ElFormStub,
+        ElFormItem: ElFormItemStub,
+        ElInput: true
+      }
+    }
   })
   wrappers.add(wrapper)
   await flushPromises()
@@ -122,7 +142,13 @@ beforeEach(() => {
   })
   for (const message of Object.values(messages)) message.mockClear()
   vi.stubGlobal('ElMessage', messages)
-  api = { listDiaryPage: vi.fn(), lockNotebook: vi.fn(), exportDiaryBackup: vi.fn() }
+  api = {
+    listDiaryPage: vi.fn(),
+    lockNotebook: vi.fn(),
+    exportDiaryBackup: vi.fn(),
+    renameNotebook: vi.fn(),
+    deleteNotebook: vi.fn()
+  }
   ;(window as unknown as { api: unknown }).api = api
   api.listDiaryPage.mockResolvedValue(pageResult())
   api.lockNotebook.mockResolvedValue({ success: true, data: null })
@@ -574,5 +600,49 @@ describe('DiaryList', () => {
     await flushPromises()
     expect(router.currentRoute.value.name).toBe('DiaryDetail')
     expect(router.currentRoute.value.params.diaryId).toBe('1')
+  })
+
+  it('renames the notebook from the unlocked list and updates the mirror', async () => {
+    const notebook: NotebookSummaryDTO = {
+      id: 7,
+      uuid: '77777777-7777-4777-8777-777777777777',
+      name: 'Journal',
+      createdAt: diaries[0].createdAt,
+      updatedAt: diaries[0].updatedAt
+    }
+    const renamed = { ...notebook, name: 'Renamed' }
+    api.renameNotebook.mockResolvedValue({ success: true, data: renamed })
+    const { wrapper } = await mountList()
+    const store = useNotebookStore()
+    store.setCurrent(notebook)
+    await wrapper.get('[data-testid="rename-notebook"]').trigger('click')
+    wrapper.findComponent({ name: 'ElInput' }).vm.$emit('update:modelValue', 'Renamed')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.renameNotebook).toHaveBeenCalledExactlyOnceWith({ notebookId: 7, name: 'Renamed' })
+    expect(messages.success).toHaveBeenCalledWith(useI18nStore().t.notebook.renameSuccess)
+    expect(store.current?.name).toBe('Renamed')
+  })
+
+  it('deletes the notebook after entering the password and navigates back', async () => {
+    const notebook: NotebookSummaryDTO = {
+      id: 7,
+      uuid: '77777777-7777-4777-8777-777777777777',
+      name: 'Journal',
+      createdAt: diaries[0].createdAt,
+      updatedAt: diaries[0].updatedAt
+    }
+    api.deleteNotebook.mockResolvedValue({ success: true, data: true })
+    const { wrapper, router } = await mountList()
+    const store = useNotebookStore()
+    store.setCurrent(notebook)
+    await wrapper.get('[data-testid="delete-notebook"]').trigger('click')
+    wrapper.findComponent({ name: 'ElInput' }).vm.$emit('update:modelValue', 'notebook-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(api.deleteNotebook).toHaveBeenCalledExactlyOnceWith(7, 'notebook-password')
+    expect(messages.success).toHaveBeenCalledWith(useI18nStore().t.notebook.deleteSuccess)
+    expect(store.current).toBeNull()
+    expect(router.currentRoute.value.name).toBe('Notebooks')
   })
 })

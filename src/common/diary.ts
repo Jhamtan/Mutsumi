@@ -28,6 +28,12 @@ export interface UnlockNotebookDTO {
   password: string
 }
 
+/** Payload for renaming a notebook; the name is not encrypted, unlike diary content. */
+export interface RenameNotebookDTO {
+  notebookId: number
+  name: string
+}
+
 /** The diary list defaults to 20 items per page; both main and renderer cap a page at 100. */
 export const DIARY_PAGE_SIZE_DEFAULT = 20
 export const DIARY_PAGE_SIZE_MAX = 100

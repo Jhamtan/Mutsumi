@@ -118,6 +118,22 @@ export class DiaryImageRepository extends BaseRepository<DiaryImage, DiaryImageC
       return this.handleError(error)
     }
   }
+
+  /** Hard-deletes all images attached to the given diaries, running destroy hooks. */
+  async deleteAllForDiaries(diaryIds: number[], options?: QueryOptions): Promise<void> {
+    if (diaryIds.length === 0) return
+    try {
+      await this.model.destroy({
+        where: { diaryId: { [Op.in]: diaryIds } },
+        transaction: options?.transaction,
+        force: true,
+        hooks: true,
+        logging: false
+      })
+    } catch (error) {
+      return this.handleError(error)
+    }
+  }
 }
 
 export default DiaryImageRepository

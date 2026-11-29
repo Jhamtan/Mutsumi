@@ -14,6 +14,7 @@ import {
   NotebookSummaryDTO,
   CreateNotebookDTO,
   UnlockNotebookDTO,
+  RenameNotebookDTO,
   DiarySummaryDTO,
   DiaryPageOptionsDTO,
   DiaryPageDTO,
@@ -66,7 +67,9 @@ declare global {
     createNotebook: (data: CreateNotebookDTO) => Promise<IpcResponse<NotebookSummaryDTO>>
     listNotebooks: () => Promise<IpcResponse<NotebookSummaryDTO[]>>
     unlockNotebook: (data: UnlockNotebookDTO) => Promise<IpcResponse<NotebookSummaryDTO>>
+    renameNotebook: (data: RenameNotebookDTO) => Promise<IpcResponse<NotebookSummaryDTO>>
     lockNotebook: (notebookId: number) => Promise<IpcResponse<null>>
+    deleteNotebook: (notebookId: number, password: string) => Promise<IpcResponse<boolean>>
     listDiaries: (notebookId: number) => Promise<IpcResponse<DiarySummaryDTO[]>>
     listDiaryPage: (
       notebookId: number,
