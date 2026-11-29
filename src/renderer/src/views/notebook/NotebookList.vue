@@ -143,6 +143,10 @@ async function submitCreate() {
     ElMessage.warning(i18nStore.t.notebook.passReq)
     return
   }
+  if (!isValidNotebookPassword(createForm.password)) {
+    ElMessage.warning(i18nStore.t.notebook.passLen)
+    return
+  }
   if (createForm.password !== createForm.confirm) {
     ElMessage.warning(i18nStore.t.notebook.passMatch)
     return
@@ -234,6 +238,10 @@ onMounted(load)
       <div>
         <h1 class="page-head-title">{{ i18nStore.t.notebook.title }}</h1>
         <p class="page-subtitle">{{ i18nStore.t.notebook.subtitle }}</p>
+        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-700">
+          <span class="i-ep-warning" aria-hidden="true"></span>
+          {{ i18nStore.t.notebook.passwordReminder }}
+        </p>
       </div>
       <div class="flex flex-wrap items-center gap-2.5">
         <button

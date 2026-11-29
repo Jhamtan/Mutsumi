@@ -102,6 +102,7 @@ export const useI18nStore = defineStore('i18n', () => {
       notebook: {
         title: '我的日记本',
         subtitle: '每个日记本都用独立密码加密保存在本机。',
+        passwordReminder: '请牢记日记本密码，忘记后无法恢复日记。',
         create: '新建日记本',
         createTitle: '新建日记本',
         name: '名称',
@@ -113,6 +114,7 @@ export const useI18nStore = defineStore('i18n', () => {
         confirmPassword: '确认密码',
         confirmPasswordPlaceholder: '再次输入密码',
         passReq: '请输入密码',
+        passLen: '密码长度需为 8–128 个字符',
         passMatch: '两次输入的密码不一致！',
         createSubmit: '创建',
         createSuccess: '日记本创建成功！',
@@ -518,6 +520,7 @@ export const useI18nStore = defineStore('i18n', () => {
       notebook: {
         title: 'My notebooks',
         subtitle: 'Each notebook is encrypted with its own password, stored on this device.',
+        passwordReminder: 'Remember your notebook passwords; forgotten ones cannot be recovered.',
         create: 'New notebook',
         createTitle: 'New notebook',
         name: 'Name',
@@ -529,6 +532,7 @@ export const useI18nStore = defineStore('i18n', () => {
         confirmPassword: 'Confirm password',
         confirmPasswordPlaceholder: 'Enter the password again',
         passReq: 'Please enter a password',
+        passLen: 'Password must be 8 to 128 characters',
         passMatch: "Passwords don't match!",
         createSubmit: 'Create',
         createSuccess: 'Notebook created!',

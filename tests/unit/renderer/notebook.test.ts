@@ -307,6 +307,23 @@ describe('NotebookList 日记备份', () => {
     expect(messages.success).toHaveBeenCalledWith(useI18nStore().t.notebook.createSuccess)
   })
 
+  it.each(['1234567', 'a'.repeat(129)])(
+    '新建本拒绝长度不合规的密码并提示位数不足：%s',
+    async (invalid) => {
+      const { wrapper } = await mountList()
+      await wrapper.get('[data-testid="create-notebook"]').trigger('click')
+      const inputs = wrapper.findAllComponents({ name: 'ElInput' })
+      inputs[0].vm.$emit('update:modelValue', '新本')
+      inputs[1].vm.$emit('update:modelValue', invalid)
+      inputs[2].vm.$emit('update:modelValue', invalid)
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(api.createNotebook).not.toHaveBeenCalled()
+      expect(messages.warning).toHaveBeenCalledWith(useI18nStore().t.notebook.passLen)
+      expect(messages.error).not.toHaveBeenCalled()
+    }
+  )
+
   it('保留解锁本流程，解锁 pending 不允许同时导入', async () => {
     const pending = deferred<Awaited<ReturnType<IAppApi['unlockNotebook']>>>()
     api.unlockNotebook.mockReturnValueOnce(pending.promise)
