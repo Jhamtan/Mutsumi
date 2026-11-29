@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   registerBackupHandlers: vi.fn(),
   registerWindowHandlers: vi.fn(),
   registerItineraryHandlers: vi.fn(),
-  registerPhotoWallHandlers: vi.fn()
+  registerPhotoWallHandlers: vi.fn(),
+  registerUpdateHandlers: vi.fn()
 }))
 
 vi.mock('../../../src/main/ipc/handlers/auth-handlers', () => ({
@@ -36,6 +37,9 @@ vi.mock('../../../src/main/ipc/handlers/itinerary-handlers', () => ({
 vi.mock('../../../src/main/ipc/handlers/photowall-handlers', () => ({
   registerPhotoWallHandlers: mocks.registerPhotoWallHandlers
 }))
+vi.mock('../../../src/main/ipc/handlers/update-handlers', () => ({
+  registerUpdateHandlers: mocks.registerUpdateHandlers
+}))
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -51,5 +55,6 @@ describe('registerIpcHandlers', () => {
     expect(mocks.registerWindowHandlers).toHaveBeenCalledTimes(1)
     expect(mocks.registerItineraryHandlers).toHaveBeenCalledTimes(1)
     expect(mocks.registerPhotoWallHandlers).toHaveBeenCalledTimes(1)
+    expect(mocks.registerUpdateHandlers).toHaveBeenCalledTimes(1)
   })
 })

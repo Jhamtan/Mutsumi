@@ -41,6 +41,10 @@ const ElRadioStub = defineComponent({
 let api: {
   getCloseBehavior: ReturnType<typeof vi.fn>
   setCloseBehavior: ReturnType<typeof vi.fn>
+  getAppInfo: ReturnType<typeof vi.fn>
+  getUpdateStatus: ReturnType<typeof vi.fn>
+  getUpdateSettings: ReturnType<typeof vi.fn>
+  onUpdateStatus: ReturnType<typeof vi.fn>
 }
 
 function makeRouter() {
@@ -59,7 +63,7 @@ async function mountSettings() {
   const wrapper = mount(Settings, {
     global: {
       plugins: [pinia, router],
-      stubs: { ElRadioGroup: ElRadioGroupStub, ElRadio: ElRadioStub }
+      stubs: { ElRadioGroup: ElRadioGroupStub, ElRadio: ElRadioStub, ElSwitch: true }
     }
   })
   await flushPromises()
@@ -72,7 +76,19 @@ beforeEach(() => {
     getCloseBehavior: vi
       .fn()
       .mockResolvedValue({ success: true, data: { action: 'quit', remember: false } }),
-    setCloseBehavior: vi.fn().mockResolvedValue({ success: true })
+    setCloseBehavior: vi.fn().mockResolvedValue({ success: true }),
+    getAppInfo: vi.fn().mockResolvedValue({
+      success: true,
+      data: {
+        name: 'Mutsumi',
+        version: '1.0.0',
+        repoUrl: 'https://github.com/Jhamtan/Mutsumi',
+        isPackaged: false
+      }
+    }),
+    getUpdateStatus: vi.fn().mockResolvedValue({ success: true, data: { state: 'idle' } }),
+    getUpdateSettings: vi.fn().mockResolvedValue({ success: true, data: { autoCheck: true } }),
+    onUpdateStatus: vi.fn().mockReturnValue(() => undefined)
   }
   ;(window as unknown as { api: unknown }).api = api
 })
