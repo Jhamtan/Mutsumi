@@ -14,7 +14,9 @@ photo wall that can be exported as a Wallpaper Engine web wallpaper.
   renderer and never downgrades when encryption is unavailable.
 - **Encrypted notebooks & diaries** — each notebook wraps its own 256-bit data key
   under your password (scrypt + AES-256-GCM). Diary Markdown and images are
-  encrypted with per-entry authentication binding (AAD).
+  encrypted with per-entry authentication binding (AAD). Notebooks can be
+  renamed, or permanently deleted (requires re-entering the password) from
+  their diary list.
 - **Markdown editor** — split edit/preview, source mode, image insertion, a
   formatting action (markdownlint profile) and a built-in syntax reference.
   Preview HTML is sanitized with DOMPurify.
@@ -32,6 +34,8 @@ photo wall that can be exported as a Wallpaper Engine web wallpaper.
 - **Diary backup** — export/import an encrypted, portable notebook archive
   (versioned format with path-traversal and zip-bomb protections).
 - **System tray & close policy** — hide to tray or quit; remember the choice.
+  Sessions are revoked automatically when the system locks the screen or
+  shuts down.
 - **Localization** — Chinese and English UI.
 
 ## Tech stack
@@ -96,9 +100,10 @@ npm run build:mac
 npm run build:linux
 ```
 
-Packaging is configured in `electron-builder.yml` (`productName: mutsumi`). The
-`appId` is still the scaffold placeholder (`com.electron.app`) because no real
-identifier was provided, and no auto-update server is configured.
+Packaging is configured in `electron-builder.yml` (`productName: mutsumi`,
+`appId: com.mutsumi.app`). Updates are published to GitHub Releases
+(`electron-updater` with `publish.provider: github`); the About card exposes
+check-for-updates and an optional auto-check on launch.
 
 ## Directory layout
 
@@ -135,7 +140,8 @@ tests/
 - **Notebook/diary encryption** — each notebook wraps a random 256-bit data key
   with scrypt + AES-256-GCM; diary content and images are encrypted with
   per-entry AAD. Keys live only in main-process memory while a notebook is
-  unlocked and are scrubbed on lock/logout/navigation.
+  unlocked and are scrubbed on lock/logout/navigation and on system
+  lock-screen/shutdown.
 - **This migration does not move existing user databases, system-encrypted
   credentials or real diary data.** Path compatibility after the rename must be
   confirmed separately.
