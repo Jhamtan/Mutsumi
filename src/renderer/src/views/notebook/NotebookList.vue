@@ -249,11 +249,11 @@ onMounted(load)
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[1040px]">
+    <header class="page-head">
       <div>
         <h1 class="page-head-title">{{ i18nStore.t.notebook.title }}</h1>
         <p class="page-subtitle">{{ i18nStore.t.notebook.subtitle }}</p>
-        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-700">
+        <p class="mt-2 inline-flex items-center gap-1.5 text-xs font-medium text-brand-ink">
           <span class="i-ep-warning" aria-hidden="true"></span>
           {{ i18nStore.t.notebook.passwordReminder }}
         </p>
@@ -261,7 +261,7 @@ onMounted(load)
       <div class="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          class="btn-secondary import-button"
+          class="btn-secondary btn-compact"
           data-testid="import-backup"
           :disabled="importing || submitting"
           @click="openImport"
@@ -270,7 +270,7 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="btn-primary create-button"
+          class="btn-primary btn-compact"
           data-testid="create-notebook"
           :disabled="importing"
           @click="openCreate"
@@ -283,13 +283,13 @@ onMounted(load)
 
     <div
       v-if="draftCleanupFailed"
-      class="mx-auto mb-5 flex max-w-[1040px] items-center gap-3"
+      class="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-danger-line bg-danger-tint px-4 py-3 text-[13px] text-danger-ink"
       role="alert"
     >
       <p>{{ i18nStore.t.notebook.draftCleanupFail }}</p>
       <button
         type="button"
-        class="btn-secondary"
+        class="btn-secondary btn-toolbar"
         data-testid="retry-draft-cleanup"
         :disabled="loading"
         @click="load"
@@ -304,10 +304,10 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-else-if="notebooks.length === 0" class="empty-state mx-auto max-w-[1040px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-notebook"></span></span>
-      <p class="empty-title">{{ i18nStore.t.notebook.empty }}</p>
-      <p class="empty-hint">{{ i18nStore.t.notebook.emptyHint }}</p>
+    <div v-else-if="notebooks.length === 0" class="panel-empty empty-state">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-notebook"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.notebook.empty }}</p>
+      <p class="panel-empty-hint">{{ i18nStore.t.notebook.emptyHint }}</p>
     </div>
 
     <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
@@ -321,7 +321,7 @@ onMounted(load)
         @click="openNotebook(notebook)"
       >
         <div
-          class="mb-3 inline-flex h-[42px] w-[42px] items-center justify-center rounded-[13px] bg-brand-100 text-xl text-brand-700"
+          class="mb-3 inline-flex h-11 w-11 items-center justify-center rounded-xl bg-brand-tint text-xl text-brand-ink"
           aria-hidden="true"
         >
           <span class="i-ep-notebook"></span>
@@ -337,9 +337,7 @@ onMounted(load)
             )
           }}
         </p>
-        <span
-          class="absolute bottom-[18px] right-[18px] text-base text-[#a5bbb9]"
-          aria-hidden="true"
+        <span class="absolute bottom-[18px] right-[18px] text-base text-ink-soft" aria-hidden="true"
           ><span class="i-ep-arrow-right"></span
         ></span>
       </button>
@@ -464,27 +462,30 @@ onMounted(load)
 </template>
 
 <style scoped>
-/* Cover the width/height of  btn-primary , used only on this page */
-.create-button,
-.import-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
-}
-
 .backup-password-input {
   width: 100%;
   margin: 8px 0;
   padding: 10px 12px;
-  border: 1px solid currentColor;
-  border-radius: 8px;
-  background: transparent;
+  border: 1px solid var(--mt-line);
+  border-radius: 10px;
+  background: var(--mt-surface-muted);
+  color: var(--mt-ink);
+  transition:
+    border-color 0.16s ease,
+    background-color 0.16s ease;
+}
+
+.backup-password-input:focus {
+  outline: none;
+  border-color: var(--mt-accent);
+  background: var(--mt-surface);
+  box-shadow: 0 0 0 3px var(--mt-accent-tint);
 }
 
 .notebook-card {
   position: relative;
   display: flex;
-  min-height: 150px;
+  min-height: 156px;
   flex-direction: column;
   align-items: flex-start;
   padding: 22px;
@@ -493,16 +494,14 @@ onMounted(load)
   cursor: pointer;
   transition:
     transform 0.16s ease,
+    border-color 0.16s ease,
     box-shadow 0.16s ease;
 }
 
-button.notebook-card {
-  border: 1px solid rgb(255 255 255 / 90%);
-}
-
 .notebook-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 20px 50px -28px rgb(42 83 101 / 35%);
+  transform: translateY(-2px);
+  border-color: var(--mt-brand-line);
+  box-shadow: var(--mt-shadow-raised);
 }
 
 .skeleton-card {
