@@ -6,11 +6,15 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import 'virtual:uno.css'
+import './styles/theme.css'
 import createRouter from './config/router'
+import { useThemeStore } from './store/theme'
 
 const pinia = createPinia()
 const app = createApp(App)
 app.use(pinia)
+// Resolve the stored light/dark/system preference before the first paint.
+useThemeStore(pinia)
 const router = createRouter(pinia)
 app.use(router)
 

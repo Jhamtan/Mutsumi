@@ -7,8 +7,12 @@ import {
 } from 'unocss'
 
 /**
- * UnoCSS configuration for the renderer: design tokens (colors, fonts, shadows)
- * and reusable utility shortcuts used across the UI.
+ * UnoCSS configuration for the renderer.
+ *
+ * Semantic colors resolve to the CSS variables declared in `styles/theme.css`,
+ * so a single class set works for both the light and dark schemes. The numeric
+ * brand/accent ramps stay available for tinted accents and illustrations.
+ * Everything is solid color: no gradients, no translucent glass surfaces.
  */
 
 export default defineConfig({
@@ -16,72 +20,120 @@ export default defineConfig({
   transformers: [transformerDirectives()],
   theme: {
     colors: {
-      brand: {
-        50: '#F2FBF6',
-        100: '#E1F5E9',
-        200: '#C5EBD6',
-        300: '#9CDABB',
-        400: '#6DC29C',
-        500: '#45A77E',
-        600: '#2F8563',
-        700: '#286A51',
-        light: '#E1F5E9',
-        DEFAULT: '#45A77E',
-        dark: '#286A51'
+      canvas: 'var(--mt-canvas)',
+      sidebar: 'var(--mt-canvas-deep)',
+      surface: {
+        DEFAULT: 'var(--mt-surface)',
+        muted: 'var(--mt-surface-muted)',
+        sunken: 'var(--mt-surface-sunken)'
       },
-      accent: {
-        50: '#F0F7FF',
-        100: '#E1EEFC',
-        200: '#C5DDF7',
-        300: '#A2C6ED',
-        400: '#79A9DF',
-        500: '#538BCB',
-        600: '#3974B6',
-        700: '#2D629E',
-        800: '#284F7D',
-        DEFAULT: '#3974B6'
+      line: {
+        DEFAULT: 'var(--mt-line)',
+        strong: 'var(--mt-line-strong)'
       },
       ink: {
-        DEFAULT: '#233E46',
-        muted: '#607780',
-        soft: '#72858D'
+        DEFAULT: 'var(--mt-ink)',
+        muted: 'var(--mt-ink-muted)',
+        soft: 'var(--mt-ink-soft)'
       },
-      canvas: '#F5F9F8'
+      brand: {
+        50: '#F1FAF5',
+        100: '#DDF2E7',
+        200: '#C1E7D5',
+        300: '#97D7B9',
+        400: '#64C198',
+        500: '#3FA87C',
+        600: '#2E8F66',
+        700: '#256E4E',
+        800: '#1F573E',
+        DEFAULT: 'var(--mt-brand)',
+        hover: 'var(--mt-brand-hover)',
+        ink: 'var(--mt-brand-ink)',
+        tint: 'var(--mt-brand-tint)',
+        'tint-strong': 'var(--mt-brand-tint-strong)',
+        line: 'var(--mt-brand-line)'
+      },
+      accent: {
+        50: '#F0F8FE',
+        100: '#DFEEFB',
+        200: '#C2E0F8',
+        300: '#97C9F1',
+        400: '#66AEE4',
+        500: '#3F93D1',
+        600: '#2F7FB8',
+        700: '#27699A',
+        800: '#24567C',
+        DEFAULT: 'var(--mt-accent)',
+        hover: 'var(--mt-accent-hover)',
+        ink: 'var(--mt-accent-ink)',
+        tint: 'var(--mt-accent-tint)',
+        'tint-strong': 'var(--mt-accent-tint-strong)',
+        line: 'var(--mt-accent-line)'
+      },
+      'nav-active': {
+        DEFAULT: 'var(--mt-nav-active-bg)',
+        ink: 'var(--mt-nav-active-ink)'
+      },
+      danger: {
+        DEFAULT: 'var(--mt-danger)',
+        ink: 'var(--mt-danger-ink)',
+        tint: 'var(--mt-danger-tint)',
+        line: 'var(--mt-danger-line)'
+      }
     },
     fontFamily: {
       sans: '"Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'
     },
     boxShadow: {
-      panel: '0 24px 80px -28px rgba(42, 83, 101, 0.22), 0 2px 8px rgba(42, 83, 101, 0.03)',
-      button: '0 6px 16px -6px rgba(45, 98, 158, 0.45)'
+      panel: 'var(--mt-shadow-panel)',
+      raised: 'var(--mt-shadow-raised)'
     }
   },
   shortcuts: {
-    'app-page': 'relative h-full w-full overflow-x-hidden overflow-y-auto bg-canvas text-ink',
-    'app-surface': 'border border-solid border-white/90 bg-white/90 shadow-panel',
+    // Base surfaces -------------------------------------------------------
+    'app-page': 'relative h-full w-full overflow-y-auto bg-canvas text-ink',
+    'app-surface': 'border border-solid border-line bg-surface shadow-panel',
     'brand-symbol':
-      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-brand-700',
+      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand-ink',
+
+    // Controls ------------------------------------------------------------
     'locale-button':
-      'inline-flex h-9 items-center justify-center gap-2 rounded-full border border-solid border-accent-200 bg-white/80 px-3 text-xs font-semibold text-accent-700 cursor-pointer transition-colors hover:bg-accent-50',
+      'inline-flex h-9 items-center justify-center gap-2 rounded-full border border-solid border-line bg-surface px-3.5 text-xs font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink',
     'btn-primary':
-      'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border-none bg-accent-700 px-5 py-3 text-sm font-semibold text-white shadow-button cursor-pointer transition-all duration-200 hover:bg-accent-800 active:translate-y-px disabled:cursor-wait disabled:opacity-65',
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-none bg-brand px-5 text-sm font-semibold text-white cursor-pointer transition-colors hover:bg-brand-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50',
     'btn-secondary':
-      'inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-solid border-accent-200 bg-accent-50 px-5 py-3 text-sm font-semibold text-accent-700 cursor-pointer transition-colors hover:bg-accent-100',
-    'text-link': 'font-semibold text-accent-700 no-underline underline-offset-4 hover:underline',
-    eyebrow: 'text-xs font-semibold tracking-[0.18em] uppercase text-brand-700',
-    // Page scaffolding: Shared by the list/details/edit pages after login.
-    'page-container': 'h-full overflow-y-auto p-9',
-    'page-head': 'flex items-end justify-between gap-5 mx-auto mb-6',
-    'page-head-title': 'mt-1.5 text-[26px] font-semibold tracking-[-0.03em]',
-    'page-subtitle': 'mt-[5px] text-[13px] text-ink-muted',
-    'card-grid': 'grid gap-[18px] mx-auto max-w-[1040px]',
-    'empty-state':
-      'flex min-h-[260px] flex-col items-center justify-center mx-auto rounded-[20px] border border-dashed border-[#d5e5e3] bg-white/55 text-center',
-    'empty-icon':
-      'inline-flex h-[52px] w-[52px] items-center justify-center mb-3 rounded-2xl bg-brand-100 text-brand-700 text-2xl',
-    'empty-title': 'text-base font-semibold',
-    'empty-hint': 'mt-1.5 text-xs text-ink-soft',
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-line bg-surface px-5 text-sm font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-50',
+    'btn-danger':
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-danger-line bg-danger-tint px-5 text-sm font-semibold text-danger-ink cursor-pointer transition-colors hover:border-danger disabled:cursor-not-allowed disabled:opacity-50',
+    'text-link':
+      'inline-flex items-center gap-1.5 font-semibold text-accent-ink no-underline underline-offset-4 hover:underline',
+    eyebrow: 'text-[11px] font-semibold tracking-[0.16em] uppercase text-brand-ink',
     'back-link':
-      'inline-flex items-center gap-1.5 border-none bg-transparent text-[13px] text-ink-muted cursor-pointer hover:text-brand-700'
+      'inline-flex items-center gap-1.5 border-none bg-transparent p-0 text-[13px] text-ink-muted cursor-pointer transition-colors hover:text-brand-ink',
+
+    // Page scaffolding ----------------------------------------------------
+    'page-container': 'relative mx-auto w-full max-w-[1440px] px-6 pb-8 pt-7 lg:px-10 2xl:px-12',
+    'page-head': 'mb-7 flex flex-wrap items-end justify-between gap-5',
+    'page-head-title': 'mt-1.5 text-[26px] font-semibold tracking-[-0.03em] text-ink',
+    'page-subtitle': 'mt-1.5 text-[13px] text-ink-muted',
+    'card-grid': 'grid gap-5',
+    'panel-empty':
+      'flex min-h-[280px] flex-col items-center justify-center rounded-2xl border border-dashed border-line bg-surface text-center',
+    'panel-empty-icon':
+      'mb-3 inline-flex h-12 w-12 items-center justify-center rounded-xl bg-brand-tint text-brand-ink text-[22px]',
+    'panel-empty-title': 'text-base font-semibold text-ink',
+    'panel-empty-hint': 'mt-1.5 text-xs text-ink-soft',
+
+    // Settings rows (grouped list, FlClash-style) -------------------------
+    'setting-group': 'mb-7',
+    'setting-group-title': 'mb-2.5 px-1.5 text-[12px] font-semibold text-ink-soft',
+    'setting-list': 'overflow-hidden rounded-2xl border border-solid border-line bg-surface',
+    'setting-row':
+      'flex min-w-0 items-center gap-3.5 border-b border-solid border-line px-4 py-3.5 last:border-b-0 sm:px-5',
+    'setting-icon':
+      'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-tint text-brand-ink text-[15px]',
+    'setting-title': 'text-sm font-medium text-ink',
+    'setting-desc': 'mt-0.5 text-xs leading-relaxed text-ink-muted',
+    'setting-value': 'shrink-0 text-[13px] font-medium text-ink-muted'
   }
 })

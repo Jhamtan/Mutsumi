@@ -326,7 +326,7 @@ const handleLogin = async () => {
   border: 0;
   padding: 0;
   background: transparent;
-  color: #286a51;
+  color: var(--mt-brand-ink);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
@@ -337,13 +337,13 @@ const handleLogin = async () => {
 }
 .remember-hint {
   margin: 6px 0 0;
-  color: #607780;
+  color: var(--mt-ink-muted);
   font-size: 12px;
   line-height: 1.65;
 }
 .remembered-password {
   margin: -8px 0 8px;
-  color: #286a51;
+  color: var(--mt-brand-ink);
   font-size: 12px;
   line-height: 1.65;
 }

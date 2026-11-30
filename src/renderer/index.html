@@ -9,14 +9,15 @@
       content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:"
     />
     <style>
-      /* 全局基础重置与兜底背景色 */
-      body, html {
+      /* Fallback background before the bundled stylesheet is parsed. */
+      body,
+      html {
         margin: 0;
         padding: 0;
         width: 100vw;
         height: 100vh;
         overflow: hidden;
-        background-color: #f5f9f8;
+        background-color: #f0f6f4;
       }
     </style>
   </head>

@@ -56,9 +56,7 @@ const i18nStore = useI18nStore()
   flex-direction: column;
   gap: 20px;
   padding: 24px 36px 18px;
-  background:
-    radial-gradient(ellipse at 0% 5%, #e1f5e9 0, transparent 52%),
-    radial-gradient(ellipse at 100% 100%, #e1eefc 0, transparent 55%), #f5f9f8;
+  background: var(--mt-canvas);
 }
 
 .auth-stage {
@@ -84,7 +82,7 @@ const i18nStore = useI18nStore()
   overflow: hidden;
   padding: 36px 32px 26px;
   border-radius: 27px 0 0 27px;
-  background: linear-gradient(155deg, #e1f5e9 0%, #edf8f5 45%, #e1eefc 100%);
+  background: var(--mt-brand-tint);
 }
 
 .auth-intro-title {
@@ -121,7 +119,7 @@ const i18nStore = useI18nStore()
   overflow: hidden;
   border: 5px solid rgb(255 255 255 / 80%);
   border-radius: 90px 90px 24px 24px;
-  background: linear-gradient(180deg, #c5ddf7, #f2f9ff);
+  background: var(--mt-accent-tint);
   box-shadow: 0 14px 28px -16px rgb(45 98 158 / 35%);
   transform: rotate(-7deg);
 }
@@ -147,14 +145,14 @@ const i18nStore = useI18nStore()
 .landscape-hill-back {
   right: -95px;
   bottom: -43px;
-  background: #9cdabb;
+  background: #9ad9bd;
   transform: rotate(-28deg);
 }
 
 .landscape-hill-front {
   bottom: -73px;
   left: -65px;
-  background: #6dc29c;
+  background: #6fc49f;
   transform: rotate(24deg);
 }
 
@@ -165,14 +163,14 @@ const i18nStore = useI18nStore()
   width: 48px;
   height: 120px;
   border-radius: 50%;
-  border-left: 15px solid #edf8f5;
+  border-left: 15px solid var(--mt-surface-muted);
   transform: rotate(34deg);
 }
 
 .landscape-orbit {
   position: absolute;
   border: 1px solid rgb(255 255 255 / 90%);
-  background: rgb(255 255 255 / 50%);
+  background: var(--mt-surface);
   box-shadow: 0 8px 20px -12px rgb(45 98 158 / 25%);
 }
 
@@ -194,7 +192,7 @@ const i18nStore = useI18nStore()
 }
 
 .auth-intro-note {
-  --uno: text-brand-700;
+  --uno: text-brand-ink;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -251,14 +249,14 @@ const i18nStore = useI18nStore()
 }
 
 .auth-card-icon {
-  --uno: text-accent-700 bg-accent-50;
+  --uno: text-accent-ink bg-accent-tint;
   display: inline-flex;
   width: 42px;
   height: 42px;
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  border: 1px solid #e1eefc;
+  border: 1px solid var(--mt-accent-line);
   border-radius: 14px;
   font-size: 20px;
 }
@@ -276,54 +274,6 @@ const i18nStore = useI18nStore()
   margin-top: 9px;
   font-size: 13px;
   line-height: 1.7;
-}
-
-.custom-form {
-  --el-color-primary: #3974b6;
-  --el-color-danger: #bf4d59;
-  --el-text-color-regular: #233e46;
-  --el-text-color-placeholder: #72858d;
-  --el-border-color: #dce7e9;
-  --el-border-color-hover: #a2c6ed;
-  --el-fill-color-blank: #fbfdfd;
-  --el-border-radius-base: 12px;
-}
-
-.custom-form .el-form-item {
-  margin-bottom: 21px;
-}
-
-.custom-form .el-form-item__label {
-  --uno: text-ink;
-  margin-bottom: 7px;
-  padding: 0;
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 18px;
-}
-
-.custom-form .el-input__wrapper {
-  min-height: 44px;
-  padding: 0 14px;
-  transition:
-    box-shadow 180ms ease,
-    background-color 180ms ease;
-}
-
-.custom-form .el-input__wrapper.is-focus {
-  background: #fff;
-  box-shadow:
-    0 0 0 1px var(--el-color-primary) inset,
-    0 0 0 3px rgb(83 139 203 / 12%);
-}
-
-.custom-form .el-form-item.is-error .el-input__wrapper {
-  box-shadow: 0 0 0 1px var(--el-color-danger) inset;
-}
-
-.custom-form .el-form-item__error {
-  padding-top: 4px;
-  font-size: 11px;
 }
 
 .auth-actions {

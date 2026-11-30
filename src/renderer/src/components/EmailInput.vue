@@ -63,7 +63,7 @@ watch(
       <ul
         v-if="isVisible && suggestions.length > 0"
         ref="listRef"
-        class="absolute left-0 right-0 top-[calc(100%+8px)] z-50 py-1.5 rounded-xl bg-white/95 backdrop-blur-xl border-1 border-solid border-accent-100 shadow-panel max-h-48 overflow-y-auto m-0 pl-0 list-none"
+        class="absolute left-0 right-0 top-[calc(100%+8px)] z-50 max-h-48 overflow-y-auto rounded-xl border border-solid border-line bg-surface py-1.5 pl-0 m-0 list-none shadow-raised"
       >
         <li
           v-for="(item, index) in suggestions"
@@ -71,8 +71,8 @@ watch(
           class="mx-1.5 px-3 py-2 cursor-pointer transition-colors duration-150 text-sm rounded-lg"
           :class="[
             activeIndex === index
-              ? 'bg-accent-50 text-accent-700 font-medium'
-              : 'text-ink-muted hover:bg-canvas'
+              ? 'bg-accent-tint text-accent-ink font-medium'
+              : 'text-ink-muted hover:bg-surface-muted'
           ]"
           @mousedown.prevent="onSelect(item)"
           @mouseenter="activeIndex = index"

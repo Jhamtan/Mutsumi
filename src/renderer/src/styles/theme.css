@@ -1,0 +1,438 @@
+/* ---------------------------------------------------------------------------
+    Mutsumi design tokens and base layer.
+
+    The theme is green + blue and deliberately free of gradients: every surface,
+    border, icon tile and control uses a single solid color. Tokens are declared
+    on `html:root` so they win over Element Plus runtime-injected defaults, and
+    mirrored on `html.dark` for the dark color scheme.
+   --------------------------------------------------------------------------- */
+
+html:root {
+  color-scheme: light;
+
+  /* Surfaces */
+  --mt-canvas: #f0f6f4;
+  --mt-canvas-deep: #e6f0ed;
+  --mt-surface: #ffffff;
+  --mt-surface-muted: #f5faf8;
+  --mt-surface-sunken: #eaf3f0;
+  --mt-overlay: rgb(18 38 44 / 42%);
+
+  /* Lines */
+  --mt-line: #d9e8e4;
+  --mt-line-strong: #c2d8d3;
+
+  /* Text */
+  --mt-ink: #172a30;
+  --mt-ink-muted: #4e6b74;
+  --mt-ink-soft: #6d8790;
+
+  /* Brand: mint / emerald */
+  --mt-brand: #2e8f66;
+  --mt-brand-hover: #26795a;
+  --mt-brand-ink: #1f6d4d;
+  --mt-brand-tint: #ddf2e7;
+  --mt-brand-tint-strong: #c8ebd8;
+  --mt-brand-line: #b6e0ca;
+
+  /* Accent: sky blue */
+  --mt-accent: #2f7fb8;
+  --mt-accent-hover: #27699a;
+  --mt-accent-ink: #245f8e;
+  --mt-accent-tint: #dfeefb;
+  --mt-accent-tint-strong: #c9e4f9;
+  --mt-accent-line: #b4d9f4;
+
+  /* Sidebar active item: solid blue pill for clear selection contrast. */
+  --mt-nav-active-bg: #26699a;
+  --mt-nav-active-ink: #ffffff;
+
+  /* Danger */
+  --mt-danger: #c04a44;
+  --mt-danger-ink: #a83c37;
+  --mt-danger-tint: #fcebe8;
+  --mt-danger-line: #f3cec8;
+
+  /* Effects */
+  --mt-shadow-panel: 0 1px 2px rgb(23 42 48 / 5%), 0 12px 28px -22px rgb(23 42 48 / 34%);
+  --mt-shadow-raised: 0 2px 4px rgb(23 42 48 / 6%), 0 18px 40px -26px rgb(23 42 48 / 40%);
+  --mt-ring: rgb(47 127 184 / 40%);
+}
+
+html.dark {
+  color-scheme: dark;
+
+  --mt-canvas: #0f1a1d;
+  --mt-canvas-deep: #0b1417;
+  --mt-surface: #16242a;
+  --mt-surface-muted: #1b2c33;
+  --mt-surface-sunken: #101c21;
+  --mt-overlay: rgb(3 10 12 / 62%);
+
+  --mt-line: #263b42;
+  --mt-line-strong: #34505a;
+
+  --mt-ink: #e7f1ee;
+  --mt-ink-muted: #a7bec4;
+  --mt-ink-soft: #88a2a9;
+
+  --mt-brand: #46b185;
+  --mt-brand-hover: #58c596;
+  --mt-brand-ink: #8fe4bd;
+  --mt-brand-tint: #1a3a2f;
+  --mt-brand-tint-strong: #21493a;
+  --mt-brand-line: #2c5847;
+
+  --mt-accent: #4c9ed6;
+  --mt-accent-hover: #63b2e4;
+  --mt-accent-ink: #9bd0f2;
+  --mt-accent-tint: #1a3446;
+  --mt-accent-tint-strong: #224158;
+  --mt-accent-line: #2b506b;
+
+  --mt-nav-active-bg: #4c9ed6;
+  --mt-nav-active-ink: #06161f;
+
+  --mt-danger: #e0706a;
+  --mt-danger-ink: #f0a5a0;
+  --mt-danger-tint: #382222;
+  --mt-danger-line: #52302f;
+
+  --mt-shadow-panel: 0 1px 2px rgb(0 0 0 / 45%), 0 12px 28px -22px rgb(0 0 0 / 72%);
+  --mt-shadow-raised: 0 2px 6px rgb(0 0 0 / 50%), 0 20px 44px -26px rgb(0 0 0 / 78%);
+  --mt-ring: rgb(76 158 214 / 45%);
+}
+
+/* --------------------------------------------------------------------------
+    Base layer
+   -------------------------------------------------------------------------- */
+
+html,
+body,
+#app {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+html {
+  background-color: var(--mt-canvas);
+}
+
+body {
+  background-color: var(--mt-canvas);
+  color: var(--mt-ink);
+  font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button,
+a {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role='button']:focus-visible {
+  outline: 3px solid var(--mt-ring);
+  outline-offset: 3px;
+}
+
+::selection {
+  color: var(--mt-ink);
+  background-color: var(--mt-brand-tint-strong);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--mt-line-strong) transparent;
+}
+
+/* A hairline scrollbar keeps dense lists calm on both color schemes. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background-color: var(--mt-line-strong);
+  background-clip: content-box;
+}
+
+::-webkit-scrollbar-track {
+  background-color: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --------------------------------------------------------------------------
+    Element Plus tokens.
+    `html:root` outranks the `:root` block that Element Plus injects at runtime
+    when component styles are loaded on demand.
+   -------------------------------------------------------------------------- */
+
+html:root {
+  --el-color-primary: var(--mt-accent);
+  --el-color-primary-light-3: color-mix(in srgb, var(--mt-accent) 72%, var(--mt-surface));
+  --el-color-primary-light-5: color-mix(in srgb, var(--mt-accent) 52%, var(--mt-surface));
+  --el-color-primary-light-7: color-mix(in srgb, var(--mt-accent) 34%, var(--mt-surface));
+  --el-color-primary-light-8: color-mix(in srgb, var(--mt-accent) 24%, var(--mt-surface));
+  --el-color-primary-light-9: color-mix(in srgb, var(--mt-accent) 14%, var(--mt-surface));
+  --el-color-primary-dark-2: var(--mt-accent-hover);
+
+  --el-color-success: var(--mt-brand);
+  --el-color-success-light-9: var(--mt-brand-tint);
+  --el-color-danger: var(--mt-danger);
+  --el-color-danger-light-9: var(--mt-danger-tint);
+  --el-color-error: var(--mt-danger);
+  --el-color-warning: #bf8430;
+  --el-color-warning-light-9: #fbf1e1;
+  --el-color-info: var(--mt-ink-soft);
+  --el-color-info-light-9: var(--mt-surface-muted);
+
+  --el-bg-color: var(--mt-surface);
+  --el-bg-color-page: var(--mt-canvas);
+  --el-bg-color-overlay: var(--mt-surface);
+
+  --el-text-color-primary: var(--mt-ink);
+  --el-text-color-regular: var(--mt-ink);
+  --el-text-color-secondary: var(--mt-ink-muted);
+  --el-text-color-placeholder: var(--mt-ink-soft);
+  --el-text-color-disabled: var(--mt-ink-soft);
+
+  --el-border-color: var(--mt-line);
+  --el-border-color-light: var(--mt-line);
+  --el-border-color-lighter: var(--mt-line);
+  --el-border-color-extra-light: var(--mt-line);
+  --el-border-color-dark: var(--mt-line-strong);
+  --el-border-color-darker: var(--mt-line-strong);
+  --el-border-color-hover: var(--mt-line-strong);
+
+  --el-fill-color: var(--mt-surface-muted);
+  --el-fill-color-light: var(--mt-surface-muted);
+  --el-fill-color-lighter: var(--mt-surface-muted);
+  --el-fill-color-extra-light: var(--mt-surface-muted);
+  --el-fill-color-dark: var(--mt-surface-sunken);
+  --el-fill-color-darker: var(--mt-surface-sunken);
+  --el-fill-color-blank: var(--mt-surface);
+
+  --el-mask-color: var(--mt-overlay);
+  --el-overlay-color-lighter: var(--mt-overlay);
+  --el-box-shadow: var(--mt-shadow-raised);
+  --el-box-shadow-light: var(--mt-shadow-panel);
+
+  --el-border-radius-base: 10px;
+  --el-border-radius-small: 8px;
+
+  --el-disabled-bg-color: var(--mt-surface-muted);
+  --el-disabled-text-color: var(--mt-ink-soft);
+  --el-disabled-border-color: var(--mt-line);
+
+  --el-skeleton-color: var(--mt-surface-sunken);
+  --el-skeleton-to-color: var(--mt-surface-sunken);
+}
+
+/* Double-class selectors stay ahead of the component styles Element Plus
+   injects after this file. */
+.el-dialog.el-dialog {
+  --el-dialog-bg-color: var(--mt-surface);
+  --el-dialog-border-radius: 18px;
+  --el-dialog-padding-primary: 22px;
+  border: 1px solid var(--mt-line);
+  background-color: var(--mt-surface);
+  box-shadow: var(--mt-shadow-raised);
+}
+
+.el-dialog.el-dialog .el-dialog__title {
+  color: var(--mt-ink);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.el-dialog.el-dialog .el-dialog__headerbtn {
+  color: var(--mt-ink-soft);
+}
+
+.el-dialog.el-dialog .el-dialog__headerbtn:hover {
+  color: var(--mt-ink);
+}
+
+.el-dialog.el-dialog .el-dialog__body {
+  color: var(--mt-ink-muted);
+}
+
+.el-message-box.el-message-box {
+  --el-messagebox-border-radius: 16px;
+  border: 1px solid var(--mt-line);
+  background-color: var(--mt-surface);
+  box-shadow: var(--mt-shadow-raised);
+}
+
+.el-message-box.el-message-box .el-message-box__title {
+  color: var(--mt-ink);
+  font-weight: 600;
+}
+
+.el-message.el-message {
+  --el-message-bg-color: var(--mt-surface);
+  --el-message-border-color: var(--mt-line);
+  --el-message-text-color: var(--mt-ink);
+  border-radius: 12px;
+  box-shadow: var(--mt-shadow-raised);
+}
+
+.el-overlay.el-overlay {
+  background-color: var(--mt-overlay);
+}
+
+.el-switch.el-switch {
+  --el-switch-off-color: var(--mt-line-strong);
+}
+
+.el-radio.el-radio {
+  --el-radio-text-color: var(--mt-ink-muted);
+  --el-radio-input-border-color: var(--mt-line-strong);
+  height: 32px;
+  margin-right: 18px;
+}
+
+.el-input.el-input {
+  --el-input-bg-color: var(--mt-surface);
+  --el-input-border-color: var(--mt-line);
+  --el-input-hover-border-color: var(--mt-line-strong);
+  --el-input-focus-border-color: var(--mt-accent);
+  --el-input-text-color: var(--mt-ink);
+  --el-input-placeholder-color: var(--mt-ink-soft);
+}
+
+.el-input-number.el-input-number {
+  --el-input-bg-color: var(--mt-surface);
+  --el-input-border-color: var(--mt-line);
+  --el-input-hover-border-color: var(--mt-line-strong);
+}
+
+.el-popper.is-light.is-light {
+  border: 1px solid var(--mt-line);
+  background-color: var(--mt-surface);
+  color: var(--mt-ink);
+  box-shadow: var(--mt-shadow-raised);
+}
+
+.el-popper.is-dark.is-dark {
+  border: 1px solid transparent;
+  background-color: var(--mt-ink);
+  color: var(--mt-surface);
+}
+
+/* Solid skeleton blocks; the default shimmer gradient is intentionally removed. */
+.el-skeleton .el-skeleton__item {
+  background: var(--mt-surface-sunken);
+}
+
+.el-skeleton.is-animated.is-animated .el-skeleton__item {
+  background: var(--mt-surface-sunken);
+  animation: none;
+}
+
+.el-date-editor.el-date-editor {
+  --el-date-editor-width: 100%;
+}
+
+/* Shared form styling for dialogs and auth screens. */
+.custom-form {
+  --el-border-radius-base: 11px;
+}
+
+.custom-form .el-form-item {
+  margin-bottom: 18px;
+}
+
+.custom-form .el-form-item__label {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--mt-ink);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+}
+
+.custom-form .el-input__wrapper {
+  min-height: 42px;
+  padding: 0 13px;
+  background-color: var(--mt-surface-muted);
+  box-shadow: 0 0 0 1px var(--mt-line) inset;
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.custom-form .el-input__wrapper:hover {
+  box-shadow: 0 0 0 1px var(--mt-line-strong) inset;
+}
+
+.custom-form .el-input__wrapper.is-focus {
+  background-color: var(--mt-surface);
+  box-shadow:
+    0 0 0 1px var(--mt-accent) inset,
+    0 0 0 3px var(--mt-accent-tint);
+}
+
+.custom-form .el-form-item.is-error .el-input__wrapper {
+  box-shadow: 0 0 0 1px var(--mt-danger) inset;
+}
+
+.custom-form .el-form-item__error {
+  padding-top: 4px;
+  font-size: 11px;
+}
+
+/* Compact sizing for header and toolbar actions. Declared after the utilities
+   sheet so these intent classes override the full-width button defaults. */
+.btn-compact {
+  width: auto;
+  min-height: 40px;
+  padding-inline: 16px;
+}
+
+.btn-toolbar {
+  width: auto;
+  min-height: 36px;
+  padding-inline: 12px;
+}

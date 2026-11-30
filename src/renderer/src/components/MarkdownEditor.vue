@@ -326,16 +326,16 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .markdown-editor {
-  --editor-bg: #fff;
-  --editor-toolbar: #f7fbfa;
-  --editor-panel: #fff;
-  --editor-border: #dcebea;
-  --editor-divider: #e8f1f0;
-  --editor-text: #233e46;
-  --editor-muted: #607780;
-  --editor-code: #edf7f3;
-  --editor-accent: #3974b6;
-  --editor-active: #e1eefc;
+  --editor-bg: var(--mt-surface);
+  --editor-toolbar: var(--mt-surface-muted);
+  --editor-panel: var(--mt-surface);
+  --editor-border: var(--mt-line);
+  --editor-divider: var(--mt-line);
+  --editor-text: var(--mt-ink);
+  --editor-muted: var(--mt-ink-muted);
+  --editor-code: var(--mt-surface-sunken);
+  --editor-accent: var(--mt-accent-ink);
+  --editor-active: var(--mt-accent-tint);
   width: var(--markdown-editor-width);
   height: var(--markdown-editor-height);
   min-height: 300px;
@@ -344,20 +344,12 @@ onBeforeUnmount(() => {
   border-radius: 20px;
   background: var(--editor-bg);
   color: var(--editor-text);
-  box-shadow: 0 16px 40px -30px rgb(42 83 101 / 35%);
+  box-shadow: var(--mt-shadow-panel);
 }
 
+/* Tokens come from the document root, so the dark scheme only needs the native
+   control hint to follow along. */
 .markdown-editor[data-theme='dark'] {
-  --editor-bg: #172329;
-  --editor-toolbar: #1d2c32;
-  --editor-panel: #172329;
-  --editor-border: #36505a;
-  --editor-divider: #2c424a;
-  --editor-text: #e6f2ef;
-  --editor-muted: #a5bbb9;
-  --editor-code: #243940;
-  --editor-accent: #91bdec;
-  --editor-active: #28465d;
   color-scheme: dark;
 }
 
@@ -413,7 +405,7 @@ onBeforeUnmount(() => {
 
 .toolbar-button:focus-visible,
 .markdown-textarea:focus-visible {
-  outline: 3px solid #79a9df;
+  outline: 3px solid var(--mt-ring);
   outline-offset: 2px;
 }
 
@@ -563,7 +555,7 @@ onBeforeUnmount(() => {
 
 .markdown-preview :deep(blockquote) {
   padding: 0.2em 1em;
-  border-left: 4px solid #6dc29c;
+  border-left: 4px solid var(--mt-brand);
   color: var(--editor-muted);
 }
 
@@ -610,7 +602,7 @@ onBeforeUnmount(() => {
 
 .syntax-help {
   min-width: 280px;
-  color: #233e46;
+  color: var(--mt-ink);
 }
 
 .syntax-help dl {
@@ -626,12 +618,12 @@ onBeforeUnmount(() => {
 }
 
 .syntax-help dt {
-  color: #607780;
+  color: var(--mt-ink-muted);
 }
 
 .syntax-help code,
 .syntax-row code {
-  color: #2d629e;
+  color: var(--mt-accent-ink);
   font-family: 'Cascadia Code', Consolas, monospace;
 }
 
@@ -642,7 +634,7 @@ onBeforeUnmount(() => {
   margin: 10px 0 0 auto;
   border: 0;
   background: transparent;
-  color: #3974b6;
+  color: var(--mt-accent-ink);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
@@ -650,7 +642,7 @@ onBeforeUnmount(() => {
 
 .syntax-description {
   margin: 0 0 16px;
-  color: #607780;
+  color: var(--mt-ink-muted);
   font-size: 13px;
 }
 
@@ -665,13 +657,13 @@ onBeforeUnmount(() => {
 .syntax-row {
   min-width: 0;
   padding: 12px;
-  border: 1px solid #e3efee;
+  border: 1px solid var(--mt-line);
   border-radius: 10px;
-  background: #f8fbfa;
+  background: var(--mt-surface-muted);
 }
 
 .syntax-row strong {
-  color: #233e46;
+  color: var(--mt-ink);
   font-size: 12px;
 }
 

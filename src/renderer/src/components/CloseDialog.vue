@@ -87,13 +87,13 @@ async function handleConfirm() {
         class="flex w-full cursor-pointer items-center gap-3 rounded-2xl px-4 py-3.5 transition-colors border-none"
         :class="
           action === opt.value
-            ? 'bg-brand-100 hover:bg-[#d3eede]'
-            : 'bg-[#f7f9f8] hover:bg-[#eef3f1]'
+            ? 'bg-brand-tint hover:bg-brand-tint-strong'
+            : 'bg-surface-muted hover:bg-surface-sunken'
         "
         @click="action = opt.value"
       >
         <span
-          class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-white text-lg text-brand-700"
+          class="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-[10px] bg-surface text-lg text-brand-ink"
           aria-hidden="true"
         >
           <span :class="opt.icon"></span>
@@ -101,7 +101,7 @@ async function handleConfirm() {
         <span class="flex min-w-0 flex-col text-left">
           <span
             class="text-sm font-semibold"
-            :class="action === opt.value ? 'text-brand-700' : 'text-ink'"
+            :class="action === opt.value ? 'text-brand-ink' : 'text-ink'"
           >
             {{ opt.title }}
           </span>
@@ -116,7 +116,7 @@ async function handleConfirm() {
     </div>
 
     <label
-      class="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl px-6 py-2 transition-colors hover:bg-[#eef3f1]"
+      class="mt-3 flex cursor-pointer items-start gap-2.5 rounded-xl px-6 py-2 transition-colors hover:bg-surface-sunken"
     >
       <input v-model="remember" type="checkbox" class="sr-only" />
       <span class="close-checkbox" :class="{ checked: remember }" aria-hidden="true"></span>
@@ -130,7 +130,7 @@ async function handleConfirm() {
       <div class="flex items-center justify-end gap-3">
         <button
           type="button"
-          class="cursor-pointer rounded-full border-none bg-transparent px-[22px] py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-[#eef3f1]"
+          class="cursor-pointer rounded-full border-none bg-transparent px-[22px] py-2.5 text-sm font-medium text-ink-muted transition-colors hover:bg-surface-sunken"
           data-testid="cancel-close"
           @click="handleCancel"
         >
@@ -138,7 +138,7 @@ async function handleConfirm() {
         </button>
         <button
           type="button"
-          class="cursor-pointer rounded-full border-none bg-brand-700 px-[22px] py-2.5 text-sm font-semibold text-white shadow-none transition-colors hover:bg-brand-600"
+          class="cursor-pointer rounded-full border-none bg-brand px-[22px] py-2.5 text-sm font-semibold text-white shadow-none transition-colors hover:bg-brand-hover"
           data-testid="confirm-close"
           @click="handleConfirm"
         >
@@ -162,13 +162,13 @@ async function handleConfirm() {
   height: 18px;
   flex-shrink: 0;
   margin-left: auto;
-  border: 2px solid #c5d9da;
+  border: 2px solid var(--mt-line-strong);
   border-radius: 50%;
   transition: border-color 0.16s ease;
 }
 
 .close-radio.checked {
-  border-color: #45a77e;
+  border-color: var(--mt-brand);
 }
 
 .close-radio.checked::after {
@@ -179,7 +179,7 @@ async function handleConfirm() {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #45a77e;
+  background: var(--mt-brand);
 }
 
 /* Checkbox: Hollow if not selected, check green when checked */
@@ -189,7 +189,7 @@ async function handleConfirm() {
   height: 18px;
   flex-shrink: 0;
   margin-top: 1px;
-  border: 2px solid #c5d9da;
+  border: 2px solid var(--mt-line-strong);
   border-radius: 5px;
   transition:
     background-color 0.16s ease,
@@ -197,8 +197,8 @@ async function handleConfirm() {
 }
 
 .close-checkbox.checked {
-  border-color: #45a77e;
-  background: #45a77e;
+  border-color: var(--mt-brand);
+  background: var(--mt-brand);
 }
 
 .close-checkbox.checked::after {
