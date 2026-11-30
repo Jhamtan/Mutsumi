@@ -1,4 +1,4 @@
-import { app, shell, BrowserWindow, Tray, Menu, nativeImage, powerMonitor } from 'electron'
+import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron'
 import { join } from 'path'
 import { mkdirSync } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
@@ -7,9 +7,16 @@ import { AppInitializer } from './init'
 import Store from 'electron-store'
 import { WindowState } from './types'
 import { pathToFileURL } from 'node:url'
-import { trustIpcSender, revokeAllSessions } from './ipc/security'
+import { trustIpcSender } from './ipc/security'
 import { isAllowedRendererNavigation, getSafeExternalUrl } from './window/navigation-policy'
-import { bindWindow, handleClose, showMainWindow, quitApplication } from './window/window-control'
+import {
+  bindApplicationQuit,
+  bindWindow,
+  handleClose,
+  quitApplication,
+  showMainWindow
+} from './window/window-control'
+import { bindWindowSessionEnd, startSystemSessionMonitor } from './window/session-lifecycle'
 import { initUpdater } from './updater'
 
 /**
@@ -87,6 +94,7 @@ function createWindow(): void {
 
   // Register the main window so tray/close behavior can control its show/hide
   bindWindow(mainWindow)
+  bindWindowSessionEnd(mainWindow)
 
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false)
@@ -188,26 +196,20 @@ app.whenReady().then(async () => {
     mainWindow.focus()
   })
 
-  // Set app user model id for windows
-  electronApp.setAppUserModelId('com.electron')
+  // Match the Windows installer identity.
+  electronApp.setAppUserModelId('com.mutsumi.app')
 
   await initializer.initialize()
 
-  // Wire up the auto-updater (GitHub Releases) before the window opens so
-  // status broadcasts are captured from the very first render.
-  initUpdater()
-
-  // End every authenticated session when the screen locks or the system shuts
-  // down, so in-memory notebook keys never outlive the user's lock screen.
-  powerMonitor.on('lock-screen', () => {
-    revokeAllSessions()
-    for (const window of BrowserWindow.getAllWindows()) {
-      window.webContents.send('session:revoked')
+  const stopSystemSessionMonitor = startSystemSessionMonitor()
+  bindApplicationQuit(async () => {
+    try {
+      await initializer.cleanup()
+    } finally {
+      stopSystemSessionMonitor()
     }
   })
-  powerMonitor.on('shutdown', () => {
-    revokeAllSessions()
-  })
+  initUpdater()
 
   // Default open or close DevTools by F12 in development
   // and ignore CommandOrControl + R in production.
@@ -224,22 +226,6 @@ app.whenReady().then(async () => {
     // dock icon is clicked and there are no other windows open.
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
-})
-
-// Electron fires before-quit more than once when cleanup eventually calls app.exit().
-// Guard it so each quit runs cleanup exactly once and can then terminate.
-let isQuitting = false
-app.on('before-quit', async (event) => {
-  if (isQuitting) return
-
-  isQuitting = true
-  event.preventDefault()
-
-  try {
-    await initializer.cleanup()
-  } finally {
-    app.exit(0)
-  }
 })
 
 // Quit when all windows are closed, except on macOS. There, it's common

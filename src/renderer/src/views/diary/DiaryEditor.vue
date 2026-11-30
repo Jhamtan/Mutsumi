@@ -320,11 +320,14 @@ function handleCancel() {
 function flushDraftBeforeUnload(): void {
   persistBodyDraft(true)
 }
+let unregisterDraftFlusher: (() => void) | undefined
 onMounted(() => {
+  unregisterDraftFlusher = userStore.registerDraftFlusher(flushDraftBeforeUnload)
   window.addEventListener('beforeunload', flushDraftBeforeUnload)
   void load()
 })
 onBeforeUnmount(() => {
+  unregisterDraftFlusher?.()
   // The operation composable already invalidated this page; flush only its fixed
   // namespace while the same account still owns an unlocked notebook.
   persistBodyDraft(true)

@@ -3,12 +3,17 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
+import type { IpcResponse, UpdateSettingsDTO, UpdateStatusDTO } from '@common/types'
 import Settings from '../../../src/renderer/src/views/Settings.vue'
 
-/**
- * Tests the settings page's close-behavior section: it has no header, loads the
- * persisted close action, and persists changes to the main process.
- */
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((done) => {
+    resolve = done
+  })
+  return { promise, resolve }
+}
+
 // Native-select stand-in that forwards both v-model and change events.
 const ElRadioGroupStub = defineComponent({
   props: { modelValue: { type: String, default: '' } },
@@ -44,7 +49,17 @@ let api: {
   getAppInfo: ReturnType<typeof vi.fn>
   getUpdateStatus: ReturnType<typeof vi.fn>
   getUpdateSettings: ReturnType<typeof vi.fn>
-  onUpdateStatus: ReturnType<typeof vi.fn>
+  checkForUpdates: ReturnType<typeof vi.fn>
+  setAutoCheck: ReturnType<typeof vi.fn>
+  installUpdate: ReturnType<typeof vi.fn>
+  onUpdateStatus: ReturnType<
+    typeof vi.fn<(listener: (status: UpdateStatusDTO) => void) => () => void>
+  >
+}
+let listeners: Set<(status: UpdateStatusDTO) => void>
+
+function emitStatus(status: UpdateStatusDTO) {
+  listeners.forEach((listener) => listener(status))
 }
 
 function makeRouter() {
@@ -54,7 +69,7 @@ function makeRouter() {
   })
 }
 
-async function mountSettings() {
+async function mountSettings(flush = true) {
   const router = makeRouter()
   await router.push('/settings')
   await router.isReady()
@@ -66,12 +81,13 @@ async function mountSettings() {
       stubs: { ElRadioGroup: ElRadioGroupStub, ElRadio: ElRadioStub, ElSwitch: true }
     }
   })
-  await flushPromises()
+  if (flush) await flushPromises()
   return wrapper
 }
 
 beforeEach(() => {
-  vi.stubGlobal('ElMessage', { success: vi.fn(), error: vi.fn(), warning: vi.fn() })
+  listeners = new Set()
+  vi.stubGlobal('ElMessage', { info: vi.fn() })
   api = {
     getCloseBehavior: vi
       .fn()
@@ -83,12 +99,18 @@ beforeEach(() => {
         name: 'Mutsumi',
         version: '1.0.0',
         repoUrl: 'https://github.com/Jhamtan/Mutsumi',
-        isPackaged: false
+        isPackaged: true
       }
     }),
     getUpdateStatus: vi.fn().mockResolvedValue({ success: true, data: { state: 'idle' } }),
     getUpdateSettings: vi.fn().mockResolvedValue({ success: true, data: { autoCheck: true } }),
-    onUpdateStatus: vi.fn().mockReturnValue(() => undefined)
+    checkForUpdates: vi.fn(),
+    installUpdate: vi.fn().mockResolvedValue({ success: true, data: null }),
+    setAutoCheck: vi.fn().mockResolvedValue({ success: true, data: null }),
+    onUpdateStatus: vi.fn((listener) => {
+      listeners.add(listener)
+      return vi.fn(() => listeners.delete(listener))
+    })
   }
   ;(window as unknown as { api: unknown }).api = api
 })
@@ -110,7 +132,7 @@ describe('Settings', () => {
     expect(wrapper.text()).toContain('关闭应用时')
     expect(wrapper.text()).toContain('最小化至托盘')
     expect(wrapper.text()).toContain('退出')
-    // 加载完成后默认选中持久化的「退出」
+    // The saved quit preference is selected when loading finishes.
     expect(wrapper.get<HTMLSelectElement>('[data-testid="close-action"]').element.value).toBe(
       'quit'
     )
@@ -120,5 +142,102 @@ describe('Settings', () => {
     const wrapper = await mountSettings()
     await wrapper.get('[data-testid="close-action"]').setValue('tray')
     expect(api.setCloseBehavior).toHaveBeenCalledExactlyOnceWith({ action: 'tray' })
+  })
+
+  it('shows the downloaded update from the snapshot when no event arrives', async () => {
+    api.getUpdateStatus.mockResolvedValueOnce({
+      success: true,
+      data: { state: 'downloaded', version: '1.1.0' }
+    })
+    const wrapper = await mountSettings()
+    expect(wrapper.text()).toContain('新版本 v1.1.0 已就绪')
+    expect(wrapper.get('.check-button').text()).toBe('重启并安装')
+  })
+
+  it('subscribes before requesting the snapshot and preserves a newer broadcast', async () => {
+    const snapshot = deferred<IpcResponse<UpdateStatusDTO>>()
+    api.getUpdateStatus.mockReturnValueOnce(snapshot.promise)
+    const wrapper = await mountSettings(false)
+    expect(api.onUpdateStatus).toHaveBeenCalledBefore(api.getUpdateStatus)
+
+    emitStatus({ state: 'downloading', version: '1.1.0', percent: 37 })
+    await flushPromises()
+    expect(wrapper.text()).toContain('正在下载更新 37%')
+
+    snapshot.resolve({ success: true, data: { state: 'checking' } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('正在下载更新 37%')
+  })
+
+  it('does not let a late manual check response replace a downloaded update', async () => {
+    const check = deferred<IpcResponse<UpdateStatusDTO>>()
+    api.checkForUpdates.mockReturnValueOnce(check.promise)
+    const wrapper = await mountSettings()
+    const button = wrapper.get<HTMLButtonElement>('.check-button')
+    await button.trigger('click')
+    expect(button.element.disabled).toBe(true)
+    await button.trigger('click')
+    expect(api.checkForUpdates).toHaveBeenCalledTimes(1)
+
+    emitStatus({ state: 'downloaded', version: '1.1.0' })
+    check.resolve({ success: true, data: { state: 'checking' } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('新版本 v1.1.0 已就绪')
+    await wrapper.get('.check-button').trigger('click')
+    expect(api.installUpdate).toHaveBeenCalledTimes(1)
+  })
+
+  it('accepts a manual check response without an event and ignores an older snapshot', async () => {
+    const snapshot = deferred<IpcResponse<UpdateStatusDTO>>()
+    api.getUpdateStatus.mockReturnValueOnce(snapshot.promise)
+    api.checkForUpdates.mockResolvedValueOnce({ success: true, data: { state: 'not-available' } })
+    const wrapper = await mountSettings()
+    await wrapper.get('.check-button').trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('已是最新版本')
+
+    snapshot.resolve({ success: true, data: { state: 'idle' } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('已是最新版本')
+  })
+
+  it('unsubscribes before the initial reads finish and subscribes once on reentry', async () => {
+    const snapshot = deferred<IpcResponse<UpdateStatusDTO>>()
+    api.getUpdateStatus.mockReturnValueOnce(snapshot.promise)
+    const first = await mountSettings(false)
+    const unsubscribe = api.onUpdateStatus.mock.results[0].value
+    expect(listeners.size).toBe(1)
+    first.unmount()
+    expect(unsubscribe).toHaveBeenCalledTimes(1)
+    expect(listeners.size).toBe(0)
+
+    const second = await mountSettings()
+    snapshot.resolve({ success: true, data: { state: 'downloaded', version: '1.1.0' } })
+    emitStatus({ state: 'downloading', version: '1.2.0', percent: 58 })
+    await flushPromises()
+    expect(second.text()).toContain('正在下载更新 58%')
+    expect(api.onUpdateStatus).toHaveBeenCalledTimes(2)
+    expect(listeners.size).toBe(1)
+    second.unmount()
+    expect(listeners.size).toBe(0)
+  })
+
+  it('does not replace edited preferences with late initial reads', async () => {
+    const updateSettings = deferred<IpcResponse<UpdateSettingsDTO>>()
+    const closeBehavior = deferred<IpcResponse<{ action: 'quit'; remember: boolean }>>()
+    api.getUpdateSettings.mockReturnValueOnce(updateSettings.promise)
+    api.getCloseBehavior.mockReturnValueOnce(closeBehavior.promise)
+    const wrapper = await mountSettings()
+    const autoCheck = wrapper.getComponent({ name: 'ElSwitch' })
+    autoCheck.vm.$emit('change', false)
+    const closeAction = wrapper.get<HTMLSelectElement>('[data-testid="close-action"]')
+    await closeAction.setValue('tray')
+
+    updateSettings.resolve({ success: true, data: { autoCheck: true } })
+    closeBehavior.resolve({ success: true, data: { action: 'quit', remember: false } })
+    await flushPromises()
+    expect(autoCheck.attributes('modelvalue')).toBe('false')
+    expect(closeAction.element.value).toBe('tray')
+    expect(api.setAutoCheck).toHaveBeenCalledExactlyOnceWith(false)
   })
 })

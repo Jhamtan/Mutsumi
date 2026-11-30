@@ -14,6 +14,7 @@ import {
   type SessionOperation
 } from '../../../src/renderer/src/composables/useSessionOperation'
 import WorkspaceLayout from '../../../src/renderer/src/views/WorkspaceLayout.vue'
+import App from '../../../src/renderer/src/App.vue'
 
 const user: UserDTO = {
   id: 31,
@@ -124,6 +125,60 @@ afterEach(() => {
   wrappers.forEach((wrapper) => wrapper.unmount())
   wrappers.clear()
   vi.unstubAllGlobals()
+})
+
+describe('system session revocation in the app shell', () => {
+  it('flushes the current draft, clears local identity, navigates to login, and unsubscribes', async () => {
+    const { pinia, session, notebooks } = createSession()
+    seedNotebooks(notebooks)
+    const router = createRouter({ history: createMemoryHistory(), routes: fakeRoutes })
+    await router.push('/notebooks')
+    const flush = vi.fn()
+    const unbindFlusher = session.registerDraftFlusher(() => {
+      flush(session.isLoggedIn, notebooks.isUnlocked(7))
+    })
+    const unsubscribeSession = vi.fn()
+    const unsubscribeUpdate = vi.fn()
+    let notifyRevocation!: () => void
+    vi.stubGlobal('api', {
+      onSessionRevoked: (callback: () => void) => {
+        notifyRevocation = callback
+        return unsubscribeSession
+      },
+      onUpdateStatus: () => unsubscribeUpdate,
+      getUpdateStatus: async () => ({ success: true, data: { state: 'idle' } })
+    })
+    const wrapper = mount(App, {
+      global: { plugins: [router, pinia], stubs: { CloseDialog: true } }
+    })
+    wrappers.add(wrapper)
+
+    notifyRevocation()
+    await flushPromises()
+
+    expect(flush).toHaveBeenCalledExactlyOnceWith(true, true)
+    expect(session.isLoggedIn).toBe(false)
+    expect(notebooks.isUnlocked(7)).toBe(false)
+    expect(router.currentRoute.value.path).toBe('/login')
+    unbindFlusher()
+    wrapper.unmount()
+    wrappers.delete(wrapper)
+    expect(unsubscribeSession).toHaveBeenCalledOnce()
+    expect(unsubscribeUpdate).toHaveBeenCalledOnce()
+  })
+
+  it('invalidates a pending main-process session lookup even without local identity', async () => {
+    const { session } = createSession(false)
+    const pending = deferred<IpcResponse<UserDTO>>()
+    getCurrentUser.mockReturnValueOnce(pending.promise)
+    const synchronization = session.synchronizeFromMain()
+
+    session.revokeFromMain()
+    pending.resolve({ success: true, data: { ...user } })
+
+    await expect(synchronization).resolves.toBe('stale')
+    expect(session.isLoggedIn).toBe(false)
+  })
 })
 
 describe('主进程会话恢复与导航守卫', () => {

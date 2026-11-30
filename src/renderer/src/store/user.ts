@@ -29,6 +29,7 @@ export const useUserStore = defineStore('user', () => {
   const logoutPending = ref(false)
   const isLoggedIn = computed(() => currentUser.value !== null)
   let synchronization: { revision: number; promise: Promise<SessionSyncResult> } | undefined
+  const draftFlushers = new Set<() => void>()
 
   function assignUser(user: UserDTO): void {
     currentUser.value = {
@@ -73,6 +74,29 @@ export const useUserStore = defineStore('user', () => {
     authenticationPending.value = false
     logoutPending.value = false
     clearIdentity()
+  }
+
+  /** Register a synchronous flush for an already-authorized local draft. */
+  function registerDraftFlusher(flush: () => void): () => void {
+    draftFlushers.add(flush)
+    return () => {
+      draftFlushers.delete(flush)
+    }
+  }
+
+  function flushPendingDrafts(): void {
+    for (const flush of draftFlushers) {
+      try {
+        flush()
+      } catch {
+        // A local storage failure must never block revocation or shutdown.
+      }
+    }
+  }
+
+  function revokeFromMain(): void {
+    flushPendingDrafts()
+    logout()
   }
 
   function beginAuthentication(): number {
@@ -172,6 +196,9 @@ export const useUserStore = defineStore('user', () => {
     matchesSession,
     setUser,
     logout,
+    registerDraftFlusher,
+    flushPendingDrafts,
+    revokeFromMain,
     beginAuthentication,
     isCurrentAuthentication,
     completeAuthentication,

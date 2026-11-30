@@ -18,25 +18,50 @@ const closeAction = ref<CloseAction>('tray')
 const appInfo = ref<UpdateInfoDTO>({ name: 'Mutsumi', version: '', repoUrl: '', isPackaged: false })
 const updateStatus = ref<UpdateStatusDTO>({ state: 'idle' })
 const autoCheck = ref(true)
+const checkPending = ref(false)
+let updateRevision = 0
+let autoCheckChanged = false
+let closeActionChanged = false
 let unsubscribeUpdate: (() => void) | undefined
 
 onMounted(async () => {
   const operation = operations.capture()
-  const response = await operation.call(() => window.api.getCloseBehavior())
-  if (response?.success && response.data) closeAction.value = response.data.action
-
-  const [infoRes, statusRes, settingsRes] = await Promise.all([
-    operation.call(() => window.api.getAppInfo()),
-    operation.call(() => window.api.getUpdateStatus()),
-    operation.call(() => window.api.getUpdateSettings())
-  ])
-  if (infoRes?.success && infoRes.data) appInfo.value = infoRes.data
-  if (statusRes?.success && statusRes.data) updateStatus.value = statusRes.data
-  if (settingsRes?.success && settingsRes.data) autoCheck.value = settingsRes.data.autoCheck
-
   unsubscribeUpdate = window.api.onUpdateStatus((status) => {
+    if (!operation.isActive()) return
+    updateRevision++
     updateStatus.value = status
   })
+
+  // A newer event or manual check takes precedence over the initial snapshot.
+  const revision = updateRevision
+  await Promise.allSettled([
+    operation
+      .call(() => window.api.getUpdateStatus())
+      .then((response) => {
+        if (!operation.isActive() || revision !== updateRevision) return
+        if (response?.success && response.data) updateStatus.value = response.data
+      }),
+    operation
+      .call(() => window.api.getAppInfo())
+      .then((response) => {
+        if (operation.isActive() && response?.success && response.data)
+          appInfo.value = response.data
+      }),
+    operation
+      .call(() => window.api.getUpdateSettings())
+      .then((response) => {
+        if (operation.isActive() && !autoCheckChanged && response?.success && response.data) {
+          autoCheck.value = response.data.autoCheck
+        }
+      }),
+    operation
+      .call(() => window.api.getCloseBehavior())
+      .then((response) => {
+        if (operation.isActive() && !closeActionChanged && response?.success && response.data) {
+          closeAction.value = response.data.action
+        }
+      })
+  ])
 })
 
 onBeforeUnmount(() => {
@@ -65,36 +90,67 @@ const statusText = computed(() => {
 })
 
 const checkingUpdate = computed(
-  () => updateStatus.value.state === 'checking' || updateStatus.value.state === 'downloading'
+  () =>
+    checkPending.value ||
+    updateStatus.value.state === 'checking' ||
+    updateStatus.value.state === 'available' ||
+    updateStatus.value.state === 'downloading'
 )
 
 async function handleCheckUpdate() {
+  const operation = operations.capture()
+  if (!operation.isActive() || checkingUpdate.value) return
   if (!appInfo.value.isPackaged) {
     ElMessage.info(i18nStore.t.settings.devModeHint)
     return
   }
-  if (checkingUpdate.value) return
-  const operation = operations.capture()
-  const response = await operation.call(() => window.api.checkForUpdates())
-  if (response?.success && response.data) updateStatus.value = response.data
+
+  const revision = updateRevision
+  checkPending.value = true
+  try {
+    const response = await operation.call(() => window.api.checkForUpdates())
+    if (!operation.isActive() || !response) return
+    if (!response.success) ElMessage.error(i18nStore.t.settings.checkFail)
+    else if (revision === updateRevision && response.data) {
+      updateRevision++
+      updateStatus.value = response.data
+    }
+  } catch {
+    if (operation.isActive()) ElMessage.error(i18nStore.t.settings.checkFail)
+  } finally {
+    checkPending.value = false
+  }
 }
 
 function saveAutoCheck(value: string | number | boolean) {
-  autoCheck.value = value === true
   const operation = operations.capture()
-  void operation.call(() => window.api.setAutoCheck(autoCheck.value)).catch(() => undefined)
+  if (!operation.isActive()) return
+  const enabled = value === true
+  autoCheckChanged = true
+  autoCheck.value = enabled
+  void operation.call(() => window.api.setAutoCheck(enabled)).catch(() => undefined)
 }
 
-function handleInstallUpdate() {
+async function handleInstallUpdate(): Promise<void> {
+  if (updateStatus.value.state !== 'downloaded') return
   const operation = operations.capture()
-  void operation.call(() => window.api.installUpdate()).catch(() => undefined)
+  try {
+    const response = await operation.call(() => window.api.installUpdate())
+    if (operation.isActive() && response && !response.success) {
+      ElMessage.error(i18nStore.t.settings.installFail)
+    }
+  } catch {
+    if (operation.isActive()) ElMessage.error(i18nStore.t.settings.installFail)
+  }
 }
 
 // Persist immediately on change; only the action changes, never the "remember choice" flag.
 function saveCloseAction(value: unknown) {
   if (value !== 'tray' && value !== 'quit') return
-  closeAction.value = value
   const operation = operations.capture()
+  if (!operation.isActive()) return
+  closeActionChanged = true
+  closeAction.value = value
   void operation.call(() => window.api.setCloseBehavior({ action: value })).catch(() => undefined)
 }
 </script>

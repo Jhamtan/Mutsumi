@@ -4,9 +4,10 @@
  * (enabled by default) and broadcasts update status changes to the renderer.
  */
 import { app, BrowserWindow } from 'electron'
-import { autoUpdater } from 'electron-updater'
+import updater from 'electron-updater'
 import Store from 'electron-store'
 import type { UpdateInfoDTO, UpdateSettingsDTO, UpdateStatusDTO } from '../common/types'
+import { AppError } from './errors'
 import logger from './logger'
 
 /** Public repository used by the About card and as the update feed. */
@@ -21,6 +22,7 @@ interface UpdateSettings {
 
 let store: Store<UpdateSettings> | undefined
 let status: UpdateStatusDTO = { state: 'idle' }
+let installRequested = false
 
 function getStore(): Store<UpdateSettings> {
   store ??= new Store<UpdateSettings>({
@@ -44,6 +46,8 @@ function setStatus(next: UpdateStatusDTO): void {
 
 /** Configures electron-updater and wires its events to the shared status. */
 export function initUpdater(): void {
+  // electron-updater exposes the singleton through a CommonJS getter.
+  const { autoUpdater } = updater
   autoUpdater.logger = logger
   autoUpdater.autoDownload = true
   autoUpdater.autoInstallOnAppQuit = true
@@ -62,13 +66,16 @@ export function initUpdater(): void {
     setStatus({ state: 'downloaded', version: info.version })
   )
   autoUpdater.on('error', (error) => {
+    installRequested = false
     logger.error('[Updater]', error)
     setStatus({ state: 'error', message: error.message })
   })
 
-  // Auto-check on launch only for packaged builds and only when enabled.
-  if (app.isPackaged && getStore().get('autoCheck')) {
-    setTimeout(() => void checkForUpdates(), AUTO_CHECK_DELAY_MS)
+  // A preference change during the startup delay can cancel the scheduled check.
+  if (app.isPackaged && getAutoCheck()) {
+    setTimeout(() => {
+      if (getAutoCheck()) checkForUpdates()
+    }, AUTO_CHECK_DELAY_MS)
   }
 }
 
@@ -78,15 +85,39 @@ export function checkForUpdates(): UpdateStatusDTO {
     setStatus({ state: 'error', message: 'Auto-update is only available in a packaged build.' })
     return status
   }
-  autoUpdater.checkForUpdates().catch((error) => {
-    logger.error('[Updater] check failed', error)
-  })
+  if (['checking', 'available', 'downloading', 'downloaded'].includes(status.state)) return status
+
+  const initialStatus = status
+  updater.autoUpdater
+    .checkForUpdates()
+    .then((result) => {
+      if (result === null && status === initialStatus) {
+        setStatus({ state: 'error', message: 'Auto-update is not supported by this package.' })
+      }
+      return result?.downloadPromise
+    })
+    .catch((error) => logger.error('[Updater] update failed', error))
   return status
 }
 
 /** Installs a downloaded update, quitting and restarting the app. */
 export function installUpdate(): void {
-  autoUpdater.quitAndInstall()
+  if (installRequested) return
+  if (status.state !== 'downloaded') {
+    throw new AppError('No downloaded update is ready to install.', 'UPDATE_NOT_READY')
+  }
+  // The native updater can defer installation until it is ready to quit.
+  installRequested = true
+  try {
+    updater.autoUpdater.quitAndInstall()
+    // A failed installer can emit an error synchronously without throwing.
+    if (!installRequested) {
+      throw new AppError('Unable to start update installation.', 'UPDATE_INSTALL_FAILED')
+    }
+  } catch (error) {
+    installRequested = false
+    throw error
+  }
 }
 
 /** Returns the persisted auto-check preference (defaults to enabled). */

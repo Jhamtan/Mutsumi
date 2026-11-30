@@ -163,6 +163,19 @@ afterEach(() => {
 })
 
 describe('DiaryEditor', () => {
+  it('flushes pending edits before clearing the local session on system lock', async () => {
+    const { wrapper, user, notebooks } = await mountEditor({ notebookId: '7' })
+    await wrapper.get('textarea').setValue('# Last edit before lock')
+    expect(readStoredDraft()).toBeNull()
+
+    user.revokeFromMain()
+
+    expect(readStoredDraft()?.markdown).toBe('# Last edit before lock')
+    expect(user.isLoggedIn).toBe(false)
+    expect(notebooks.isUnlocked(7)).toBe(false)
+    wrapper.unmount()
+  })
+
   it('creates a new diary and navigates to the detail page', async () => {
     const { wrapper, router } = await mountEditor({ notebookId: '7' })
 
