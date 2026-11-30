@@ -483,18 +483,23 @@ onMounted(load)
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[960px]">
+    <header class="page-head">
       <div>
         <h1 class="page-head-title">{{ t.title }}</h1>
         <p class="page-subtitle">{{ t.subtitle }}</p>
       </div>
-      <button type="button" class="btn-primary preview-button" :disabled="!enough" @click="preview">
+      <button
+        type="button"
+        class="btn-primary btn-compact preview-button"
+        :disabled="!enough"
+        @click="preview"
+      >
         <span class="i-ep-video-play" aria-hidden="true"></span>
         {{ t.fullscreen }}
       </button>
     </header>
 
-    <div class="mx-auto flex max-w-[960px] flex-col gap-[18px]">
+    <div class="flex flex-col gap-5">
       <section v-if="loadFailed && !loading" class="app-surface rounded-[18px] p-6" role="alert">
         <h2 class="mb-2 text-[15px] font-semibold">{{ t.recoveryTitle }}</h2>
         <p class="mb-3 text-xs text-ink-muted">{{ t.recoveryHint }}</p>
@@ -508,7 +513,7 @@ onMounted(load)
           <h2 class="mb-3 text-[15px] font-semibold">{{ t.photos }}</h2>
           <p class="mb-4 text-xs text-ink-muted">
             {{ t.photoCount.replace('{count}', String(state.photoCount)) }}
-            <span v-if="!enough" class="text-accent-600">
+            <span v-if="!enough" class="text-accent-ink">
               · {{ t.notEnough.replace('{min}', String(state.minImages)) }}
             </span>
           </p>
@@ -519,7 +524,7 @@ onMounted(load)
           <div class="flex gap-2">
             <button
               type="button"
-              class="btn-primary upload-button"
+              class="btn-primary btn-compact upload-button"
               :disabled="loading || uploading || clearing || !limitsLoaded || savingLimits"
               @click="pickPhotos"
             >
@@ -530,7 +535,7 @@ onMounted(load)
             <button
               v-if="photos.length || state.photoCount > 0 || loadFailed"
               type="button"
-              class="btn-secondary upload-button"
+              class="btn-secondary btn-compact upload-button"
               :disabled="loading || uploading || clearing"
               @click="clearPhotos"
             >
@@ -557,14 +562,14 @@ onMounted(load)
           <div class="flex items-center gap-3">
             <div
               v-if="state.portrait"
-              class="h-16 w-16 overflow-hidden rounded-xl border border-solid border-[#e3efee] bg-[#f8fbfa]"
+              class="h-16 w-16 overflow-hidden rounded-xl border border-solid border-line bg-surface-muted"
             >
               <img :src="state.portrait" class="h-full w-full object-contain" :alt="t.portrait" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                class="btn-secondary portrait-button"
+                class="btn-secondary btn-toolbar"
                 :disabled="loading || uploading || clearing || !limitsLoaded || savingLimits"
                 @click="pickPortrait"
               >
@@ -574,7 +579,7 @@ onMounted(load)
               <button
                 v-if="state.portrait || loadFailed"
                 type="button"
-                class="btn-secondary portrait-button"
+                class="btn-secondary btn-toolbar"
                 data-testid="remove-portrait"
                 :disabled="loading || uploading || clearing"
                 @click="removePortrait"
@@ -597,12 +602,12 @@ onMounted(load)
       <!-- Open photo wall settings -->
       <button
         type="button"
-        class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-[18px] p-6 text-left transition-shadow hover:shadow-panel"
+        class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-2xl p-5 text-left transition-colors hover:border-brand-line lg:p-6"
         data-testid="open-photowall-settings"
         @click="settingsVisible = true"
       >
         <span
-          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-100 text-lg text-brand-700"
+          class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-lg text-brand-ink"
           aria-hidden="true"
         >
           <span class="i-ep-setting"></span>
@@ -611,7 +616,7 @@ onMounted(load)
           <span class="block text-[15px] font-semibold">{{ t.settingsTitle }}</span>
           <span class="mt-0.5 block text-xs text-ink-muted">{{ t.settingsHint }}</span>
         </span>
-        <span class="i-ep-arrow-right text-base text-[#a5bbb9]" aria-hidden="true"></span>
+        <span class="i-ep-arrow-right text-base text-ink-soft" aria-hidden="true"></span>
       </button>
 
       <!-- Photo wall settings dialog -->
@@ -674,7 +679,7 @@ onMounted(load)
             </p>
             <button
               type="button"
-              class="btn-secondary save-button"
+              class="btn-secondary btn-toolbar"
               :disabled="loading || savingLimits || uploading || clearing || !limitsLoaded"
               data-testid="save-photo-limits"
               @click="saveLimits"
@@ -684,7 +689,7 @@ onMounted(load)
           </div>
           <p class="text-xs leading-relaxed text-ink-muted">{{ t.capacityPerformanceHint }}</p>
 
-          <div class="border-t border-solid border-[#eef5f3]"></div>
+          <div class="border-t border-solid border-line"></div>
 
           <!-- Photo count and rounded corners -->
           <div class="grid gap-4 sm:grid-cols-2">
@@ -697,7 +702,7 @@ onMounted(load)
                 <el-input-number v-model="minImagesInput" :min="2" :max="100" />
                 <button
                   type="button"
-                  class="btn-secondary save-button"
+                  class="btn-secondary btn-toolbar"
                   :disabled="savingMin"
                   @click="saveMinImages"
                 >
@@ -717,26 +722,26 @@ onMounted(load)
       </el-dialog>
 
       <!-- Photo grid -->
-      <div v-if="loading" class="columns-2 gap-2 sm:columns-3 lg:columns-5">
+      <div v-if="loading" class="columns-2 gap-3 sm:columns-3 lg:columns-5 xl:columns-6">
         <div
           v-for="n in 12"
           :key="n"
-          class="photo-skeleton mb-2 break-inside-avoid rounded-xl border border-solid border-[#e3efee]"
+          class="photo-skeleton mb-3 break-inside-avoid rounded-xl border border-solid border-line"
           :style="{ height: `${150 + ((n * 53) % 90)}px` }"
         ></div>
       </div>
 
-      <div v-else-if="photos.length === 0 && !loadFailed" class="empty-state">
-        <span class="empty-icon" aria-hidden="true"><span class="i-ep-picture"></span></span>
-        <p class="empty-title">{{ t.empty }}</p>
-        <p class="empty-hint">{{ t.emptyHint.replace('{min}', String(state.minImages)) }}</p>
+      <div v-else-if="photos.length === 0 && !loadFailed" class="panel-empty empty-state">
+        <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-picture"></span></span>
+        <p class="panel-empty-title">{{ t.empty }}</p>
+        <p class="panel-empty-hint">{{ t.emptyHint.replace('{min}', String(state.minImages)) }}</p>
       </div>
 
-      <div v-else class="columns-2 gap-2 sm:columns-3 lg:columns-5">
+      <div v-else class="columns-2 gap-3 sm:columns-3 lg:columns-5 xl:columns-6">
         <div
           v-for="photo in photos"
           :key="photo.id"
-          class="group relative mb-2 break-inside-avoid overflow-hidden border border-solid border-[#e3efee] bg-[#f8fbfa]"
+          class="group relative mb-3 break-inside-avoid overflow-hidden border border-solid border-line bg-surface-muted"
           :class="state.rounded ? 'rounded-xl' : ''"
         >
           <img :src="photo.dataUrl" class="block h-auto w-full" alt="" loading="lazy" />
@@ -755,30 +760,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-.preview-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
-}
-
-.upload-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 16px;
-}
-
-.portrait-button {
-  width: auto;
-  min-height: 38px;
-  padding: 0 14px;
-}
-
-.save-button {
-  width: auto;
-  min-height: 38px;
-  padding: 0 16px;
-}
-
 .delete-overlay {
   position: absolute;
   right: 6px;
@@ -794,30 +775,34 @@ onMounted(load)
   color: #fff;
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    background-color 0.16s ease;
 }
 
-.group:hover .delete-overlay {
+.group:hover .delete-overlay,
+.delete-overlay:focus-visible {
   opacity: 1;
 }
 
 .delete-overlay:hover {
-  background: rgb(229 77 77 / 85%);
+  background: var(--mt-danger);
 }
 
+/* Solid placeholder block; the tone pulses instead of using a gradient sweep. */
 .photo-skeleton {
-  background: linear-gradient(110deg, #eef4f3 8%, #dfe9e7 18%, #eef4f3 33%);
-  background-size: 200% 100%;
-  animation: photo-skeleton-shimmer 1.4s ease-in-out infinite;
+  background: var(--mt-surface-sunken);
+  animation: photo-skeleton-pulse 1.6s ease-in-out infinite;
 }
 
-@keyframes photo-skeleton-shimmer {
-  0% {
-    background-position: 200% 0;
+@keyframes photo-skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
   }
 
-  100% {
-    background-position: -20% 0;
+  50% {
+    opacity: 0.55;
   }
 }
 </style>

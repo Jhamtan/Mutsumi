@@ -174,7 +174,7 @@ onMounted(() => {
       append-to-body
     >
       <p class="mb-2 text-[13px] text-ink-muted">{{ t.exportSuccess }}</p>
-      <p class="mb-3 break-all rounded-lg bg-[#f5f9f8] px-3 py-2 text-xs text-ink-soft">
+      <p class="mb-3 break-all rounded-lg bg-surface-muted px-3 py-2 text-xs text-ink-soft">
         {{ exportFilePath }}
       </p>
       <p class="text-[13px] leading-relaxed text-ink">{{ t.exportHow }}</p>
@@ -203,7 +203,7 @@ onMounted(() => {
   inset: 0;
   z-index: 50;
   overflow: hidden;
-  background: linear-gradient(180deg, #0f1b2d 0%, #16283f 100%);
+  background: #0d1a22;
 }
 
 .wall-track {
