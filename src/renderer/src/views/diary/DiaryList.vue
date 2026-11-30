@@ -300,7 +300,7 @@ onMounted(load)
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[1040px]">
+    <header class="page-head">
       <div>
         <button type="button" class="back-link" @click="router.push('/notebooks')">
           <span class="i-ep-arrow-left" aria-hidden="true"></span>
@@ -312,7 +312,7 @@ onMounted(load)
       <div class="flex flex-wrap items-center gap-2.5">
         <button
           type="button"
-          class="btn-secondary export-button"
+          class="btn-secondary btn-compact"
           data-testid="export-backup"
           :disabled="exporting || locking"
           :aria-busy="exporting"
@@ -324,7 +324,7 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="btn-secondary lock-button"
+          class="btn-secondary btn-compact lock-button"
           data-testid="lock-notebook"
           :disabled="locking || exporting"
           @click="handleLock"
@@ -334,7 +334,7 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="btn-secondary rename-button"
+          class="btn-secondary btn-compact"
           data-testid="rename-notebook"
           :disabled="renaming || locking || exporting"
           @click="openRename"
@@ -344,7 +344,7 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="btn-secondary delete-button"
+          class="btn-danger btn-compact"
           data-testid="delete-notebook"
           :disabled="deleting || locking || exporting"
           @click="openDelete"
@@ -352,18 +352,22 @@ onMounted(load)
           <span class="i-ep-delete" aria-hidden="true"></span>
           {{ i18nStore.t.notebook.deleteNotebook }}
         </button>
-        <button type="button" class="btn-primary create-button" @click="goNew">
+        <button type="button" class="btn-primary btn-compact" @click="goNew">
           <span class="i-ep-edit-pen" aria-hidden="true"></span>
           {{ i18nStore.t.diary.create }}
         </button>
       </div>
     </header>
 
-    <div v-if="loadFailed" class="mx-auto mb-5 flex max-w-[1040px] items-center gap-3" role="alert">
+    <div
+      v-if="loadFailed"
+      class="mb-5 flex flex-wrap items-center gap-3 rounded-xl border border-solid border-danger-line bg-danger-tint px-4 py-3 text-[13px] text-danger-ink"
+      role="alert"
+    >
       <p>{{ i18nStore.t.diary.loadFail }}</p>
       <button
         type="button"
-        class="btn-secondary page-control"
+        class="btn-secondary btn-toolbar"
         data-testid="retry-page"
         @click="retryLoad"
       >
@@ -377,10 +381,10 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-else-if="hasLoaded && diaries.length === 0" class="empty-state mx-auto max-w-[1040px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-tickets"></span></span>
-      <p class="empty-title">{{ i18nStore.t.diary.empty }}</p>
-      <p class="empty-hint">{{ i18nStore.t.diary.emptyHint }}</p>
+    <div v-else-if="hasLoaded && diaries.length === 0" class="panel-empty empty-state">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-tickets"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.diary.empty }}</p>
+      <p class="panel-empty-hint">{{ i18nStore.t.diary.emptyHint }}</p>
     </div>
 
     <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(250px,1fr))]">
@@ -392,7 +396,7 @@ onMounted(load)
         data-testid="diary-card"
         @click="openDiary(diary)"
       >
-        <time class="text-xs font-semibold text-accent-600">
+        <time class="text-xs font-semibold text-accent-ink">
           {{ formatDateTime(diary.occurredAt, i18nStore.locale) }}
         </time>
         <h2 class="mt-2.5 break-words text-[17px] font-semibold tracking-[-0.01em]">
@@ -404,10 +408,7 @@ onMounted(load)
       </button>
     </div>
 
-    <section
-      class="pagination-controls mx-auto max-w-[1040px]"
-      :aria-label="i18nStore.t.diary.pageSize"
-    >
+    <section class="pagination-controls" :aria-label="i18nStore.t.diary.pageSize">
       <label class="flex items-center gap-2">
         {{ i18nStore.t.diary.pageSize }}
         <input
@@ -425,7 +426,7 @@ onMounted(load)
       </label>
       <button
         type="button"
-        class="btn-secondary page-control"
+        class="btn-secondary btn-toolbar"
         data-testid="apply-page-size"
         :disabled="!validPageSize || locking"
         @click="applyPageSize"
@@ -446,7 +447,7 @@ onMounted(load)
         </span>
         <button
           type="button"
-          class="btn-secondary page-control"
+          class="btn-secondary btn-toolbar"
           data-testid="previous-page"
           :disabled="page <= 1 || locking"
           @click="load(page - 1)"
@@ -455,7 +456,7 @@ onMounted(load)
         </button>
         <button
           type="button"
-          class="btn-secondary page-control"
+          class="btn-secondary btn-toolbar"
           data-testid="next-page"
           :disabled="page >= pages || locking"
           @click="load(page + 1)"
@@ -536,52 +537,31 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 20px;
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--mt-line);
+  color: var(--mt-ink-muted);
+  font-size: 13px;
 }
 
 .page-size-input {
   width: 76px;
-  padding: 8px;
-  border: 1px solid currentColor;
+  padding: 8px 10px;
+  border: 1px solid var(--mt-line);
   border-radius: 8px;
-  background: transparent;
+  background: var(--mt-surface);
+  color: var(--mt-ink);
 }
 
-.page-control {
-  width: auto;
-  min-height: 36px;
-  padding: 0 12px;
-}
-
-/* Covers the width/height of btn-*, used only on list pages. */
-.lock-button,
-.export-button,
-.rename-button,
-.delete-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 16px;
-}
-
-.delete-button {
-  border-color: #f2c9c4;
-  background: #fdf1f0;
-  color: #c0392b;
-}
-
-.delete-button:hover {
-  background: #fbe5e3;
-}
-
-.create-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
+.page-size-input:focus {
+  outline: none;
+  border-color: var(--mt-accent);
+  box-shadow: 0 0 0 3px var(--mt-accent-tint);
 }
 
 .diary-card {
   display: flex;
-  min-height: 170px;
+  min-height: 176px;
   flex-direction: column;
   align-items: flex-start;
   padding: 20px;
@@ -590,16 +570,14 @@ onMounted(load)
   cursor: pointer;
   transition:
     transform 0.16s ease,
+    border-color 0.16s ease,
     box-shadow 0.16s ease;
 }
 
-button.diary-card {
-  border: 1px solid rgb(255 255 255 / 90%);
-}
-
 .diary-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 20px 50px -28px rgb(42 83 101 / 35%);
+  transform: translateY(-2px);
+  border-color: var(--mt-brand-line);
+  box-shadow: var(--mt-shadow-raised);
 }
 
 .skeleton-card {

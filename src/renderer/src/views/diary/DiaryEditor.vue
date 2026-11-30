@@ -7,6 +7,7 @@ import { clearDraft, loadDraft, saveDraft } from '@renderer/utils/draft-storage'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { useUserStore } from '@renderer/store/user'
 import { useNotebookStore } from '@renderer/store/notebook'
+import { useThemeStore } from '@renderer/store/theme'
 
 interface DiaryDraft {
   version: 1
@@ -22,6 +23,7 @@ const router = useRouter()
 const operations = useSessionOperation()
 const userStore = useUserStore()
 const notebookStore = useNotebookStore()
+const themeStore = useThemeStore()
 const i18nStore = useI18nStore()
 const ownerSession = userStore.captureSession()
 const ownerOperation = operations.capture()
@@ -336,8 +338,8 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page-container">
-    <header class="mx-auto mb-5 flex max-w-[900px] items-center gap-4">
+  <div class="page-container flex min-h-full flex-col">
+    <header class="mb-5 flex shrink-0 flex-wrap items-center gap-4">
       <button
         type="button"
         class="back-link"
@@ -352,18 +354,18 @@ onBeforeUnmount(() => {
       </h1>
     </header>
 
-    <div v-if="loading" class="editor-card">
+    <div v-if="loading" class="editor-card flex flex-1 flex-col">
       <el-skeleton :rows="8" animated />
     </div>
 
-    <div v-else-if="notFound" class="empty-state max-w-[900px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-warning"></span></span>
-      <p class="empty-title">{{ i18nStore.t.diary.notFound }}</p>
+    <div v-else-if="notFound" class="panel-empty empty-state flex-1">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-warning"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.diary.notFound }}</p>
     </div>
 
-    <div v-else class="editor-card">
-      <fieldset class="editor-fields" :disabled="saving || discarding">
-        <div class="mb-[18px] flex flex-col gap-2">
+    <div v-else class="editor-card flex flex-1 flex-col">
+      <fieldset class="editor-fields flex flex-1 flex-col" :disabled="saving || discarding">
+        <div class="mb-[18px] flex shrink-0 flex-col gap-2">
           <label class="text-xs font-semibold text-ink" for="diary-occurred-at">{{
             i18nStore.t.diary.time
           }}</label>
@@ -377,7 +379,7 @@ onBeforeUnmount(() => {
           />
         </div>
 
-        <label class="mb-2 block text-xs font-semibold text-ink">{{
+        <label class="mb-2 block shrink-0 text-xs font-semibold text-ink">{{
           i18nStore.t.diary.content
         }}</label>
         <MarkdownEditor
@@ -387,12 +389,14 @@ onBeforeUnmount(() => {
           :can-write-draft-image="canWriteDraftImage"
           :resolve-persistent-image="resolvePersistentImage"
           :placeholder="i18nStore.t.diary.untitled"
-          height="min(58vh, 560px)"
+          :theme="themeStore.isDark ? 'dark' : 'light'"
+          class="flex-1"
+          height="100%"
           @save="handleDraftSave"
         />
       </fieldset>
 
-      <div v-if="canUseDraft" class="draft-controls">
+      <div v-if="canUseDraft" class="draft-controls shrink-0">
         <div class="text-xs leading-relaxed text-ink-muted">
           <p class="m-0">{{ i18nStore.t.diary.draftHint }}</p>
           <p
@@ -407,7 +411,7 @@ onBeforeUnmount(() => {
         </div>
         <button
           type="button"
-          class="btn-secondary action-button"
+          class="btn-secondary btn-compact"
           data-testid="discard-draft"
           :disabled="saving || discarding || !(hasBodyDraft || draftDirty)"
           @click="discardBodyDraft"
@@ -416,10 +420,10 @@ onBeforeUnmount(() => {
         </button>
       </div>
 
-      <div class="mt-5 flex justify-end gap-3">
+      <div class="mt-5 flex shrink-0 justify-end gap-3">
         <button
           type="button"
-          class="btn-secondary action-button"
+          class="btn-secondary btn-compact"
           data-testid="cancel-button"
           :disabled="saving || discarding"
           @click="handleCancel"
@@ -428,7 +432,7 @@ onBeforeUnmount(() => {
         </button>
         <button
           type="button"
-          class="btn-primary action-button"
+          class="btn-primary btn-compact"
           :disabled="saving || discarding"
           :aria-busy="saving"
           data-testid="save-button"
@@ -460,19 +464,10 @@ onBeforeUnmount(() => {
 }
 
 .editor-card {
-  max-width: 900px;
-  margin: 0 auto;
   padding: 24px;
-  border: 1px solid rgb(255 255 255 / 90%);
-  border-radius: 20px;
-  background: rgb(255 255 255 / 72%);
-  box-shadow: 0 24px 80px -28px rgb(42 83 101 / 22%);
-}
-
-/* Covers the width/height of btn-*, used only in edit pages. */
-.action-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 22px;
+  border: 1px solid var(--mt-line);
+  border-radius: 18px;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow-panel);
 }
 </style>

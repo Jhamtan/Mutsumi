@@ -83,8 +83,8 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="page-container">
-    <header class="mx-auto mb-5 flex max-w-[860px] items-center justify-between gap-4">
+  <div class="page-container flex min-h-full flex-col">
+    <header class="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-4">
       <button
         type="button"
         class="back-link"
@@ -94,28 +94,28 @@ onMounted(load)
         {{ i18nStore.t.diary.back }}
       </button>
       <div v-if="diary" class="flex gap-2.5">
-        <button type="button" class="btn-secondary action-button" @click="goEdit">
+        <button type="button" class="btn-secondary btn-compact" @click="goEdit">
           <span class="i-ep-edit" aria-hidden="true"></span>
           {{ i18nStore.t.diary.editTitle }}
         </button>
-        <button type="button" class="delete-button action-button" @click="openDelete">
+        <button type="button" class="btn-danger btn-compact" @click="openDelete">
           <span class="i-ep-delete" aria-hidden="true"></span>
           {{ i18nStore.t.diary.delete }}
         </button>
       </div>
     </header>
 
-    <div v-if="loading" class="app-surface mx-auto max-w-[860px] rounded-[22px] px-12 py-10">
+    <div v-if="loading" class="app-surface flex-1 rounded-2xl px-6 py-8 md:px-10 md:py-10">
       <el-skeleton :rows="8" animated />
     </div>
 
-    <div v-else-if="notFound || !diary" class="empty-state max-w-[860px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-warning"></span></span>
-      <p class="empty-title">{{ i18nStore.t.diary.notFound }}</p>
+    <div v-else-if="notFound || !diary" class="panel-empty empty-state flex-1">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-warning"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.diary.notFound }}</p>
     </div>
 
-    <article v-else class="app-surface mx-auto max-w-[860px] rounded-[22px] px-12 py-10">
-      <time class="mb-5 block text-[13px] font-semibold text-accent-600">
+    <article v-else class="app-surface flex-1 rounded-2xl px-6 py-8 md:px-10 md:py-10">
+      <time class="mb-5 block text-[13px] font-semibold text-accent-ink">
         {{ formatDateTime(diary.occurredAt, i18nStore.locale) }}
       </time>
       <div
@@ -134,12 +134,12 @@ onMounted(load)
         {{ i18nStore.t.diary.deleteConfirm }}
       </p>
       <div class="flex justify-end gap-3">
-        <button type="button" class="btn-secondary dialog-button" @click="deleteVisible = false">
+        <button type="button" class="btn-secondary btn-compact" @click="deleteVisible = false">
           {{ i18nStore.t.diary.back }}
         </button>
         <button
           type="button"
-          class="delete-button dialog-button"
+          class="btn-danger btn-compact"
           :disabled="deleting"
           @click="confirmDelete"
         >
@@ -151,41 +151,6 @@ onMounted(load)
 </template>
 
 <style scoped>
-/* Covers the width/height of BTN-*, used only on detail page */
-.action-button {
-  width: auto;
-  min-height: 40px;
-  padding: 0 16px;
-}
-
-.delete-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  border: 1px solid #f2d5d8;
-  border-radius: 12px;
-  background: #fdf3f4;
-  color: #bf4d59;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease;
-}
-
-.delete-button:hover {
-  background: #fbe8ea;
-}
-
-.dialog-button {
-  width: auto;
-  min-height: 40px;
-  padding: 0 18px;
-}
-
-.dialog-button.btn-secondary {
-  border-radius: 12px;
-}
-
 .markdown-body :deep(h1),
 .markdown-body :deep(h2),
 .markdown-body :deep(h3) {
@@ -202,7 +167,7 @@ onMounted(load)
 
 .markdown-body :deep(h1) {
   padding-bottom: 0.35em;
-  border-bottom: 1px solid #e8f1f0;
+  border-bottom: 1px solid var(--mt-line);
   font-size: 1.7em;
 }
 
@@ -217,14 +182,14 @@ onMounted(load)
 
 .markdown-body :deep(blockquote) {
   padding: 0.2em 1em;
-  border-left: 4px solid #6dc29c;
-  color: #607780;
+  border-left: 4px solid var(--mt-brand);
+  color: var(--mt-ink-muted);
 }
 
 .markdown-body :deep(code) {
   padding: 0.15em 0.4em;
   border-radius: 5px;
-  background: #edf7f3;
+  background: var(--mt-surface-sunken);
   font-family: 'Cascadia Code', 'SFMono-Regular', Consolas, monospace;
   font-size: 0.9em;
 }
@@ -233,7 +198,7 @@ onMounted(load)
   overflow: auto;
   padding: 14px;
   border-radius: 10px;
-  background: #edf7f3;
+  background: var(--mt-surface-sunken);
 }
 
 .markdown-body :deep(pre code) {
@@ -249,7 +214,7 @@ onMounted(load)
 .markdown-body :deep(th),
 .markdown-body :deep(td) {
   padding: 7px 9px;
-  border: 1px solid #dcebea;
+  border: 1px solid var(--mt-line);
   text-align: left;
 }
 
