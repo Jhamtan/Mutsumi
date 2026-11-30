@@ -15,8 +15,9 @@ photo wall that can be exported as a Wallpaper Engine web wallpaper.
 - **Encrypted notebooks & diaries** — each notebook wraps its own 256-bit data key
   under your password (scrypt + AES-256-GCM). Diary Markdown and images are
   encrypted with per-entry authentication binding (AAD). Notebooks can be
-  renamed, or permanently deleted (requires re-entering the password) from
-  their diary list.
+  renamed or permanently deleted from their diary list. Deleting requires
+  re-entering the password and removes local drafts and draft images for that
+  notebook as well as the saved entries. Exported backups are separate files.
 - **Markdown editor** — split edit/preview, source mode, image insertion, a
   formatting action (markdownlint profile) and a built-in syntax reference.
   Preview HTML is sanitized with DOMPurify.
@@ -34,8 +35,12 @@ photo wall that can be exported as a Wallpaper Engine web wallpaper.
 - **Diary backup** — export/import an encrypted, portable notebook archive
   (versioned format with path-traversal and zip-bomb protections).
 - **System tray & close policy** — hide to tray or quit; remember the choice.
-  Sessions are revoked automatically when the system locks the screen or
-  shuts down.
+  Sessions are revoked on screen lock and system shutdown on Windows and macOS.
+  Linux also revokes on suspend or shutdown; Linux screen lock monitoring uses
+  `dbus-monitor` (often supplied by `dbus-bin`) and an inherited session bus.
+  It supports desktop screen savers that emit the FreeDesktop, GNOME, Cinnamon,
+  MATE or Xfce `ActiveChanged` signal. If the desktop or sandbox does not expose
+  a lock signal, sign out in Mutsumi before leaving the machine unattended.
 - **Localization** — Chinese and English UI.
 
 ## Tech stack
@@ -101,9 +106,20 @@ npm run build:linux
 ```
 
 Packaging is configured in `electron-builder.yml` (`productName: mutsumi`,
-`appId: com.mutsumi.app`). Updates are published to GitHub Releases
-(`electron-updater` with `publish.provider: github`); the About card exposes
-check-for-updates and an optional auto-check on launch.
+`appId: com.mutsumi.app`). These scripts build local artifacts without uploading
+anything (`--publish never`). The packaged application includes build output,
+resources, license, metadata and production dependencies, not the development
+SQLite database or workspace files. The updater is configured for GitHub
+Releases; local builds do not create a feed. The About card offers a manual check
+and an optional check on launch.
+
+For a release, build on each target OS using the same `package.json` version.
+Verify the installer and its generated update manifest (`latest*.yml`) together;
+keep the referenced files and any blockmaps from that same build. macOS updates
+also need the ZIP artifact and a properly signed app. Before relying on automatic
+updates, test installation, download, restart and user data preservation on a
+disposable profile using two successive versions. Publish the verified artifacts
+only as a separate, deliberate step.
 
 ## Directory layout
 
@@ -140,8 +156,9 @@ tests/
 - **Notebook/diary encryption** — each notebook wraps a random 256-bit data key
   with scrypt + AES-256-GCM; diary content and images are encrypted with
   per-entry AAD. Keys live only in main-process memory while a notebook is
-  unlocked and are scrubbed on lock/logout/navigation and on system
-  lock-screen/shutdown.
+  unlocked. The main process drops cached keys on lock/logout/navigation and
+  immediately on the supported OS session events. On lock, the renderer flushes
+  pending edits to the existing local draft before clearing the session.
 - **This migration does not move existing user databases, system-encrypted
   credentials or real diary data.** Path compatibility after the rename must be
   confirmed separately.
@@ -196,4 +213,6 @@ The following need to be verified outside the automated test suite:
 - Packaged native modules and ASAR resources at runtime (a build was produced,
   but it has not been launched).
 - Wallpaper Engine import of an exported archive.
-- macOS / Linux builds (only the Windows unpacked build was produced here).
+- Native screen lock/session-end behavior on the supported desktop environments.
+- Installer and update/restart flows, including tray behavior and preserved data,
+  on each target OS.
