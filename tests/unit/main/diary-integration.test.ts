@@ -14,6 +14,8 @@ import { Notebook } from '../../../src/main/database/models/notebook.model'
 import { Diary } from '../../../src/main/database/models/diary.model'
 import { DiaryImage } from '../../../src/main/database/models/diary-image.model'
 import UserRepository from '../../../src/main/database/repositories/UserRepository'
+import NotebookRepository from '../../../src/main/database/repositories/NotebookRepository'
+import { AppError } from '../../../src/main/errors'
 import NotebookService from '../../../src/main/services/NotebookService'
 import DiaryService from '../../../src/main/services/DiaryService'
 import DiaryBackupService from '../../../src/main/services/DiaryBackupService'
@@ -198,6 +200,68 @@ describe('diary persistence and portable backups', () => {
     await rm(workDir, { recursive: true, force: true })
     pngBytes.fill(0)
     gifBytes.fill(0)
+  })
+
+  it('renames using one write transaction and honors its outer commit guard', async () => {
+    const repository = new NotebookRepository()
+    const notebooks = new NotebookService(repository)
+    const findOwned = vi.spyOn(repository, 'findOwnedById')
+    const update = vi.spyOn(repository, 'update')
+    try {
+      let active = true
+      const assertActive = () => {
+        if (!active) throw new AppError('Operation cancelled.', 'OPERATION_CANCELLED')
+      }
+      await expect(
+        repository.transaction(async (transaction) => {
+          const renamed = await notebooks.rename(
+            sourceUserId,
+            sourceNotebookId,
+            '  Temporary name  ',
+            assertActive
+          )
+          expect(renamed.name).toBe('Temporary name')
+          expect(findOwned.mock.calls).toEqual([
+            [sourceUserId, sourceNotebookId, { transaction }],
+            [sourceUserId, sourceNotebookId, { transaction }]
+          ])
+          expect(update).toHaveBeenCalledExactlyOnceWith(
+            sourceNotebookId,
+            { name: 'Temporary name' },
+            { transaction }
+          )
+          active = false
+        })
+      ).rejects.toMatchObject({ code: 'OPERATION_CANCELLED' })
+    } finally {
+      findOwned.mockRestore()
+      update.mockRestore()
+    }
+    expect((await notebooks.requireOwned(sourceUserId, sourceNotebookId)).name).toBe(
+      'Private journal'
+    )
+  })
+
+  it('keeps an exported ZIP intact when a notebook is permanently deleted', async () => {
+    const notebooks = new NotebookService()
+    const password = 'temporary-password'
+    const created = await notebooks.create(sourceUserId, 'Disposable journal', password)
+    const backupPath = join(workDir, 'disposable.zip')
+    try {
+      await new DiaryBackupService().exportBackup(
+        sourceUserId,
+        created.dto.id,
+        undefined,
+        created.dataKey,
+        backupPath
+      )
+      const archive = await readFile(backupPath)
+      await expect(notebooks.delete(sourceUserId, created.dto.id, password)).resolves.toBe(true)
+      expect(await readFile(backupPath)).toEqual(archive)
+      expect((await notebooks.list(sourceUserId)).map(({ id }) => id)).not.toContain(created.dto.id)
+    } finally {
+      created.dataKey.fill(0)
+    }
   })
 
   it('exports only explicitly selected diaries', async () => {

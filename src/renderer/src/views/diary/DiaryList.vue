@@ -2,7 +2,14 @@
 import { DIARY_PAGE_SIZE_DEFAULT, DIARY_PAGE_SIZE_MAX, type DiarySummaryDTO } from '@common/diary'
 import { useI18nStore } from '@renderer/store/i18n'
 import { useNotebookStore } from '@renderer/store/notebook'
+import { useUserStore } from '@renderer/store/user'
+import { isValidNotebookPassword } from '@common/notebook-password'
 import { formatDateTime } from '@renderer/utils/date'
+import {
+  clearDeletedNotebookDrafts,
+  forgetNotebookDraftCleanup,
+  markNotebookDraftCleanup
+} from '@renderer/utils/draft-storage'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 
 const props = defineProps<{ notebookId: string }>()
@@ -11,6 +18,7 @@ const router = useRouter()
 const operations = useSessionOperation()
 const i18nStore = useI18nStore()
 const notebookStore = useNotebookStore()
+const userStore = useUserStore()
 
 const notebookId = computed(() => Number(props.notebookId))
 const notebookName = computed(() => notebookStore.current?.name ?? '')
@@ -90,12 +98,12 @@ function retryLoad() {
 }
 
 function openDiary(diary: DiarySummaryDTO) {
-  if (!operations.capture().isActive()) return
+  if (deleting.value || !operations.capture().isActive()) return
   router.push(`/notebooks/${notebookId.value}/diaries/${diary.id}`)
 }
 
 function goNew() {
-  if (!operations.capture().isActive()) return
+  if (deleting.value || !operations.capture().isActive()) return
   router.push(`/notebooks/${notebookId.value}/diaries/new`)
 }
 
@@ -195,29 +203,59 @@ async function submitRename() {
   }
 }
 
+function setDeleteVisible(visible: boolean) {
+  if (deleting.value) return
+  deleteVisible.value = visible
+  if (!visible) deletePassword.value = ''
+}
+
 function openDelete() {
   if (locking.value || exporting.value || renaming.value || deleting.value) return
   if (!operations.capture().isActive()) return
+  setDeleteVisible(true)
+}
+
+function requestDelete(id: number) {
+  const password = deletePassword.value
   deletePassword.value = ''
-  deleteVisible.value = true
+  return window.api.deleteNotebook(id, password)
 }
 
 async function submitDelete() {
-  if (deleting.value || locking.value) return
-  if (!deletePassword.value) {
-    ElMessage.warning(i18nStore.t.notebook.passReq)
+  if (deleting.value || locking.value || !deleteVisible.value) return
+  if (!isValidNotebookPassword(deletePassword.value)) {
+    ElMessage.warning(
+      deletePassword.value ? i18nStore.t.notebook.passLen : i18nStore.t.notebook.passReq
+    )
     return
   }
   const operation = operations.capture()
-  if (!operation.isActive()) return
+  const userId = userStore.captureSession().userId
+  const id = notebookId.value
+  if (!operation.isActive() || userId === null || !Number.isSafeInteger(id) || id <= 0) return
   deleting.value = true
+  let draftsCleared = false
   try {
-    const res = await operation.call(
-      () => window.api.deleteNotebook(notebookId.value, deletePassword.value),
-      notebookId.value
-    )
-    if (!operation.isActive() || !res) return
-    if (!res.success) {
+    const res = await operation.call(async () => {
+      markNotebookDraftCleanup(userId, id)
+      const result = await requestDelete(id)
+      // Cleanup belongs to the captured target, even if the page or session is now stale.
+      if (result.success && result.data === true) {
+        draftsCleared = clearDeletedNotebookDrafts(userId, id)
+      } else if (
+        (result.success && result.data === false) ||
+        result.code === 'INVALID_NOTEBOOK_PASSWORD' ||
+        result.code === 'RATE_LIMITED' ||
+        result.code === 'INVALID_INPUT'
+      ) {
+        forgetNotebookDraftCleanup(userId, id)
+      }
+      // A rejected call or a revocation can hide a committed delete. Keep the marker
+      // until a complete notebook list for this account confirms the target is absent.
+      return result
+    }, id)
+    if (!operation.isActive() || !res || id !== notebookId.value) return
+    if (!res.success || res.data !== true) {
       ElMessage.error(
         res.code === 'INVALID_NOTEBOOK_PASSWORD'
           ? i18nStore.t.notebook.deletePasswordWrong
@@ -225,22 +263,37 @@ async function submitDelete() {
       )
       return
     }
-    // Clear the deleted notebook from the store and return to the notebook list.
-    requestSequence++
-    notebookStore.lockNotebook(notebookId.value)
-    diaries.value = []
-    total.value = 0
-    hasLoaded.value = false
-    loadFailed.value = false
-    deleteVisible.value = false
-    ElMessage.success(i18nStore.t.notebook.deleteSuccess)
-    await router.push('/notebooks')
   } catch {
     if (operation.isActive()) ElMessage.error(i18nStore.t.notebook.deleteFail)
+    return
   } finally {
     if (operation.isActive()) deleting.value = false
   }
+
+  // Clear the deleted notebook from the store and return to the notebook list.
+  requestSequence++
+  notebookStore.lockNotebook(id)
+  diaries.value = []
+  total.value = 0
+  hasLoaded.value = false
+  loadFailed.value = false
+  setDeleteVisible(false)
+  if (draftsCleared) ElMessage.success(i18nStore.t.notebook.deleteSuccess)
+  else ElMessage.warning(i18nStore.t.notebook.deleteDraftCleanupFail)
+  await router.push('/notebooks').catch(() => undefined)
 }
+
+watch(
+  () => [router.currentRoute.value.fullPath, userStore.sessionRevision, props.notebookId],
+  () => {
+    deletePassword.value = ''
+    deleteVisible.value = false
+  },
+  { flush: 'sync' }
+)
+onBeforeUnmount(() => {
+  deletePassword.value = ''
+})
 
 onMounted(load)
 </script>
@@ -435,11 +488,15 @@ onMounted(load)
     </el-dialog>
 
     <el-dialog
-      v-model="deleteVisible"
+      :model-value="deleteVisible"
       :title="i18nStore.t.notebook.deleteTitle"
       width="min(400px, 92vw)"
       append-to-body
       data-testid="delete-notebook-dialog"
+      :show-close="!deleting"
+      :close-on-click-modal="!deleting"
+      :close-on-press-escape="!deleting"
+      @update:model-value="setDeleteVisible"
     >
       <p class="mb-[14px] text-[13px] text-ink-muted">{{ i18nStore.t.notebook.deletePrompt }}</p>
       <el-form label-position="top" class="custom-form" @submit.prevent="submitDelete">
@@ -447,14 +504,27 @@ onMounted(load)
           <el-input
             v-model="deletePassword"
             type="password"
-            show-password
-            :placeholder="i18nStore.t.notebook.passwordPlaceholder"
+            autocomplete="off"
+            :disabled="deleting"
+            :placeholder="i18nStore.t.notebook.enterPasswordPlaceholder"
           />
         </el-form-item>
-        <button type="submit" class="btn-primary" :disabled="deleting" :aria-busy="deleting">
-          <span v-if="deleting" class="i-ep-loading animate-spin" aria-hidden="true"></span>
-          {{ i18nStore.t.notebook.deleteSubmit }}
-        </button>
+        <p class="mb-4 text-xs text-ink-muted">{{ i18nStore.t.notebook.passLen }}</p>
+        <div class="flex gap-2.5">
+          <button
+            type="button"
+            class="btn-secondary"
+            data-testid="cancel-delete-notebook"
+            :disabled="deleting"
+            @click="setDeleteVisible(false)"
+          >
+            {{ i18nStore.t.close.cancel }}
+          </button>
+          <button type="submit" class="btn-primary" :disabled="deleting" :aria-busy="deleting">
+            <span v-if="deleting" class="i-ep-loading animate-spin" aria-hidden="true"></span>
+            {{ i18nStore.t.notebook.deleteSubmit }}
+          </button>
+        </div>
       </el-form>
     </el-dialog>
   </div>

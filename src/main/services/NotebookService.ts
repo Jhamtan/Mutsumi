@@ -4,6 +4,7 @@
  */
 import { randomUUID } from 'node:crypto'
 import type { NotebookSummaryDTO } from '@common/diary'
+import type { Transaction } from 'sequelize'
 import { AppError } from '../errors'
 import {
   createDataKey,
@@ -69,9 +70,14 @@ export class NotebookService {
   }
 
   /** Loads a notebook owned by the user, or throws NOTEBOOK_NOT_FOUND. */
-  async requireOwned(userId: number, notebookId: number, guard?: () => void): Promise<Notebook> {
+  async requireOwned(
+    userId: number,
+    notebookId: number,
+    guard?: () => void,
+    transaction?: Transaction
+  ): Promise<Notebook> {
     guard?.()
-    const notebook = await this.notebooks.findOwnedById(userId, notebookId)
+    const notebook = await this.notebooks.findOwnedById(userId, notebookId, { transaction })
     guard?.()
     if (!notebook) throw new AppError('Notebook not found.', 'NOTEBOOK_NOT_FOUND')
     return notebook
@@ -106,13 +112,15 @@ export class NotebookService {
   ): Promise<NotebookSummaryDTO> {
     guard?.()
     const trimmed = name.trim()
-    await this.requireOwned(userId, notebookId, guard)
-    guard?.()
-    await this.notebooks.update(notebookId, { name: trimmed })
-    guard?.()
-    const refreshed = await this.requireOwned(userId, notebookId, guard)
-    guard?.()
-    return this.toSummary(refreshed)
+    return this.notebooks.transaction(async (transaction) => {
+      registerTransactionGuard(transaction, guard)
+      await this.requireOwned(userId, notebookId, guard, transaction)
+      const updated = await this.notebooks.update(notebookId, { name: trimmed }, { transaction })
+      guard?.()
+      if (!updated) throw new AppError('Notebook not found.', 'NOTEBOOK_NOT_FOUND')
+      const refreshed = await this.requireOwned(userId, notebookId, guard, transaction)
+      return this.toSummary(refreshed)
+    })
   }
 
   /** Permanently deletes a notebook and all of its diaries and images, after re-authenticating with the password. */

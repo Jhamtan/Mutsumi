@@ -5,6 +5,7 @@ import { useI18nStore } from '@renderer/store/i18n'
 import { useNotebookStore } from '@renderer/store/notebook'
 import { useUserStore } from '@renderer/store/user'
 import { formatDateTime } from '@renderer/utils/date'
+import { retryNotebookDraftCleanup } from '@renderer/utils/draft-storage'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 
 const router = useRouter()
@@ -17,6 +18,7 @@ const userStore = useUserStore()
 const notebooks = ref<NotebookSummaryDTO[]>([])
 const loading = ref(true)
 const submitting = ref(false)
+const draftCleanupFailed = ref(false)
 
 const createVisible = ref(false)
 const createForm = reactive({ name: '', password: '', confirm: '' })
@@ -104,16 +106,27 @@ onBeforeUnmount(() => {
 
 async function load() {
   const operation = operations.capture()
+  const userId = userStore.captureSession().userId
   if (!operation.isActive()) return
   loading.value = true
   try {
     const res = await operation.call(() => window.api.listNotebooks())
     if (!operation.isActive() || !res) return
-    if (!res.success) {
+    if (
+      !res.success ||
+      !Array.isArray(res.data) ||
+      !res.data.every((notebook) => Number.isSafeInteger(notebook?.id) && notebook.id > 0)
+    ) {
       ElMessage.error(res.message || i18nStore.t.notebook.loadFail)
       return
     }
-    notebooks.value = res.data ?? []
+    notebooks.value = res.data
+    if (userId !== null) {
+      draftCleanupFailed.value = !retryNotebookDraftCleanup(
+        userId,
+        new Set(notebooks.value.map((notebook) => notebook.id))
+      )
+    }
     const requested = typeof route.query.unlock === 'string' ? Number(route.query.unlock) : NaN
     const target = notebooks.value.find((notebook) => notebook.id === requested)
     if (target) openNotebook(target)
@@ -194,8 +207,10 @@ function openNotebook(notebook: NotebookSummaryDTO) {
 
 async function submitUnlock() {
   if (submitting.value || importing.value || importVisible.value || !unlockTarget.value) return
-  if (!unlockPassword.value) {
-    ElMessage.warning(i18nStore.t.notebook.passReq)
+  if (!isValidNotebookPassword(unlockPassword.value)) {
+    ElMessage.warning(
+      unlockPassword.value ? i18nStore.t.notebook.passLen : i18nStore.t.notebook.passReq
+    )
     return
   }
 
@@ -265,6 +280,23 @@ onMounted(load)
         </button>
       </div>
     </header>
+
+    <div
+      v-if="draftCleanupFailed"
+      class="mx-auto mb-5 flex max-w-[1040px] items-center gap-3"
+      role="alert"
+    >
+      <p>{{ i18nStore.t.notebook.draftCleanupFail }}</p>
+      <button
+        type="button"
+        class="btn-secondary"
+        data-testid="retry-draft-cleanup"
+        :disabled="loading"
+        @click="load"
+      >
+        {{ i18nStore.t.notebook.draftCleanupRetry }}
+      </button>
+    </div>
 
     <div v-if="loading" class="card-grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))]">
       <div v-for="n in 3" :key="n" class="app-surface notebook-card skeleton-card">
@@ -389,6 +421,7 @@ onMounted(load)
             :placeholder="i18nStore.t.notebook.passwordPlaceholder"
           />
         </el-form-item>
+        <p class="mb-4 text-xs text-ink-muted">{{ i18nStore.t.notebook.passLen }}</p>
         <el-form-item :label="i18nStore.t.notebook.confirmPassword">
           <el-input
             v-model="createForm.confirm"
@@ -417,9 +450,10 @@ onMounted(load)
             v-model="unlockPassword"
             type="password"
             show-password
-            :placeholder="i18nStore.t.notebook.passwordPlaceholder"
+            :placeholder="i18nStore.t.notebook.enterPasswordPlaceholder"
           />
         </el-form-item>
+        <p class="mb-4 text-xs text-ink-muted">{{ i18nStore.t.notebook.passLen }}</p>
         <button type="submit" class="btn-primary" :disabled="submitting" :aria-busy="submitting">
           <span v-if="submitting" class="i-ep-loading animate-spin" aria-hidden="true"></span>
           {{ i18nStore.t.notebook.unlockSubmit }}

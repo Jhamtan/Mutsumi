@@ -18,6 +18,7 @@ interface Props {
   placeholder?: string
   maxImageSize?: number
   imageStorageKey?: string
+  canWriteDraftImage?: () => boolean
   resolvePersistentImage?: (reference: string) => string | undefined
   labels?: Omit<Partial<MarkdownEditorLabels>, 'syntax'> & {
     syntax?: Partial<MarkdownEditorLabels['syntax']>
@@ -48,6 +49,7 @@ const showSyntaxDialog = ref(false)
 const textareaRef = ref<HTMLTextAreaElement>()
 const imageInputRef = ref<HTMLInputElement>()
 let saveTimer: ReturnType<typeof setTimeout> | undefined
+let mounted = true
 
 const resolvedLabels = computed<MarkdownEditorLabels>(() => ({
   ...defaultMarkdownEditorLabels,
@@ -139,15 +141,21 @@ async function handleImageSelection(event: Event): Promise<void> {
     return
   }
 
+  const storageKey = props.imageStorageKey
+  if (!storageKey) {
+    emit('error', resolvedLabels.value.imageReadFailed)
+    return
+  }
+  const canWrite = () =>
+    mounted && props.imageStorageKey === storageKey && (props.canWriteDraftImage?.() ?? true)
   try {
-    if (!props.imageStorageKey) {
-      throw new Error('An image storage key is required')
-    }
-    const reference = await saveDraftImage(props.imageStorageKey, file)
+    // A slow file read must not recreate draft data after the editor has gone away.
+    const reference = await saveDraftImage(storageKey, file, canWrite)
+    if (!canWrite()) return
     const alt = file.name.replace(/\.[^.]+$/, '') || resolvedLabels.value.imageAlt
     await insertAtSelection(`![${alt}](${reference})`)
   } catch {
-    emit('error', resolvedLabels.value.imageReadFailed)
+    if (canWrite()) emit('error', resolvedLabels.value.imageReadFailed)
   }
 }
 
@@ -174,7 +182,10 @@ watch(
   () => cancelSave()
 )
 
-onBeforeUnmount(cancelSave)
+onBeforeUnmount(() => {
+  mounted = false
+  cancelSave()
+})
 </script>
 
 <template>

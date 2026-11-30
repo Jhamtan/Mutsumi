@@ -70,6 +70,7 @@ function ownsDraft(): boolean {
 }
 
 const canUseDraft = computed(() => ownsDraft() && activePage())
+const canWriteDraftImage = (): boolean => canUseDraft.value
 const draftStatusText = computed(() => {
   const text = i18nStore.t.diary
   switch (draftStatus.value) {
@@ -380,6 +381,7 @@ onBeforeUnmount(() => {
           v-model="markdown"
           :labels="i18nStore.t.diary.editor"
           :image-storage-key="imageStorageKey"
+          :can-write-draft-image="canWriteDraftImage"
           :resolve-persistent-image="resolvePersistentImage"
           :placeholder="i18nStore.t.diary.untitled"
           height="min(58vh, 560px)"

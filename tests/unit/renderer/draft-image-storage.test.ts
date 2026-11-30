@@ -22,6 +22,17 @@ describe('draft image storage', () => {
     expect(resolveDraftImage('draft', reference)).toMatch(/^data:image\/png;base64,/)
   })
 
+  it('does not persist a selected image when the draft is closed before the read finishes', async () => {
+    const file = new File(['image'], 'sample.png', { type: 'image/png' })
+    const setItem = vi.spyOn(Storage.prototype, 'setItem')
+    let draftOpen = true
+    const selection = saveDraftImage('closed-draft', file, () => draftOpen)
+    draftOpen = false
+
+    await expect(selection).rejects.toThrow('Draft image selection is no longer active')
+    expect(setItem).not.toHaveBeenCalled()
+  })
+
   it('migrates legacy inline images to compact references', () => {
     const dataUrl = 'data:image/png;base64,aW1hZ2U='
     const migrated = migrateInlineDraftImages('draft', `Before\n\n![sample](${dataUrl})\n\nAfter`)

@@ -6,6 +6,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { useNotebookStore } from '../../../src/renderer/src/store/notebook'
 import { useUserStore } from '../../../src/renderer/src/store/user'
 import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { markNotebookDraftCleanup } from '../../../src/renderer/src/utils/draft-storage'
 import NotebookList from '../../../src/renderer/src/views/notebook/NotebookList.vue'
 import type { NotebookSummaryDTO, UserDTO } from '../../../src/common/types'
 
@@ -117,7 +118,7 @@ let api: {
   unlockNotebook: ReturnType<typeof vi.fn<IAppApi['unlockNotebook']>>
 }
 
-async function mountList() {
+async function mountList(userId = user.id) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
@@ -131,7 +132,7 @@ async function mountList() {
   await router.isReady()
   const pinia = createPinia()
   setActivePinia(pinia)
-  useUserStore(pinia).setUser({ ...user })
+  useUserStore(pinia).setUser({ ...user, id: userId })
   const wrapper = mount(NotebookList, {
     global: {
       plugins: [pinia, router],
@@ -165,7 +166,7 @@ describe('NotebookList 日记备份', () => {
       clear: () => values.clear(),
       getItem: (key: string) => values.get(key) ?? null,
       key: (index: number) => [...values.keys()][index] ?? null,
-      removeItem: (key: string) => values.delete(key),
+      removeItem: vi.fn((key: string) => values.delete(key)),
       setItem: vi.fn((key: string, value: string) => values.set(key, value))
     })
     for (const message of Object.values(messages)) message.mockClear()
@@ -191,6 +192,69 @@ describe('NotebookList 日记备份', () => {
     wrappers.clear()
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
+  })
+
+  it('only retries marked absent notebooks for the account confirmed by the full list', async () => {
+    const missing = 'user:42:diary:new:7'
+    const existing = 'user:42:diary:1:16:image:photo'
+    const unmarked = 'user:42:diary:new:88'
+    const otherAccount = 'user:99:diary:new:7'
+    for (const key of [missing, existing, unmarked, otherAccount]) localStorage.setItem(key, 'data')
+    markNotebookDraftCleanup(42, 7)
+    markNotebookDraftCleanup(42, 1)
+    markNotebookDraftCleanup(99, 7)
+    await mountList(99)
+    expect(localStorage.getItem(missing)).toBe('data')
+    expect(localStorage.getItem(otherAccount)).toBeNull()
+    await mountList()
+    expect(localStorage.getItem(missing)).toBeNull()
+    expect(localStorage.getItem(existing)).toBe('data')
+    expect(localStorage.getItem(unmarked)).toBe('data')
+  })
+
+  it.each(['failed', 'no-data', 'stale'] as const)(
+    'does not clean up a marked notebook without a complete active-account list: %s',
+    async (mode) => {
+      const draft = 'user:42:diary:new:7'
+      localStorage.setItem(draft, 'data')
+      markNotebookDraftCleanup(42, 7)
+      const pending = deferred<Awaited<ReturnType<IAppApi['listNotebooks']>>>()
+      api.listNotebooks.mockReturnValueOnce(pending.promise)
+      await mountList()
+      if (mode === 'stale') useUserStore().setUser({ ...user, id: 99 })
+      pending.resolve(
+        mode === 'failed'
+          ? { success: false, code: 'INTERNAL_ERROR' }
+          : mode === 'no-data'
+            ? { success: true }
+            : { success: true, data: [] }
+      )
+      await flushPromises()
+      expect(localStorage.getItem(draft)).toBe('data')
+    }
+  )
+
+  it('shows a distinct cleanup warning and retries using a new complete list', async () => {
+    const draft = 'user:42:diary:new:7'
+    localStorage.setItem(draft, 'data')
+    markNotebookDraftCleanup(42, 7)
+    const remove = vi.mocked(localStorage.removeItem)
+    const original = remove.getMockImplementation()!
+    remove.mockImplementation((key) => {
+      if (key === draft) throw new DOMException('blocked')
+      original(key)
+    })
+    const { wrapper } = await mountList()
+    expect(wrapper.get('[role="alert"]').text()).toContain(
+      useI18nStore().t.notebook.draftCleanupFail
+    )
+    expect(localStorage.getItem(draft)).toBe('data')
+    remove.mockImplementation(original)
+    await wrapper.get('[data-testid="retry-draft-cleanup"]').trigger('click')
+    await flushPromises()
+    expect(api.listNotebooks).toHaveBeenCalledTimes(2)
+    expect(localStorage.getItem(draft)).toBeNull()
+    expect(wrapper.find('[role="alert"]').exists()).toBe(false)
   })
 
   it.each([true, false])('空列表或已有本均有页头导入入口：empty=%s', async (empty) => {
@@ -307,8 +371,8 @@ describe('NotebookList 日记备份', () => {
     expect(messages.success).toHaveBeenCalledWith(useI18nStore().t.notebook.createSuccess)
   })
 
-  it.each(['1234567', 'a'.repeat(129)])(
-    '新建本拒绝长度不合规的密码并提示位数不足：%s',
+  it.each(['1234567', 'a'.repeat(129), '密'.repeat(86)])(
+    'rejects notebook creation passwords outside the character or UTF-8 byte limits: %s',
     async (invalid) => {
       const { wrapper } = await mountList()
       await wrapper.get('[data-testid="create-notebook"]').trigger('click')

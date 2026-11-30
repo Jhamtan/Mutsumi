@@ -17,7 +17,12 @@ import { useI18nStore } from '../../../src/renderer/src/store/i18n'
 const ElSkeletonStub = { template: '<div class="el-skeleton-stub"></div>' }
 const ElDialogStub = defineComponent({
   name: 'ElDialog',
-  props: { modelValue: { type: Boolean, default: false } },
+  props: {
+    modelValue: Boolean,
+    showClose: Boolean,
+    closeOnClickModal: Boolean,
+    closeOnPressEscape: Boolean
+  },
   emits: ['update:modelValue'],
   template: '<section v-if="modelValue"><slot /></section>'
 })
@@ -137,7 +142,7 @@ beforeEach(() => {
     clear: () => values.clear(),
     getItem: (key: string) => values.get(key) ?? null,
     key: (index: number) => [...values.keys()][index] ?? null,
-    removeItem: (key: string) => values.delete(key),
+    removeItem: vi.fn((key: string) => values.delete(key)),
     setItem: (key: string, value: string) => values.set(key, value)
   })
   for (const message of Object.values(messages)) message.mockClear()
@@ -624,7 +629,15 @@ describe('DiaryList', () => {
     expect(store.current?.name).toBe('Renamed')
   })
 
-  it('deletes the notebook after entering the password and navigates back', async () => {
+  it('deletes the notebook and only its local drafts before navigating back', async () => {
+    const deletedKeys = [
+      'user:42:diary:new:7',
+      'user:42:diary:new:7:image:new-photo',
+      'user:42:diary:7:16',
+      'user:42:diary:7:16:image:edited-photo'
+    ]
+    const retainedKeys = ['user:42:diary:new:70', 'user:99:diary:7:16', 'portable.zip']
+    for (const key of [...deletedKeys, ...retainedKeys]) localStorage.setItem(key, 'data')
     const notebook: NotebookSummaryDTO = {
       id: 7,
       uuid: '77777777-7777-4777-8777-777777777777',
@@ -644,5 +657,133 @@ describe('DiaryList', () => {
     expect(messages.success).toHaveBeenCalledWith(useI18nStore().t.notebook.deleteSuccess)
     expect(store.current).toBeNull()
     expect(router.currentRoute.value.name).toBe('Notebooks')
+    for (const key of deletedKeys) expect(localStorage.getItem(key)).toBeNull()
+    for (const key of retainedKeys) expect(localStorage.getItem(key)).toBe('data')
+  })
+
+  it.each(['not-deleted', 'wrong-password', 'cancelled'] as const)(
+    'preserves the drafts and clears the password when deletion is not confirmed: %s',
+    async (result) => {
+      const draft = 'user:42:diary:new:7'
+      localStorage.setItem(draft, 'draft')
+      api.deleteNotebook.mockResolvedValueOnce(
+        result === 'not-deleted'
+          ? { success: true, data: false }
+          : {
+              success: false,
+              code:
+                result === 'wrong-password' ? 'INVALID_NOTEBOOK_PASSWORD' : 'OPERATION_CANCELLED'
+            }
+      )
+      const { wrapper, router } = await mountList()
+      const store = useNotebookStore()
+      store.markUnlocked(7)
+      await wrapper.get('[data-testid="delete-notebook"]').trigger('click')
+      const input = wrapper.getComponent({ name: 'ElInput' })
+      input.vm.$emit('update:modelValue', 'notebook-password')
+      await wrapper.get('form').trigger('submit')
+      await flushPromises()
+      expect(input.attributes('modelvalue')).toBe('')
+      expect(messages.success).not.toHaveBeenCalled()
+      expect(messages.error).toHaveBeenCalledExactlyOnceWith(
+        result === 'wrong-password'
+          ? useI18nStore().t.notebook.deletePasswordWrong
+          : useI18nStore().t.notebook.deleteFail
+      )
+      expect(localStorage.getItem(draft)).toBe('draft')
+      expect(localStorage.getItem('notebook-draft-cleanup:42:7')).toBe(
+        result === 'cancelled' ? '1' : null
+      )
+      expect(store.isUnlocked(7)).toBe(true)
+      expect(router.currentRoute.value.name).toBe('Diaries')
+    }
+  )
+
+  it('prevents closing or submitting twice while deleting and forgets the submitted password', async () => {
+    const pending = deferred<Awaited<ReturnType<IAppApi['deleteNotebook']>>>()
+    api.deleteNotebook.mockReturnValueOnce(pending.promise)
+    const { wrapper } = await mountList()
+    await wrapper.get('[data-testid="delete-notebook"]').trigger('click')
+    const dialog = wrapper.findAllComponents(ElDialogStub)[1]
+    const input = dialog.getComponent({ name: 'ElInput' })
+    input.vm.$emit('update:modelValue', 'notebook-password')
+    await dialog.get('form').trigger('submit')
+    expect(input.attributes('modelvalue')).toBe('')
+    expect(input.attributes('disabled')).toBeDefined()
+    expect(dialog.props('showClose')).toBe(false)
+    expect(dialog.props('closeOnClickModal')).toBe(false)
+    expect(dialog.props('closeOnPressEscape')).toBe(false)
+    dialog.vm.$emit('update:modelValue', false)
+    await dialog.get('[data-testid="cancel-delete-notebook"]').trigger('click')
+    await dialog.get('form').trigger('submit')
+    expect(dialog.props('modelValue')).toBe(true)
+    expect(api.deleteNotebook).toHaveBeenCalledTimes(1)
+    pending.resolve({ success: true, data: false })
+    await flushPromises()
+    await dialog.get('[data-testid="cancel-delete-notebook"]').trigger('click')
+    expect(dialog.props('modelValue')).toBe(false)
+  })
+
+  it.each(['navigate', 'logout', 'unmount'] as const)(
+    'still clears the captured account drafts after a late successful response: %s',
+    async (change) => {
+      const draft = 'user:42:diary:new:7:image:photo'
+      const otherDraft = 'user:99:diary:new:7:image:photo'
+      localStorage.setItem(draft, 'draft')
+      localStorage.setItem(otherDraft, 'other')
+      const pending = deferred<Awaited<ReturnType<IAppApi['deleteNotebook']>>>()
+      api.deleteNotebook.mockReturnValueOnce(pending.promise)
+      const { wrapper, router } = await mountList()
+      await wrapper.get('[data-testid="delete-notebook"]').trigger('click')
+      wrapper.getComponent({ name: 'ElInput' }).vm.$emit('update:modelValue', 'notebook-password')
+      await wrapper.get('form').trigger('submit')
+      expect(localStorage.getItem(draft)).toBe('draft')
+      if (change === 'navigate') await router.push('/notebooks/8/diaries')
+      else if (change === 'logout') {
+        useUserStore().logout()
+        useUserStore().setUser({ ...user, id: 99 })
+      } else {
+        wrapper.unmount()
+        wrappers.delete(wrapper)
+      }
+      const store = useNotebookStore()
+      store.markUnlocked(7)
+      const route = router.currentRoute.value.fullPath
+      pending.resolve({ success: true, data: true })
+      await flushPromises()
+      expect(localStorage.getItem(draft)).toBeNull()
+      expect(localStorage.getItem(otherDraft)).toBe('other')
+      expect(store.isUnlocked(7)).toBe(true)
+      expect(router.currentRoute.value.fullPath).toBe(route)
+      for (const message of Object.values(messages)) expect(message).not.toHaveBeenCalled()
+    }
+  )
+
+  it('separates a confirmed database delete from a retryable local cleanup failure', async () => {
+    const draft = 'user:42:diary:new:7'
+    localStorage.setItem(draft, 'draft')
+    const remove = vi.mocked(localStorage.removeItem)
+    const original = remove.getMockImplementation()!
+    remove.mockImplementation((key) => {
+      if (key === draft) throw new DOMException('blocked')
+      original(key)
+    })
+    api.deleteNotebook.mockResolvedValueOnce({ success: true, data: true })
+    const { wrapper, router } = await mountList()
+    const store = useNotebookStore()
+    store.markUnlocked(7)
+    await wrapper.get('[data-testid="delete-notebook"]').trigger('click')
+    wrapper.getComponent({ name: 'ElInput' }).vm.$emit('update:modelValue', 'notebook-password')
+    await wrapper.get('form').trigger('submit')
+    await flushPromises()
+    expect(messages.error).not.toHaveBeenCalled()
+    expect(messages.success).not.toHaveBeenCalled()
+    expect(messages.warning).toHaveBeenCalledExactlyOnceWith(
+      useI18nStore().t.notebook.deleteDraftCleanupFail
+    )
+    expect(router.currentRoute.value.name).toBe('Notebooks')
+    expect(store.isUnlocked(7)).toBe(false)
+    expect(localStorage.getItem(draft)).toBe('draft')
+    expect(localStorage.getItem('notebook-draft-cleanup:42:7')).toBe('1')
   })
 })

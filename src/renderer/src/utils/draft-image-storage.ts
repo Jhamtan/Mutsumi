@@ -60,8 +60,13 @@ function readAsDataUrl(file: File): Promise<string> {
  * Store image bytes separately from Markdown and return a short, durable reference.
  * This keeps base64 data out of the textarea while preserving the local-only draft.
  */
-export async function saveDraftImage(storageKey: string, file: File): Promise<string> {
+export async function saveDraftImage(
+  storageKey: string,
+  file: File,
+  canWrite: () => boolean = () => true
+): Promise<string> {
   const dataUrl = await readAsDataUrl(file)
+  if (!canWrite()) throw new Error('Draft image selection is no longer active')
   return storeDraftImageDataUrl(storageKey, dataUrl)
 }
 
