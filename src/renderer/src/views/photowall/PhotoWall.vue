@@ -502,7 +502,7 @@ onMounted(load)
           {{ t.retry }}
         </button>
       </section>
-      <!-- 上传与人物图片 -->
+      <!-- Photo and portrait uploads -->
       <div class="grid gap-[18px] md:grid-cols-2">
         <section class="app-surface rounded-[18px] p-6">
           <h2 class="mb-3 text-[15px] font-semibold">{{ t.photos }}</h2>
@@ -594,7 +594,7 @@ onMounted(load)
         </section>
       </div>
 
-      <!-- 照片墙设置入口 -->
+      <!-- Open photo wall settings -->
       <button
         type="button"
         class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-[18px] p-6 text-left transition-shadow hover:shadow-panel"
@@ -614,7 +614,7 @@ onMounted(load)
         <span class="i-ep-arrow-right text-base text-[#a5bbb9]" aria-hidden="true"></span>
       </button>
 
-      <!-- 照片墙设置弹窗 -->
+      <!-- Photo wall settings dialog -->
       <el-dialog
         v-model="settingsVisible"
         :title="t.settingsTitle"
@@ -686,7 +686,7 @@ onMounted(load)
 
           <div class="border-t border-solid border-[#eef5f3]"></div>
 
-          <!-- 最少上传数量 与 圆角边框 同一行 -->
+          <!-- Photo count and rounded corners -->
           <div class="grid gap-4 sm:grid-cols-2">
             <div class="flex flex-col gap-2">
               <div>
@@ -716,7 +716,7 @@ onMounted(load)
         </div>
       </el-dialog>
 
-      <!-- 照片网格 -->
+      <!-- Photo grid -->
       <div v-if="loading" class="columns-2 gap-2 sm:columns-3 lg:columns-5">
         <div
           v-for="n in 12"
