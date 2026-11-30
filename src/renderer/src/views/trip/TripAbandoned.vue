@@ -82,7 +82,7 @@ onMounted(load)
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[1040px]">
+    <header class="page-head">
       <div>
         <router-link to="/trips" class="back-link">
           <span class="i-ep-back" aria-hidden="true"></span>
@@ -99,10 +99,10 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-else-if="trips.length === 0" class="empty-state max-w-[1040px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-delete"></span></span>
-      <p class="empty-title">{{ i18nStore.t.trip.abandonedEmpty }}</p>
-      <p class="empty-hint">{{ i18nStore.t.trip.abandonedEmptyHint }}</p>
+    <div v-else-if="trips.length === 0" class="panel-empty empty-state">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-delete"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.trip.abandonedEmpty }}</p>
+      <p class="panel-empty-hint">{{ i18nStore.t.trip.abandonedEmptyHint }}</p>
     </div>
 
     <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
@@ -111,7 +111,7 @@ onMounted(load)
           {{ trip.name }}
         </h2>
         <p class="mt-2 flex items-center gap-2 text-[13px] font-medium">
-          <span class="i-ep-position text-accent-600" aria-hidden="true"></span>
+          <span class="i-ep-position text-accent-ink" aria-hidden="true"></span>
           {{ trip.startPlaceName || '…' }} → {{ trip.endPlaceName || '…' }}
         </p>
         <div class="mt-3 grid grid-cols-2 gap-2 text-xs">
@@ -126,11 +126,11 @@ onMounted(load)
         </div>
 
         <div class="mt-4 flex gap-2">
-          <button type="button" class="btn-secondary abandon-btn" @click="restore(trip)">
+          <button type="button" class="btn-secondary btn-toolbar flex-1" @click="restore(trip)">
             <span class="i-ep-refresh-left" aria-hidden="true"></span>
             {{ i18nStore.t.trip.restore }}
           </button>
-          <button type="button" class="btn-danger abandon-btn" @click="purge(trip)">
+          <button type="button" class="btn-danger btn-toolbar flex-1" @click="purge(trip)">
             <span class="i-ep-delete" aria-hidden="true"></span>
             {{ i18nStore.t.trip.purge }}
           </button>
@@ -143,7 +143,7 @@ onMounted(load)
 <style scoped>
 .trip-card {
   display: flex;
-  min-height: 150px;
+  min-height: 156px;
   flex-direction: column;
   padding: 20px;
   border-radius: 18px;
@@ -155,36 +155,7 @@ onMounted(load)
   gap: 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #f5f9f8;
-}
-
-.abandon-btn {
-  width: auto;
-  min-height: 36px;
-  flex: 1;
-  padding: 0 12px;
-}
-
-.btn-danger {
-  display: inline-flex;
-  min-height: 36px;
-  flex: 1;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-  border: 1px solid #f3c4c4;
-  border-radius: 12px;
-  background: #fdeaea;
-  padding: 0 12px;
-  color: #d64b4b;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background-color 0.16s ease;
-}
-
-.btn-danger:hover {
-  background: #fbdcdc;
+  background: var(--mt-surface-muted);
 }
 
 .skeleton-card {

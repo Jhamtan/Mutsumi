@@ -439,7 +439,7 @@ onMounted(() => {
       </div>
       <button
         type="button"
-        class="btn-secondary add-middle"
+        class="btn-secondary btn-compact"
         :disabled="disabled || places.length >= ITINERARY_MAX_PLACES"
         data-testid="add-middle-button"
         @click="addMiddle"
@@ -460,13 +460,13 @@ onMounted(() => {
         @edit-place="openPlace"
         @edit-leg="openLeg"
       />
-      <div class="flex gap-3">
-        <button type="button" class="btn-secondary" :disabled="disabled" @click="back">
+      <div class="flex flex-wrap justify-end gap-3">
+        <button type="button" class="btn-secondary btn-compact" :disabled="disabled" @click="back">
           {{ i18nStore.t.close.cancel }}
         </button>
         <button
           type="button"
-          class="btn-primary"
+          class="btn-primary btn-compact"
           :disabled="disabled"
           :aria-busy="saving"
           data-testid="save-button"
@@ -716,14 +716,6 @@ onMounted(() => {
 </template>
 
 <style scoped>
-.trip-editor-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-}
-
 .back-link,
 .name-button {
   border: 0;
@@ -741,7 +733,7 @@ onMounted(() => {
 }
 
 .name-button:hover:not(:disabled) {
-  color: #2d629e;
+  color: var(--mt-accent-ink);
 }
 
 button:disabled {

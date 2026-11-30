@@ -82,17 +82,17 @@ onMounted(load)
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[1040px]">
+    <header class="page-head">
       <div>
         <h1 class="page-head-title">{{ i18nStore.t.trip.title }}</h1>
         <p class="page-subtitle">{{ i18nStore.t.trip.subtitle }}</p>
       </div>
-      <div class="flex items-center gap-3">
+      <div class="flex flex-wrap items-center gap-3">
         <router-link to="/trips/abandoned" class="locale-button">
           <span class="i-ep-delete" aria-hidden="true"></span>
           {{ i18nStore.t.trip.abandoned }}
         </router-link>
-        <button type="button" class="btn-primary create-button" @click="router.push('/trips/new')">
+        <button type="button" class="btn-primary btn-compact" @click="router.push('/trips/new')">
           <span class="i-ep-plus" aria-hidden="true"></span>
           {{ i18nStore.t.trip.create }}
         </button>
@@ -105,10 +105,10 @@ onMounted(load)
       </div>
     </div>
 
-    <div v-else-if="trips.length === 0" class="empty-state max-w-[1040px]">
-      <span class="empty-icon" aria-hidden="true"><span class="i-ep-position"></span></span>
-      <p class="empty-title">{{ i18nStore.t.trip.listEmpty }}</p>
-      <p class="empty-hint">{{ i18nStore.t.trip.listEmptyHint }}</p>
+    <div v-else-if="trips.length === 0" class="panel-empty empty-state">
+      <span class="panel-empty-icon" aria-hidden="true"><span class="i-ep-position"></span></span>
+      <p class="panel-empty-title">{{ i18nStore.t.trip.listEmpty }}</p>
+      <p class="panel-empty-hint">{{ i18nStore.t.trip.listEmptyHint }}</p>
     </div>
 
     <div v-else class="card-grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
@@ -140,7 +140,7 @@ onMounted(load)
 
         <p class="mb-0 mt-2 text-xs text-ink-soft">{{ tripSubtitle(trip) }}</p>
         <p class="mt-3 flex items-center gap-2 text-[13px] font-medium">
-          <span class="i-ep-position text-accent-600" aria-hidden="true"></span>
+          <span class="i-ep-position text-accent-ink" aria-hidden="true"></span>
           {{ routeText(trip) }}
         </p>
 
@@ -164,28 +164,24 @@ onMounted(load)
 </template>
 
 <style scoped>
-.create-button {
-  width: auto;
-  min-height: 42px;
-  padding: 0 18px;
-}
-
 .trip-card {
   position: relative;
   display: flex;
-  min-height: 150px;
+  min-height: 156px;
   flex-direction: column;
   padding: 20px;
   border-radius: 18px;
   cursor: pointer;
   transition:
     transform 0.16s ease,
+    border-color 0.16s ease,
     box-shadow 0.16s ease;
 }
 
 .trip-card:hover {
-  transform: translateY(-3px);
-  box-shadow: 0 20px 50px -28px rgb(42 83 101 / 35%);
+  transform: translateY(-2px);
+  border-color: var(--mt-brand-line);
+  box-shadow: var(--mt-shadow-raised);
 }
 
 .delete-btn {
@@ -197,7 +193,7 @@ onMounted(load)
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #a5bbb9;
+  color: var(--mt-ink-soft);
   cursor: pointer;
   transition:
     background-color 0.16s ease,
@@ -205,8 +201,8 @@ onMounted(load)
 }
 
 .delete-btn:hover {
-  background: #fdeaea;
-  color: #e54d4d;
+  background: var(--mt-danger-tint);
+  color: var(--mt-danger-ink);
 }
 
 .meta-chip {
@@ -215,7 +211,7 @@ onMounted(load)
   gap: 2px;
   padding: 8px 10px;
   border-radius: 10px;
-  background: #f5f9f8;
+  background: var(--mt-surface-muted);
 }
 
 .skeleton-card {

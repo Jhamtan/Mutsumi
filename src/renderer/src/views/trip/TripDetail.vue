@@ -57,7 +57,7 @@ onMounted(() => {
 
 <template>
   <div class="page-container">
-    <header class="page-head max-w-[1040px]">
+    <header class="page-head">
       <div class="min-w-0">
         <router-link to="/trips" class="back-link">
           <span class="i-ep-arrow-left" aria-hidden="true"></span>
@@ -70,14 +70,14 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="loading" class="app-surface max-w-[1040px] rounded-[18px] p-6">
+    <div v-if="loading" class="app-surface rounded-[18px] p-6">
       <el-skeleton :rows="6" animated />
     </div>
-    <div v-else-if="failed" class="empty-state max-w-[1040px]" role="alert">
+    <div v-else-if="failed" class="panel-empty empty-state" role="alert">
       <p>{{ i18nStore.t.trip.notFound }}</p>
       <button
         type="button"
-        class="btn-secondary retry-button"
+        class="btn-secondary btn-compact mt-4"
         data-testid="trip-retry"
         @click="load"
       >
@@ -86,7 +86,7 @@ onMounted(() => {
     </div>
     <div
       v-else-if="itinerary"
-      class="diagram-entry max-w-[1040px]"
+      class="diagram-entry"
       role="button"
       tabindex="0"
       :aria-label="i18nStore.t.trip.editDiagram"
@@ -109,23 +109,25 @@ onMounted(() => {
 <style scoped>
 .diagram-entry {
   position: relative;
-  padding: 22px 24px 30px;
-  border: 1px solid #d7e4df;
+  padding: 18px 22px 22px;
+  border: 1px solid var(--mt-line);
   border-radius: 18px;
-  background: #ffffff;
+  background: var(--mt-surface);
+  box-shadow: var(--mt-shadow-panel);
   cursor: pointer;
+  transition: border-color 0.16s ease;
 }
 .diagram-entry:hover {
-  border-color: #286a51;
+  border-color: var(--mt-brand-line);
 }
 .diagram-entry:focus-visible {
-  outline: 2px solid #286a51;
+  outline: 2px solid var(--mt-brand);
   outline-offset: 4px;
 }
 .diagram-edit-hint {
   display: block;
-  margin-top: 18px;
-  color: #286a51;
+  margin-top: 12px;
+  color: var(--mt-brand-ink);
   font-size: 12px;
   text-align: center;
   opacity: 0;
@@ -133,10 +135,6 @@ onMounted(() => {
 .diagram-entry:hover .diagram-edit-hint,
 .diagram-entry:focus-visible .diagram-edit-hint {
   opacity: 1;
-}
-.retry-button {
-  width: auto;
-  padding: 0 20px;
 }
 @media (max-width: 720px) {
   .diagram-entry {
