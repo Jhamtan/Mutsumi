@@ -1,15 +1,18 @@
 <script setup lang="ts">
 import { useI18nStore } from '@renderer/store/i18n'
+import { useThemeStore, type ThemeMode } from '@renderer/store/theme'
 import { useUserStore } from '@renderer/store/user'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatDate } from '@renderer/utils/date'
 import type { CloseAction, UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
 
 const i18nStore = useI18nStore()
+const themeStore = useThemeStore()
 const userStore = useUserStore()
 const operations = useSessionOperation()
 
 const user = computed(() => userStore.currentUser)
+const settings = computed(() => i18nStore.t.settings)
 
 // Close-app behavior (minimize to tray / quit), loaded from the main process's persisted store.
 const closeAction = ref<CloseAction>('tray')
@@ -23,6 +26,13 @@ let updateRevision = 0
 let autoCheckChanged = false
 let closeActionChanged = false
 let unsubscribeUpdate: (() => void) | undefined
+
+// Theme choices are rendered as a segmented control; the store persists the choice.
+const themeOptions = computed<Array<{ value: ThemeMode; label: string; icon: string }>>(() => [
+  { value: 'light', label: settings.value.themeLight, icon: 'i-ep-sunny' },
+  { value: 'dark', label: settings.value.themeDark, icon: 'i-ep-moon' },
+  { value: 'system', label: settings.value.themeSystem, icon: 'i-ep-monitor' }
+])
 
 onMounted(async () => {
   const operation = operations.capture()
@@ -97,6 +107,15 @@ const checkingUpdate = computed(
     updateStatus.value.state === 'downloading'
 )
 
+// Shows the repository host instead of repeating the translated row title.
+const repoHost = computed(() => {
+  try {
+    return new URL(appInfo.value.repoUrl).host || i18nStore.t.settings.repo
+  } catch {
+    return i18nStore.t.settings.repo
+  }
+})
+
 async function handleCheckUpdate() {
   const operation = operations.capture()
   if (!operation.isActive() || checkingUpdate.value) return
@@ -157,122 +176,188 @@ function saveCloseAction(value: unknown) {
 
 <template>
   <div class="page-container">
-    <div class="mx-auto grid max-w-[960px] items-start gap-[18px] md:grid-cols-2">
-      <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.account }}</h2>
-        <dl class="m-0 grid gap-1">
-          <div
-            class="flex min-w-0 items-center justify-between gap-4 border-b border-[#eef5f3] py-2.5 last:border-b-0"
-          >
-            <dt class="shrink-0 text-xs text-ink-soft">{{ i18nStore.t.settings.name }}</dt>
-            <dd class="m-0 text-[13px] font-medium">{{ user?.name }}</dd>
-          </div>
-          <div
-            class="flex min-w-0 items-center justify-between gap-4 border-b border-[#eef5f3] py-2.5 last:border-b-0"
-          >
-            <dt class="shrink-0 text-xs text-ink-soft">{{ i18nStore.t.settings.email }}</dt>
-            <dd class="m-0 truncate text-[13px] font-medium">{{ user?.email }}</dd>
-          </div>
-          <div
-            class="flex min-w-0 items-center justify-between gap-4 border-b border-[#eef5f3] py-2.5 last:border-b-0"
-          >
-            <dt class="shrink-0 text-xs text-ink-soft">{{ i18nStore.t.settings.joined }}</dt>
-            <dd class="m-0 text-[13px] font-medium">
-              {{ user ? formatDate(user.createdAt, i18nStore.locale) : '' }}
-            </dd>
-          </div>
-        </dl>
-      </section>
+    <!-- Account -->
+    <section class="setting-group">
+      <h2 class="setting-group-title">{{ settings.account }}</h2>
+      <div class="setting-list">
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-user"></span></span>
+          <p class="min-w-0 flex-1 setting-title">{{ settings.name }}</p>
+          <span class="setting-value max-w-[60%] truncate">{{ user?.name }}</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-message"></span></span>
+          <p class="min-w-0 flex-1 setting-title">{{ settings.email }}</p>
+          <span class="setting-value max-w-[60%] truncate">{{ user?.email }}</span>
+        </div>
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-clock"></span></span>
+          <p class="min-w-0 flex-1 setting-title">{{ settings.joined }}</p>
+          <span class="setting-value">
+            {{ user ? formatDate(user.createdAt, i18nStore.locale) : '' }}
+          </span>
+        </div>
+      </div>
+      <p class="mt-2 px-1.5 text-xs text-ink-soft">{{ settings.accountHint }}</p>
+    </section>
 
-      <section class="app-surface rounded-[18px] p-6">
-        <h2 class="mb-4 text-[15px] font-semibold">{{ i18nStore.t.settings.preferences }}</h2>
-        <div class="flex items-center justify-between gap-4 py-1">
-          <span class="text-sm font-semibold">{{ i18nStore.t.settings.language }}</span>
-          <button type="button" class="locale-button" @click="i18nStore.toggleLocale()">
+    <!-- Appearance and preferences -->
+    <section class="setting-group">
+      <h2 class="setting-group-title">{{ settings.appearance }}</h2>
+      <div class="setting-list">
+        <div class="setting-row flex-wrap">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-brush"></span></span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.theme }}</p>
+            <p class="setting-desc">{{ settings.themeHint }}</p>
+          </div>
+          <div
+            class="theme-switch ml-auto inline-flex gap-1 rounded-xl border border-solid border-line bg-surface-muted p-1"
+            role="radiogroup"
+            :aria-label="settings.theme"
+          >
+            <button
+              v-for="option in themeOptions"
+              :key="option.value"
+              type="button"
+              role="radio"
+              :aria-checked="themeStore.mode === option.value"
+              class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border-none px-3 text-xs font-semibold transition-colors"
+              :class="
+                themeStore.mode === option.value
+                  ? 'bg-brand-tint text-brand-ink'
+                  : 'bg-transparent text-ink-muted hover:text-ink'
+              "
+              @click="themeStore.setMode(option.value)"
+            >
+              <span :class="option.icon" aria-hidden="true"></span>
+              {{ option.label }}
+            </button>
+          </div>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true">
+            <span class="i-ep-chat-dot-round"></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.language }}</p>
+            <p class="setting-desc">{{ settings.languageHint }}</p>
+          </div>
+          <button type="button" class="locale-button ml-auto" @click="i18nStore.toggleLocale()">
             <span class="i-carbon-language text-base" aria-hidden="true"></span>
             {{ i18nStore.t.common.switchLanguage }}
           </button>
         </div>
-        <div class="border-t border-[#eef5f3]"></div>
-        <div class="flex items-center justify-between gap-4 py-1">
-          <span class="text-sm font-semibold">{{ i18nStore.t.settings.closeBehavior }}</span>
-          <el-radio-group v-model="closeAction" @change="saveCloseAction">
+
+        <div class="setting-row flex-wrap">
+          <span class="setting-icon" aria-hidden="true">
+            <span class="i-ep-switch-button"></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.closeBehavior }}</p>
+            <p class="setting-desc">{{ settings.closeBehaviorHint }}</p>
+          </div>
+          <el-radio-group v-model="closeAction" class="ml-auto" @change="saveCloseAction">
             <el-radio value="tray">{{ i18nStore.t.close.tray }}</el-radio>
             <el-radio value="quit">{{ i18nStore.t.close.quit }}</el-radio>
           </el-radio-group>
         </div>
-      </section>
+      </div>
+    </section>
 
-      <section class="app-surface rounded-[18px] p-6">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="m-0 text-[15px] font-semibold">{{ i18nStore.t.settings.about }}</h2>
-          <div class="flex flex-wrap items-center gap-2">
+    <!-- About and updates -->
+    <section class="setting-group">
+      <h2 class="setting-group-title">{{ settings.aboutSection }}</h2>
+      <div class="setting-list">
+        <div class="setting-row">
+          <span class="setting-icon"><span class="i-ep-info-filled"></span></span>
+          <p class="min-w-0 flex-1 setting-title">{{ settings.version }}</p>
+          <div class="ml-auto flex items-center gap-2">
             <span
               v-if="appInfo.version"
-              class="inline-flex items-center rounded-full border border-solid border-brand-200 bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700"
+              class="inline-flex items-center rounded-full border border-solid border-brand-line bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand-ink"
             >
               v{{ appInfo.version }}
             </span>
             <span
-              class="inline-flex items-center rounded-full border border-solid border-[#e3efee] bg-[#f8fbfa] px-2.5 py-1 text-xs font-semibold text-ink-muted"
+              class="inline-flex items-center rounded-full border border-solid border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-ink-muted"
             >
               GPL-3.0
             </span>
-            <a class="text-link" :href="appInfo.repoUrl" target="_blank" rel="noreferrer">
-              <span class="i-ep-link" aria-hidden="true"></span>
-              {{ i18nStore.t.settings.repo }}
-            </a>
           </div>
         </div>
 
-        <div
-          class="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-[#eef5f3] pt-4"
-        >
-          <div class="flex min-w-0 items-center gap-2">
-            <span
-              v-if="updateStatus.state === 'downloading'"
-              class="i-ep-loading inline-block animate-spin text-base text-ink-soft"
-              aria-hidden="true"
-            ></span>
-            <span class="min-w-0 truncate text-[13px] text-ink-muted">{{ statusText }}</span>
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-link"></span></span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.repo }}</p>
+            <p class="setting-desc">{{ settings.repoHint }}</p>
           </div>
-          <div class="flex items-center gap-4">
-            <div class="flex items-center gap-2" :title="i18nStore.t.settings.autoCheckHint">
-              <span class="text-[13px] font-medium">{{ i18nStore.t.settings.autoCheck }}</span>
-              <el-switch v-model="autoCheck" @change="saveAutoCheck" />
-            </div>
+          <a class="text-link ml-auto" :href="appInfo.repoUrl" target="_blank" rel="noreferrer">
+            {{ repoHost }}
+            <span class="i-ep-top-right text-xs" aria-hidden="true"></span>
+          </a>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-refresh"></span></span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.autoCheck }}</p>
+            <p class="setting-desc">{{ settings.autoCheckHint }}</p>
+          </div>
+          <el-switch v-model="autoCheck" class="ml-auto" @change="saveAutoCheck" />
+        </div>
+
+        <div class="setting-row flex-wrap">
+          <span class="setting-icon" aria-hidden="true"><span class="i-ep-download"></span></span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.checkUpdate }}</p>
+            <p class="setting-desc flex items-center gap-1.5">
+              <span
+                v-if="updateStatus.state === 'downloading'"
+                class="i-ep-loading inline-block animate-spin text-sm"
+                aria-hidden="true"
+              ></span>
+              {{ statusText || settings.checkUpdateHint }}
+            </p>
+          </div>
+          <div class="ml-auto flex shrink-0 items-center gap-2">
             <button
               v-if="updateStatus.state === 'downloaded'"
               type="button"
-              class="btn-primary check-button shrink-0"
+              class="btn-primary btn-compact check-button"
               @click="handleInstallUpdate"
             >
-              {{ i18nStore.t.settings.restartInstall }}
+              {{ settings.restartInstall }}
             </button>
             <button
               v-else
               type="button"
-              class="btn-secondary check-button shrink-0"
+              class="btn-secondary btn-compact check-button"
               :disabled="checkingUpdate"
               @click="handleCheckUpdate"
             >
               <span class="i-ep-refresh text-base" aria-hidden="true"></span>
-              {{
-                checkingUpdate ? i18nStore.t.settings.checking : i18nStore.t.settings.checkUpdate
-              }}
+              {{ checkingUpdate ? settings.checking : settings.checkUpdate }}
             </button>
           </div>
         </div>
-      </section>
-    </div>
+      </div>
+    </section>
   </div>
 </template>
 
 <style scoped>
-/* Compact update buttons; btn-* shortcuts default to full width. */
-.check-button {
-  width: auto;
-  min-height: 38px;
-  padding: 0 16px;
+/* Let the segmented theme control shrink gracefully on narrow windows. */
+.theme-switch {
+  max-width: 100%;
+}
+
+@media (max-width: 560px) {
+  .theme-switch {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 </style>

@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import appIcon from '../../../../resources/icon.png'
 import { useI18nStore } from '@renderer/store/i18n'
+import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
 
 const route = useRoute()
 const router = useRouter()
 const i18nStore = useI18nStore()
+const navigationStore = useNavigationStore()
 const userStore = useUserStore()
 const recoveringSession = ref(false)
 
@@ -39,12 +42,11 @@ function loadCollapsed(): boolean {
 }
 
 const collapsed = ref(loadCollapsed())
-const lastTripsPath = ref('/trips')
 
 watch(
   [() => userStore.sessionRevision, () => userStore.currentUser?.id],
   () => {
-    lastTripsPath.value = '/trips'
+    navigationStore.resetTripsPath()
   },
   { flush: 'sync' }
 )
@@ -64,7 +66,7 @@ watch(
     }
     const resolved = router.resolve(route.fullPath)
     if (resolved.matched.length > 0 && resolved.name === expectedName) {
-      lastTripsPath.value = route.fullPath
+      navigationStore.rememberTripsPath(route.fullPath)
     }
   },
   { immediate: true, flush: 'sync' }
@@ -74,7 +76,7 @@ const navItems = computed(() => [
   { label: i18nStore.t.nav.home, path: '/home', activeRoot: '/home', icon: 'i-ep-house' },
   {
     label: i18nStore.t.nav.trips,
-    path: lastTripsPath.value,
+    path: navigationStore.tripsPath,
     activeRoot: '/trips',
     icon: 'i-ep-position'
   },
@@ -100,22 +102,42 @@ function toggleCollapsed() {
   collapsed.value = !collapsed.value
   localStorage.setItem(COLLAPSED_KEY, collapsed.value ? '1' : '0')
 }
+
+// The trips memory lives only while the workspace is mounted; leaving it (login,
+// logout or layout swap) starts from the trips list again.
+onBeforeUnmount(() => {
+  navigationStore.resetTripsPath()
+})
+
+const navItemClass =
+  'nav-item flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium no-underline transition-colors'
 </script>
 
 <template>
-  <div class="workspace flex h-full w-full">
+  <div class="flex h-full w-full bg-canvas text-ink">
     <aside
-      class="sidebar flex shrink-0 flex-col bg-white/72 px-[14px] pb-4 pt-[22px] backdrop-blur"
+      class="sidebar flex shrink-0 flex-col border-r border-solid border-line bg-sidebar px-3 pb-4 pt-5"
       :class="{ collapsed }"
     >
       <div class="sidebar-header">
+        <div class="flex min-w-0 items-center gap-2.5">
+          <img
+            :src="appIcon"
+            class="h-8 w-8 shrink-0 rounded-lg border border-solid border-line object-cover"
+            alt=""
+            aria-hidden="true"
+          />
+          <span v-show="!collapsed" class="truncate text-[15px] font-semibold tracking-[-0.02em]">
+            Mutsumi
+          </span>
+        </div>
         <el-tooltip
           :content="collapsed ? i18nStore.t.nav.expand : i18nStore.t.nav.collapse"
           placement="right"
         >
           <button
             type="button"
-            class="collapse-toggle"
+            class="collapse-toggle inline-flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-none bg-transparent text-[16px] text-ink-soft transition-colors hover:bg-surface hover:text-accent-ink"
             :aria-label="collapsed ? i18nStore.t.nav.expand : i18nStore.t.nav.collapse"
             @click="toggleCollapsed"
           >
@@ -129,8 +151,13 @@ function toggleCollapsed() {
           v-for="item in navItems"
           :key="item.activeRoot"
           :to="item.path"
-          class="nav-item"
-          :class="{ active: isActive(item.activeRoot) }"
+          :class="[
+            navItemClass,
+            collapsed ? 'justify-center px-0' : '',
+            isActive(item.activeRoot)
+              ? 'active bg-nav-active font-semibold text-nav-active-ink'
+              : 'text-ink-muted hover:bg-surface hover:text-accent-ink'
+          ]"
           :title="collapsed ? item.label : ''"
         >
           <span :class="`${item.icon} text-lg`" aria-hidden="true"></span>
@@ -141,8 +168,13 @@ function toggleCollapsed() {
       <div class="mt-auto flex flex-col pt-3">
         <router-link
           to="/settings"
-          class="nav-item"
-          :class="{ active: isActive('/settings') }"
+          :class="[
+            navItemClass,
+            collapsed ? 'justify-center px-0' : '',
+            isActive('/settings')
+              ? 'active bg-nav-active font-semibold text-nav-active-ink'
+              : 'text-ink-muted hover:bg-surface hover:text-accent-ink'
+          ]"
           :title="collapsed ? i18nStore.t.nav.settings : ''"
         >
           <span class="i-ep-setting text-lg" aria-hidden="true"></span>
@@ -151,7 +183,7 @@ function toggleCollapsed() {
       </div>
     </aside>
 
-    <main class="min-w-0 flex-1 overflow-hidden">
+    <main class="flex min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
       <router-view v-slot="{ Component }">
         <transition name="page" mode="out-in">
           <component
@@ -161,13 +193,16 @@ function toggleCollapsed() {
           />
         </transition>
       </router-view>
-      <div v-if="!userStore.isLoggedIn" class="session-recovery">
-        <p>
+      <div
+        v-if="!userStore.isLoggedIn"
+        class="session-recovery mx-auto mt-24 flex max-w-[360px] flex-col items-center gap-4 px-6 text-center"
+      >
+        <p class="text-sm text-ink-muted">
           {{ i18nStore.locale === 'en' ? 'Confirming your sign-in status…' : '正在确认登录状态…' }}
         </p>
         <button
           type="button"
-          class="btn-secondary"
+          class="btn-secondary btn-compact"
           :disabled="recoveringSession"
           @click="retrySession"
         >
@@ -179,22 +214,6 @@ function toggleCollapsed() {
 </template>
 
 <style scoped>
-.session-recovery {
-  max-width: 360px;
-  margin: 64px auto;
-  padding: 24px;
-  text-align: center;
-  color: #607780;
-}
-.session-recovery p {
-  margin-bottom: 16px;
-}
-.workspace {
-  background:
-    radial-gradient(ellipse at 100% 0%, #e1eefc 0, transparent 50%),
-    radial-gradient(ellipse at 0% 100%, #e1f5e9 0, transparent 55%), #f5f9f8;
-}
-
 .sidebar {
   width: 232px;
   transition: width 0.2s ease;
@@ -202,77 +221,20 @@ function toggleCollapsed() {
 
 .sidebar.collapsed {
   width: 64px;
-  padding-left: 12px;
-  padding-right: 12px;
 }
 
 .sidebar-header {
   display: flex;
-  min-height: 40px;
   align-items: center;
-  justify-content: flex-start;
-  padding-left: 4px;
-  padding-bottom: 18px;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px 18px;
 }
 
 .sidebar.collapsed .sidebar-header {
-  justify-content: center;
-  padding-left: 0;
-}
-
-.collapse-toggle {
-  display: inline-flex;
-  width: 32px;
-  height: 32px;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: #607780;
-  font-size: 17px;
-  cursor: pointer;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.collapse-toggle:hover {
-  background: #f0f7f3;
-  color: #286a51;
-}
-
-.nav-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  color: #607780;
-  font-size: 14px;
-  font-weight: 500;
-  text-decoration: none;
-  transition:
-    background-color 0.16s ease,
-    color 0.16s ease;
-}
-
-.sidebar.collapsed .nav-item {
-  justify-content: center;
-  padding-left: 0;
-  padding-right: 0;
-}
-
-.nav-item:hover {
-  background: #f0f7f3;
-  color: #286a51;
-}
-
-.nav-item.active {
-  background: #e1f5e9;
-  color: #286a51;
-  font-weight: 600;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 0 14px;
 }
 
 .page-enter-active,

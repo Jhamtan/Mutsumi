@@ -1,84 +1,133 @@
 <script setup lang="ts">
 import { useI18nStore } from '@renderer/store/i18n'
+import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
 import avatarUrl from '@renderer/assets/0.jpg'
 
 const i18nStore = useI18nStore()
+const navigationStore = useNavigationStore()
 const userStore = useUserStore()
 
 const user = computed(() => userStore.currentUser)
 const greeting = computed(() => i18nStore.t.home.greeting.replace('{name}', user.value?.name ?? ''))
+
+// Quick entries reuse the navigation labels and the page subtitles, so the
+// layout stays full without introducing new copy to translate.
+const shortcuts = computed(() => [
+  {
+    path: navigationStore.tripsPath,
+    icon: 'i-ep-position',
+    label: i18nStore.t.nav.trips,
+    hint: i18nStore.t.trip.subtitle,
+    tone: 'brand'
+  },
+  {
+    path: '/photowall',
+    icon: 'i-ep-picture',
+    label: i18nStore.t.nav.photowall,
+    hint: i18nStore.t.photowall.subtitle,
+    tone: 'accent'
+  },
+  {
+    path: '/notebooks',
+    icon: 'i-ep-notebook',
+    label: i18nStore.t.nav.notebooks,
+    hint: i18nStore.t.notebook.subtitle,
+    tone: 'brand'
+  },
+  {
+    path: '/settings',
+    icon: 'i-ep-setting',
+    label: i18nStore.t.nav.settings,
+    hint: i18nStore.t.settings.appearance,
+    tone: 'accent'
+  }
+])
 </script>
 
 <template>
-  <div class="home-page">
-    <div class="home-shell">
-      <div class="app-surface p-8 rounded-3xl">
-        <div class="flex items-center gap-[15px]">
-          <img :src="avatarUrl" class="home-avatar" alt="" aria-hidden="true" />
+  <div class="page-container flex min-h-full flex-col justify-center gap-7">
+    <section class="app-surface rounded-2xl p-6 md:p-8">
+      <div class="flex flex-wrap items-start justify-between gap-5">
+        <div class="flex min-w-0 items-center gap-4 md:gap-5">
+          <img
+            :src="avatarUrl"
+            class="h-14 w-14 shrink-0 rounded-2xl border border-solid border-line bg-brand-tint object-cover md:h-[68px] md:w-[68px]"
+            alt=""
+            aria-hidden="true"
+          />
           <div class="min-w-0">
             <p class="eyebrow">{{ i18nStore.t.home.eyebrow }}</p>
             <h1
-              class="mt-[5px] text-[21px] font-semibold leading-[1.35] tracking-[-0.03em] break-words"
+              class="mt-1 text-[26px] font-semibold leading-[1.3] tracking-[-0.03em] break-words md:text-[30px]"
             >
               {{ greeting }}
             </h1>
-            <p class="mt-1 text-xs text-ink-muted">{{ i18nStore.t.home.subtitle }}</p>
+            <p class="mt-1 text-[13px] text-ink-muted">{{ i18nStore.t.home.subtitle }}</p>
           </div>
         </div>
 
-        <div class="mt-6 grid gap-[9px]">
-          <div
-            class="flex min-w-0 items-center justify-between gap-3 rounded-[13px] border border-solid border-[#e3efee] bg-[#f8fbfa] px-[13px] py-3"
-          >
-            <span class="shrink-0 text-[11px] text-ink-muted">{{ i18nStore.t.home.account }}</span>
-            <span class="truncate text-xs font-medium">{{ user?.email }}</span>
-          </div>
-          <div
-            class="flex min-w-0 items-center justify-between gap-3 rounded-[13px] border border-solid border-[#e3efee] bg-[#f8fbfa] px-[13px] py-3"
-          >
-            <span class="shrink-0 text-[11px] text-ink-muted">{{ i18nStore.t.home.status }}</span>
-            <span class="inline-flex items-center gap-2 text-sm font-medium text-brand-700">
-              <span class="h-2 w-2 rounded-full bg-brand-500"></span>
-              {{ i18nStore.t.home.active }}
-            </span>
-          </div>
-        </div>
-
-        <p class="mt-[15px] text-[11px] leading-[1.65] text-ink-muted">
-          {{ i18nStore.t.home.note }}
-        </p>
+        <span
+          class="inline-flex items-center gap-2 rounded-full border border-solid border-brand-line bg-brand-tint px-3.5 py-1.5 text-xs font-semibold text-brand-ink"
+        >
+          <span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
+          {{ i18nStore.t.home.active }}
+        </span>
       </div>
-    </div>
+
+      <dl
+        class="mt-7 grid gap-px overflow-hidden rounded-xl border border-solid border-line bg-line sm:grid-cols-2"
+      >
+        <div class="min-w-0 bg-surface-muted px-4 py-3.5">
+          <dt class="text-[11px] font-medium text-ink-soft">{{ i18nStore.t.home.account }}</dt>
+          <dd class="mt-1 truncate text-[13px] font-medium text-ink">{{ user?.email }}</dd>
+        </div>
+        <div class="min-w-0 bg-surface-muted px-4 py-3.5">
+          <dt class="text-[11px] font-medium text-ink-soft">{{ i18nStore.t.home.status }}</dt>
+          <dd class="mt-1 flex items-center gap-2 text-[13px] font-medium text-brand-ink">
+            <span class="h-1.5 w-1.5 rounded-full bg-brand" aria-hidden="true"></span>
+            {{ i18nStore.t.home.active }}
+          </dd>
+        </div>
+      </dl>
+
+      <p class="mt-4 text-xs leading-relaxed text-ink-muted">{{ i18nStore.t.home.note }}</p>
+    </section>
+
+    <section>
+      <h2 class="mb-2.5 px-1.5 text-[12px] font-semibold text-ink-soft">
+        {{ i18nStore.t.home.shortcuts }}
+      </h2>
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <router-link
+          v-for="item in shortcuts"
+          :key="item.path"
+          :to="item.path"
+          class="group flex items-start gap-4 rounded-2xl border border-solid border-line bg-surface p-5 no-underline shadow-panel transition-colors hover:border-brand-line hover:bg-surface-muted"
+        >
+          <span
+            class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl"
+            :class="
+              item.tone === 'accent'
+                ? 'bg-accent-tint text-accent-ink'
+                : 'bg-brand-tint text-brand-ink'
+            "
+            aria-hidden="true"
+          >
+            <span :class="item.icon"></span>
+          </span>
+          <span class="min-w-0 flex-1">
+            <span class="flex items-center gap-1.5 text-[15px] font-semibold text-ink">
+              {{ item.label }}
+              <span
+                class="i-ep-arrow-right text-xs text-ink-soft transition-transform group-hover:translate-x-0.5"
+                aria-hidden="true"
+              ></span>
+            </span>
+            <span class="mt-1 block text-xs leading-relaxed text-ink-muted">{{ item.hint }}</span>
+          </span>
+        </router-link>
+      </div>
+    </section>
   </div>
 </template>
-
-<style scoped>
-.home-page {
-  height: 100%;
-  overflow-y: auto;
-  padding: 36px;
-}
-
-.home-shell {
-  max-width: 520px;
-  margin: 0 auto;
-}
-
-.home-avatar {
-  display: block;
-  width: 56px;
-  height: 56px;
-  flex-shrink: 0;
-  object-fit: cover;
-  border-radius: 18px;
-  background: linear-gradient(140deg, #6dc29c, #538bcb);
-  box-shadow: 0 10px 22px -12px rgb(45 98 158 / 45%);
-}
-
-@media (max-width: 860px) {
-  .home-page {
-    padding: 24px;
-  }
-}
-</style>
