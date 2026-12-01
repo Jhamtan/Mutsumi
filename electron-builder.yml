@@ -1,4 +1,7 @@
 appId: com.mutsumi.app
+# productName stays lowercase so the installed directory, the macOS bundle name
+# (mutsumi.app) and the userData folder do not change between versions. Display
+# names below are capitalised instead.
 productName: mutsumi
 publish:
   provider: github
@@ -15,27 +18,36 @@ asarUnpack:
   - resources/**
 win:
   executableName: mutsumi
+  target:
+    - nsis
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
-  shortcutName: ${productName}
-  uninstallDisplayName: ${productName}
+  shortcutName: Mutsumi
+  uninstallDisplayName: Mutsumi
   createDesktopShortcut: always
 mac:
+  # ZIP is required by electron-updater; DMG is the user-facing installer.
+  target:
+    - dmg
+    - zip
   entitlementsInherit: build/entitlements.mac.plist
+  # Must be a map: electron-builder deep-assigns these keys into Info.plist.
   extendInfo:
-    - NSCameraUsageDescription: Application requests access to the device's camera.
-    - NSMicrophoneUsageDescription: Application requests access to the device's microphone.
-    - NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
-    - NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
+    NSCameraUsageDescription: Application requests access to the device's camera.
+    NSMicrophoneUsageDescription: Application requests access to the device's microphone.
+    NSDocumentsFolderUsageDescription: Application requests access to the user's Documents folder.
+    NSDownloadsFolderUsageDescription: Application requests access to the user's Downloads folder.
   notarize: false
 dmg:
   artifactName: ${name}-${version}.${ext}
 linux:
+  # snap needs snapcraft on the build host and is not produced by CI; release
+  # builds pass an explicit target list (AppImage deb) on the command line.
   target:
     - AppImage
     - snap
     - deb
-  maintainer: electronjs.org
+  maintainer: Jhamtan <Jhamtan@outlook.com>
   category: Utility
 appImage:
   artifactName: ${name}-${version}.${ext}
