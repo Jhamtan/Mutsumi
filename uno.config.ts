@@ -127,7 +127,7 @@ export default defineConfig({
     // Settings rows (grouped list, FlClash-style) -------------------------
     'setting-group': 'mb-7',
     'setting-group-title': 'mb-2.5 px-1.5 text-[12px] font-semibold text-ink-soft',
-    'setting-list': 'overflow-hidden rounded-2xl border border-solid border-line bg-surface',
+    'setting-list': 'overflow-hidden border border-b-4 border-solid border-line bg-surface',
     'setting-row':
       'flex min-w-0 items-center gap-3.5 border-b border-solid border-line px-4 py-3.5 last:border-b-0 sm:px-5',
     'setting-icon':
