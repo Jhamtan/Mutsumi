@@ -69,6 +69,7 @@ const api = {
   getCloseBehavior: () => ipcRenderer.invoke('window:get-close-behavior'),
   setCloseBehavior: (data) => ipcRenderer.invoke('window:set-close-behavior', data),
   resolveClose: (data) => ipcRenderer.invoke('window:resolve-close', data),
+  resetWindowSize: () => ipcRenderer.invoke('window:reset-size'),
   // Subscribe to the main-process "window about to close" query and return an unsubscribe function.
   onCloseQuery: (callback) => {
     const listener = (_event, action): void => callback(action)

@@ -106,6 +106,7 @@ declare global {
     getCloseBehavior: () => Promise<IpcResponse<CloseBehaviorDTO>>
     setCloseBehavior: (data: { action: CloseAction }) => Promise<IpcResponse<null>>
     resolveClose: (data: ResolveCloseDTO) => Promise<IpcResponse<null>>
+    resetWindowSize: () => Promise<IpcResponse<null>>
     onCloseQuery: (callback: (action: CloseAction) => void) => () => void
     getAppInfo: () => Promise<IpcResponse<UpdateInfoDTO>>
     getUpdateStatus: () => Promise<IpcResponse<UpdateStatusDTO>>

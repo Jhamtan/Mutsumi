@@ -31,6 +31,11 @@ export function bindWindow(win: BrowserWindow): void {
   mainWindow = win
 }
 
+/** Returns the bound main window, or null before one has been registered. */
+export function getMainWindow(): BrowserWindow | null {
+  return mainWindow
+}
+
 /** Keep tray behavior out of real quits, and preserve Electron's final quit event for the updater. */
 export function bindApplicationQuit(cleanup: () => Promise<void>): void {
   function allowWindowClose(): void {

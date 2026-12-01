@@ -52,11 +52,13 @@ let api: {
   checkForUpdates: ReturnType<typeof vi.fn>
   setAutoCheck: ReturnType<typeof vi.fn>
   installUpdate: ReturnType<typeof vi.fn>
+  resetWindowSize: ReturnType<typeof vi.fn>
   onUpdateStatus: ReturnType<
     typeof vi.fn<(listener: (status: UpdateStatusDTO) => void) => () => void>
   >
 }
 let listeners: Set<(status: UpdateStatusDTO) => void>
+const message = { info: vi.fn(), success: vi.fn(), error: vi.fn() }
 
 function emitStatus(status: UpdateStatusDTO) {
   listeners.forEach((listener) => listener(status))
@@ -87,7 +89,8 @@ async function mountSettings(flush = true) {
 
 beforeEach(() => {
   listeners = new Set()
-  vi.stubGlobal('ElMessage', { info: vi.fn() })
+  Object.values(message).forEach((fn) => fn.mockClear())
+  vi.stubGlobal('ElMessage', message)
   api = {
     getCloseBehavior: vi
       .fn()
@@ -107,6 +110,7 @@ beforeEach(() => {
     checkForUpdates: vi.fn(),
     installUpdate: vi.fn().mockResolvedValue({ success: true, data: null }),
     setAutoCheck: vi.fn().mockResolvedValue({ success: true, data: null }),
+    resetWindowSize: vi.fn().mockResolvedValue({ success: true, data: null }),
     onUpdateStatus: vi.fn((listener) => {
       listeners.add(listener)
       return vi.fn(() => listeners.delete(listener))
@@ -142,6 +146,34 @@ describe('Settings', () => {
     const wrapper = await mountSettings()
     await wrapper.get('[data-testid="close-action"]').setValue('tray')
     expect(api.setCloseBehavior).toHaveBeenCalledExactlyOnceWith({ action: 'tray' })
+  })
+
+  it('resets the window to the default size from the appearance section', async () => {
+    const wrapper = await mountSettings()
+    const button = wrapper.get('[data-testid="reset-window-size"]')
+    expect(button.text()).toContain('重置')
+
+    await button.trigger('click')
+    await flushPromises()
+    expect(api.resetWindowSize).toHaveBeenCalledTimes(1)
+    expect(message.success).toHaveBeenCalledExactlyOnceWith('窗口大小已重置')
+  })
+
+  it('reports a failed window reset without leaving the button disabled', async () => {
+    const reset = deferred<IpcResponse<null>>()
+    api.resetWindowSize.mockReturnValueOnce(reset.promise)
+    const wrapper = await mountSettings()
+    const button = wrapper.get<HTMLButtonElement>('[data-testid="reset-window-size"]')
+
+    await button.trigger('click')
+    expect(button.element.disabled).toBe(true)
+    await button.trigger('click')
+    expect(api.resetWindowSize).toHaveBeenCalledTimes(1)
+
+    reset.resolve({ success: false, code: 'INTERNAL_ERROR', message: '' })
+    await flushPromises()
+    expect(message.error).toHaveBeenCalledExactlyOnceWith('重置窗口大小失败，请重试')
+    expect(button.element.disabled).toBe(false)
   })
 
   it('shows the downloaded update from the snapshot when no event arrives', async () => {

@@ -1,11 +1,13 @@
 /**
- * IPC handlers for window close behavior: reading and updating the persisted
- * preference, and resolving the renderer close dialog's choice.
+ * IPC handlers for window behavior: reading and updating the persisted close
+ * preference, resolving the renderer close dialog's choice, and restoring the
+ * default window geometry.
  */
 import { ipcMain } from 'electron'
 import { z } from 'zod'
 import { handleWithValidation } from '../validator'
 import { getCloseBehavior, setCloseAction, resolveClose } from '../../window/window-control'
+import { resetWindowSize } from '../../window/window-state'
 
 const CloseActionSchema = z.enum(['tray', 'quit'])
 
@@ -33,5 +35,13 @@ export function registerWindowHandlers(): void {
         return null
       }
     )
+  )
+
+  ipcMain.handle(
+    'window:reset-size',
+    handleWithValidation(z.undefined(), async () => {
+      resetWindowSize()
+      return null
+    })
   )
 }

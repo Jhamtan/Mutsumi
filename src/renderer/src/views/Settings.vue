@@ -172,6 +172,25 @@ function saveCloseAction(value: unknown) {
   closeAction.value = value
   void operation.call(() => window.api.setCloseBehavior({ action: value })).catch(() => undefined)
 }
+
+// The main process resizes and centers the window, then persists the new geometry.
+const resettingWindow = ref(false)
+
+async function handleResetWindowSize(): Promise<void> {
+  const operation = operations.capture()
+  if (!operation.isActive() || resettingWindow.value) return
+  resettingWindow.value = true
+  try {
+    const response = await operation.call(() => window.api.resetWindowSize())
+    if (!operation.isActive()) return
+    if (response?.success) ElMessage.success(settings.value.resetWindowSizeSuccess)
+    else ElMessage.error(settings.value.resetWindowSizeFail)
+  } catch {
+    if (operation.isActive()) ElMessage.error(settings.value.resetWindowSizeFail)
+  } finally {
+    resettingWindow.value = false
+  }
+}
 </script>
 
 <template>
@@ -262,6 +281,26 @@ function saveCloseAction(value: unknown) {
             <el-radio value="tray">{{ i18nStore.t.close.tray }}</el-radio>
             <el-radio value="quit">{{ i18nStore.t.close.quit }}</el-radio>
           </el-radio-group>
+        </div>
+
+        <div class="setting-row">
+          <span class="setting-icon" aria-hidden="true">
+            <span class="i-ep-full-screen"></span>
+          </span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ settings.windowSize }}</p>
+            <p class="setting-desc">{{ settings.windowSizeHint }}</p>
+          </div>
+          <button
+            type="button"
+            class="btn-secondary btn-compact ml-auto"
+            data-testid="reset-window-size"
+            :disabled="resettingWindow"
+            @click="handleResetWindowSize"
+          >
+            <span class="i-ep-refresh-left text-base" aria-hidden="true"></span>
+            {{ settings.resetWindowSize }}
+          </button>
         </div>
       </div>
     </section>

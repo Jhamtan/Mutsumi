@@ -4,8 +4,6 @@ import { mkdirSync } from 'node:fs'
 import { electronApp, optimizer, is } from '@electron-toolkit/utils'
 import icon from '../../resources/icon.png?asset'
 import { AppInitializer } from './init'
-import Store from 'electron-store'
-import { WindowState } from './types'
 import { pathToFileURL } from 'node:url'
 import { trustIpcSender } from './ipc/security'
 import { isAllowedRendererNavigation, getSafeExternalUrl } from './window/navigation-policy'
@@ -16,6 +14,7 @@ import {
   quitApplication,
   showMainWindow
 } from './window/window-control'
+import { getWindowState, saveWindowState } from './window/window-state'
 import { bindWindowSessionEnd, startSystemSessionMonitor } from './window/session-lifecycle'
 import { initUpdater } from './updater'
 
@@ -47,25 +46,14 @@ function configureSessionStorage(): void {
 
 if (hasSingleInstanceLock) configureSessionStorage()
 
-// electron-store 12+ is a pure ESM package; the default export is the constructor, so no need to reach for .default
-const store = hasSingleInstanceLock
-  ? new Store<WindowState>({
-      name: 'window-state', // file name: window-state.json
-      defaults: {
-        width: 900,
-        height: 670
-      }
-    })
-  : undefined
-
 // System tray icon: left-click shows the main window, right-click opens the "Show window / Quit app" menu
 let tray: Tray | null = null
 
 function createWindow(): void {
-  if (!store) return
+  if (!hasSingleInstanceLock) return
 
   // Read the stored state
-  const { width, height, x, y } = store.store
+  const { width, height, x, y } = getWindowState()
   // Create the browser window.
   const mainWindow = new BrowserWindow({
     width: width,
@@ -126,7 +114,7 @@ function createWindow(): void {
     // Window is not maximized
     if (!mainWindow.isMaximized()) {
       const bounds = mainWindow.getBounds()
-      store.set({
+      saveWindowState({
         width: bounds.width,
         height: bounds.height,
         x: bounds.x,

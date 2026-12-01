@@ -12,7 +12,8 @@ const mocks = vi.hoisted(() => ({
   handle: vi.fn(),
   getCloseBehavior: vi.fn(),
   setCloseAction: vi.fn(),
-  resolveClose: vi.fn()
+  resolveClose: vi.fn(),
+  resetWindowSize: vi.fn()
 }))
 
 vi.mock('electron', () => ({ ipcMain: { handle: mocks.handle } }))
@@ -21,6 +22,9 @@ vi.mock('../../../src/main/window/window-control', () => ({
   getCloseBehavior: mocks.getCloseBehavior,
   setCloseAction: mocks.setCloseAction,
   resolveClose: mocks.resolveClose
+}))
+vi.mock('../../../src/main/window/window-state', () => ({
+  resetWindowSize: mocks.resetWindowSize
 }))
 
 type Handler = (event: IpcMainInvokeEvent, args: unknown) => Promise<IpcResponse<unknown>>
@@ -41,7 +45,12 @@ function invoke(channel: string, event: IpcMainInvokeEvent, args: unknown = unde
 
 it('registers exactly the window-control channels', () => {
   expect([...handlers.keys()].sort()).toEqual(
-    ['window:get-close-behavior', 'window:set-close-behavior', 'window:resolve-close'].sort()
+    [
+      'window:get-close-behavior',
+      'window:set-close-behavior',
+      'window:resolve-close',
+      'window:reset-size'
+    ].sort()
   )
 })
 
@@ -104,11 +113,26 @@ describe('window:resolve-close', () => {
   })
 })
 
-it.each(['window:get-close-behavior', 'window:set-close-behavior', 'window:resolve-close'])(
-  'rejects untrusted senders for %s',
-  async (channel) => {
-    expect((await invoke(channel, createIpcEvent(undefined, false).event)).code).toBe(
-      'IPC_FORBIDDEN'
+describe('window:reset-size', () => {
+  it('restores the default window geometry', async () => {
+    const response = await invoke('window:reset-size', createIpcEvent().event)
+    expect(mocks.resetWindowSize).toHaveBeenCalledOnce()
+    expect(response).toEqual({ success: true, data: null })
+  })
+
+  it('rejects unexpected arguments', async () => {
+    expect((await invoke('window:reset-size', createIpcEvent().event, { width: 1 })).code).toBe(
+      'INVALID_INPUT'
     )
-  }
-)
+    expect(mocks.resetWindowSize).not.toHaveBeenCalled()
+  })
+})
+
+it.each([
+  'window:get-close-behavior',
+  'window:set-close-behavior',
+  'window:resolve-close',
+  'window:reset-size'
+])('rejects untrusted senders for %s', async (channel) => {
+  expect((await invoke(channel, createIpcEvent(undefined, false).event)).code).toBe('IPC_FORBIDDEN')
+})
