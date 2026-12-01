@@ -99,17 +99,17 @@ Chinese and English and can be switched at runtime.
 
 ## Tech stack
 
-| Area | Choice |
-| --- | --- |
-| Shell | Electron + [electron-vite](https://electron-vite.org/) |
-| UI | Vue 3 (Composition API) + TypeScript, Element Plus, UnoCSS |
-| State / routing | Pinia, Vue Router (hash history) |
-| Persistence | Sequelize + sequelize-typescript on SQLite (`sqlite3`) |
-| Crypto | `bcryptjs`, Node `crypto` scrypt + AES-256-GCM |
-| Content | `marked` + `DOMPurify`, `markdownlint`, `zod` |
-| Desktop | `electron-store`, `electron-log`, `electron-updater`, `yazl`/`yauzl`, `sharp` |
-| Tests | Vitest + `@vue/test-utils` + jsdom, plus `node --test` regression suites |
-| Packaging | electron-builder (NSIS, DMG/ZIP, AppImage/snap/deb) |
+| Area            | Choice                                                                        |
+| --------------- | ----------------------------------------------------------------------------- |
+| Shell           | Electron + [electron-vite](https://electron-vite.org/)                        |
+| UI              | Vue 3 (Composition API) + TypeScript, Element Plus, UnoCSS                    |
+| State / routing | Pinia, Vue Router (hash history)                                              |
+| Persistence     | Sequelize + sequelize-typescript on SQLite (`sqlite3`)                        |
+| Crypto          | `bcryptjs`, Node `crypto` scrypt + AES-256-GCM                                |
+| Content         | `marked` + `DOMPurify`, `markdownlint`, `zod`                                 |
+| Desktop         | `electron-store`, `electron-log`, `electron-updater`, `yazl`/`yauzl`, `sharp` |
+| Tests           | Vitest + `@vue/test-utils` + jsdom, plus `node --test` regression suites      |
+| Packaging       | electron-builder (NSIS, DMG/ZIP, AppImage/snap/deb)                           |
 
 ## Requirements
 
@@ -134,19 +134,19 @@ npm run build
 npm start
 ```
 
-| Script | Description |
-| --- | --- |
-| `npm run dev` | Development app with HMR |
-| `npm start` | Preview the built app |
-| `npm run build` | `electron-vite build` followed by a full type-check |
-| `npm run typecheck` | Type-check main, renderer and test projects |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier |
-| `npm run test:unit` | Vitest unit suite |
-| `npm run test:security` | Isolated security suite (single worker) |
-| `npm run test:regression` | CommonJS regression tests |
-| `npm test` | Unit + regression |
-| `npm run test:coverage` | Coverage run (90% thresholds on covered modules) |
+| Script                    | Description                                         |
+| ------------------------- | --------------------------------------------------- |
+| `npm run dev`             | Development app with HMR                            |
+| `npm start`               | Preview the built app                               |
+| `npm run build`           | `electron-vite build` followed by a full type-check |
+| `npm run typecheck`       | Type-check main, renderer and test projects         |
+| `npm run lint`            | ESLint                                              |
+| `npm run format`          | Prettier                                            |
+| `npm run test:unit`       | Vitest unit suite                                   |
+| `npm run test:security`   | Isolated security suite (single worker)             |
+| `npm run test:regression` | CommonJS regression tests                           |
+| `npm test`                | Unit + regression                                   |
+| `npm run test:coverage`   | Coverage run (90% thresholds on covered modules)    |
 
 ## Packaging
 
@@ -176,11 +176,11 @@ because it needs snapcraft on the build host.
 Grab the installer for your platform from the
 [**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) page:
 
-| Platform | File | Notes |
-| --- | --- | --- |
-| Windows (x64) | `mutsumi-<version>-setup.exe` | NSIS installer, per-user install, desktop shortcut |
-| macOS (Apple Silicon) | `mutsumi-<version>.dmg` | plus the `arm64-mac.zip` used by the updater |
-| Linux (x64) | `mutsumi-<version>.AppImage`, `mutsumi_<version>_amd64.deb` | snap is not built by CI, use `npm run build:linux` |
+| Platform              | File                                                        | Notes                                              |
+| --------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
+| Windows (x64)         | `mutsumi-<version>-setup.exe`                               | NSIS installer, per-user install, desktop shortcut |
+| macOS (Apple Silicon) | `mutsumi-<version>.dmg`                                     | plus the `arm64-mac.zip` used by the updater       |
+| Linux (x64)           | `mutsumi-<version>.AppImage`, `mutsumi_<version>_amd64.deb` | snap is not built by CI, use `npm run build:linux` |
 
 Intel Macs are not covered by the published builds; run `npm run build:mac` on
 an Intel machine if you need an x64 bundle.
@@ -197,8 +197,8 @@ certutil -hashfile <file> SHA256     # Windows
 > [!IMPORTANT]
 > **The macOS build is unsigned and not notarized.** No Apple Developer ID is
 > attached to it, so Gatekeeper will refuse to open it on first launch with a
-> message like *"Apple could not verify 'mutsumi' is free of malware"* (or, on
-> older releases, *"mutsumi is damaged"*). This is expected for an unsigned
+> message like _"Apple could not verify 'mutsumi' is free of malware"_ (or, on
+> older releases, _"mutsumi is damaged"_). This is expected for an unsigned
 > build and does not mean the download is broken — but it also means macOS has
 > not verified the binary for you.
 
@@ -217,8 +217,8 @@ To open an unsigned build anyway, pick either method:
    Replace the path if you installed the app somewhere else. The same command
    works for a copy run directly from the mounted DMG.
 
-Windows builds are also unsigned, so SmartScreen may show *"Windows protected
-your PC"* on first run. Choose **More info → Run anyway** after checking the
+Windows builds are also unsigned, so SmartScreen may show _"Windows protected
+your PC"_ on first run. Choose **More info → Run anyway** after checking the
 publisher and, if you want, comparing the file hash against `SHA256SUMS.txt`.
 
 > [!NOTE]
@@ -288,6 +288,10 @@ tests/
 Mutsumi follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
 keeps a human-readable log in [CHANGELOG.md](./CHANGELOG.md) using the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
+
+The release workflow copies the tagged version's section from that file into the
+GitHub Release body (`scripts/extract-changelog.mjs`), so a tag without a matching
+`## [x.y.z]` heading fails before packaging starts.
 
 Releases are cut from a tag that matches `package.json`:
 

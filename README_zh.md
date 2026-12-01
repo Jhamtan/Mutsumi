@@ -86,17 +86,17 @@ Plus 组件。界面提供完整的中文与英文，可在运行时切换。
 
 ## 技术栈
 
-| 领域 | 选型 |
-| --- | --- |
-| 应用外壳 | Electron + [electron-vite](https://electron-vite.org/) |
-| 界面 | Vue 3（组合式 API）+ TypeScript、Element Plus、UnoCSS |
-| 状态与路由 | Pinia、Vue Router（hash 模式） |
-| 持久化 | Sequelize + sequelize-typescript，数据库为 SQLite（`sqlite3`） |
-| 加密 | `bcryptjs`、Node `crypto` 的 scrypt + AES-256-GCM |
-| 内容处理 | `marked` + `DOMPurify`、`markdownlint`、`zod` |
-| 桌面能力 | `electron-store`、`electron-log`、`electron-updater`、`yazl`/`yauzl`、`sharp` |
-| 测试 | Vitest + `@vue/test-utils` + jsdom，另有 `node --test` 回归测试 |
-| 打包 | electron-builder（NSIS、DMG/ZIP、AppImage/snap/deb） |
+| 领域       | 选型                                                                          |
+| ---------- | ----------------------------------------------------------------------------- |
+| 应用外壳   | Electron + [electron-vite](https://electron-vite.org/)                        |
+| 界面       | Vue 3（组合式 API）+ TypeScript、Element Plus、UnoCSS                         |
+| 状态与路由 | Pinia、Vue Router（hash 模式）                                                |
+| 持久化     | Sequelize + sequelize-typescript，数据库为 SQLite（`sqlite3`）                |
+| 加密       | `bcryptjs`、Node `crypto` 的 scrypt + AES-256-GCM                             |
+| 内容处理   | `marked` + `DOMPurify`、`markdownlint`、`zod`                                 |
+| 桌面能力   | `electron-store`、`electron-log`、`electron-updater`、`yazl`/`yauzl`、`sharp` |
+| 测试       | Vitest + `@vue/test-utils` + jsdom，另有 `node --test` 回归测试               |
+| 打包       | electron-builder（NSIS、DMG/ZIP、AppImage/snap/deb）                          |
 
 ## 环境要求
 
@@ -120,19 +120,19 @@ npm run build
 npm start
 ```
 
-| 脚本 | 说明 |
-| --- | --- |
-| `npm run dev` | 带热更新的开发模式 |
-| `npm start` | 预览已构建的应用 |
-| `npm run build` | `electron-vite build` + 全量类型检查 |
-| `npm run typecheck` | 检查主进程、渲染进程与测试工程的类型 |
-| `npm run lint` | ESLint |
-| `npm run format` | Prettier |
-| `npm run test:unit` | Vitest 单元测试 |
-| `npm run test:security` | 隔离运行的安全测试（单 worker） |
-| `npm run test:regression` | CommonJS 回归测试 |
-| `npm test` | 单元测试 + 回归测试 |
-| `npm run test:coverage` | 覆盖率测试（已覆盖模块为 90% 阈值） |
+| 脚本                      | 说明                                 |
+| ------------------------- | ------------------------------------ |
+| `npm run dev`             | 带热更新的开发模式                   |
+| `npm start`               | 预览已构建的应用                     |
+| `npm run build`           | `electron-vite build` + 全量类型检查 |
+| `npm run typecheck`       | 检查主进程、渲染进程与测试工程的类型 |
+| `npm run lint`            | ESLint                               |
+| `npm run format`          | Prettier                             |
+| `npm run test:unit`       | Vitest 单元测试                      |
+| `npm run test:security`   | 隔离运行的安全测试（单 worker）      |
+| `npm run test:regression` | CommonJS 回归测试                    |
+| `npm test`                | 单元测试 + 回归测试                  |
+| `npm run test:coverage`   | 覆盖率测试（已覆盖模块为 90% 阈值）  |
 
 ## 打包
 
@@ -161,11 +161,11 @@ GitHub Release。CI 不构建 snap，因为需要构建机上有 snapcraft。
 请前往 [**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) 下载对应
 平台的安装包：
 
-| 平台 | 文件 | 说明 |
-| --- | --- | --- |
-| Windows（x64） | `mutsumi-<版本号>-setup.exe` | NSIS 安装包，按用户安装，创建桌面快捷方式 |
-| macOS（Apple Silicon） | `mutsumi-<版本号>.dmg` | 另附自动更新使用的 `arm64-mac.zip` |
-| Linux（x64） | `mutsumi-<版本号>.AppImage`、`mutsumi_<版本号>_amd64.deb` | CI 不构建 snap，需要时用 `npm run build:linux` |
+| 平台                   | 文件                                                      | 说明                                           |
+| ---------------------- | --------------------------------------------------------- | ---------------------------------------------- |
+| Windows（x64）         | `mutsumi-<版本号>-setup.exe`                              | NSIS 安装包，按用户安装，创建桌面快捷方式      |
+| macOS（Apple Silicon） | `mutsumi-<版本号>.dmg`                                    | 另附自动更新使用的 `arm64-mac.zip`             |
+| Linux（x64）           | `mutsumi-<版本号>.AppImage`、`mutsumi_<版本号>_amd64.deb` | CI 不构建 snap，需要时用 `npm run build:linux` |
 
 Intel 芯片的 Mac 不在发布范围内；如需 x64 安装包，请在 Intel 机器上执行
 `npm run build:mac` 自行构建。
@@ -262,6 +262,10 @@ tests/
 Mutsumi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)，并以
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 格式在
 [CHANGELOG.md](./CHANGELOG.md) 中记录可读的变更。
+
+发布工作流会把该文件中对应版本的小节写进 GitHub Release 正文
+（`scripts/extract-changelog.mjs`）；若标签没有对应的 `## [x.y.z]` 标题，会在开始打包
+之前直接失败。
 
 发布时打出的标签需与 `package.json` 中的版本一致：
 
