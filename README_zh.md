@@ -1,0 +1,281 @@
+# Mutsumi
+
+[English](./README.md) | **简体中文**
+
+[![GitHub release](https://img.shields.io/github/v/release/Jhamtan/Mutsumi?include_prereleases)](https://github.com/Jhamtan/Mutsumi/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+Mutsumi 是一款面向 Windows、macOS 与 Linux 的本地优先桌面日记应用。日记存放在
+受密码保护的日记本中，并以 AES-256-GCM 加密，磁盘上不会留下明文。它同时提供行程
+规划与照片墙，照片墙还能导出为 Wallpaper Engine 网页壁纸。
+
+应用完全离线运行：没有账号服务器、没有同步、也没有遥测，唯一的网络请求是向 GitHub
+Releases 发起的可选更新检查。
+
+## 功能特性
+
+### 主页空间
+
+展示当前登录用户的问候语，并提供行程、照片墙、日记本与设置的快捷入口，与工作区
+其余页面共用同一套主题表面。
+
+### 账号与会话
+
+- 本地注册与登录，密码使用 bcrypt 哈希；登录身份由主进程会话确认，而不是依赖
+  `localStorage`。
+- 可选的「记住我」借助系统钥匙串（`safeStorage`）保存账号。已保存的密码不会回传给
+  渲染进程，且在系统加密不可用时不会降级为明文保存。
+- 系统锁屏或关机（Windows、macOS）时会话自动注销；Linux 还会在挂起与关机时注销，
+  通过 `dbus-monitor` 监听 FreeDesktop / GNOME / Cinnamon / MATE / Xfce 的锁屏信号。
+
+### 加密日记本与日记
+
+- 每个日记本都用 scrypt + AES-256-GCM，把各自独立的 256 位随机数据密钥封装在日记本
+  密码之下。
+- 日记正文与图片加密时带有逐条目的附加认证数据（AAD）。密钥只在日记本解锁期间存在
+  于主进程内存中，锁屏、注销与页面跳转时立即清除。
+- 日记本支持重命名，也支持在再次输入密码后永久删除；删除会一并清理该日记本的本地
+  草稿与草稿图片。
+
+### Markdown 编辑器
+
+支持分栏编辑与预览、源码模式、插入图片、基于 markdownlint 的格式化操作，以及内置
+语法速查。预览 HTML 在渲染前会经 DOMPurify 净化。
+
+### 本地草稿
+
+编辑器按「账号 / 日记本 / 条目」恢复草稿，输入停顿后自动保存，保留所选时间与草稿
+图片引用，并在离开或刷新时冲刷未保存的修改。丢弃草稿需要二次确认，且不会删除已保存
+的日记。
+
+> 草稿存放于**未加密的 `localStorage`**，与加密的日记数据库和备份相互独立。请在
+> 可信设备上使用 Mutsumi。
+
+### 行程规划
+
+- 独立的列表页、行程图页与编辑页。
+- 行程图展示起点 / 途经点 / 终点、交通箭头、到达与出发时刻以及停留时长；标题即行程
+  名称，副标题使用出发地的当地日历日期。
+- 点击行程图即可在弹窗中编辑名称、地点与行程段；右上角控件可添加途经点。
+- 被放弃的行程可以恢复或永久删除；同一次登录会话内，侧边栏会回到最后一次有效的行程
+  子页面。
+
+### 照片墙
+
+上传照片以及可选的人物前景抠图，分页预览滚动的墙面，并导出为 Wallpaper Engine
+网页壁纸压缩包。
+
+### 日记备份
+
+把一个日记本（含其已保存的图片）导出为加密且带版本号的 `.zip` 归档；导入时会在当前
+账号下新建一个已解锁的日记本，不会覆盖已有数据。
+
+### 外观与多语言
+
+提供浅色、深色与跟随系统三种外观模式，本地持久化，并同时作用于应用外壳与 Element
+Plus 组件。界面提供完整的中文与英文，可在运行时切换。
+
+### 托盘、窗口与更新
+
+- 托盘图标，以及会被记住的关闭策略：最小化到托盘或直接退出。
+- 启动时恢复上次的窗口尺寸。
+- 面向 GitHub Releases 的更新检查，「关于」卡片支持手动检查，以及默认开启的启动时
+  自动检查（可关闭）。Windows 可原地安装更新；macOS 的未签名构建只能发现新版本、
+  无法在应用内安装，需手动下载新的 DMG。
+
+## 技术栈
+
+| 领域 | 选型 |
+| --- | --- |
+| 应用外壳 | Electron + [electron-vite](https://electron-vite.org/) |
+| 界面 | Vue 3（组合式 API）+ TypeScript、Element Plus、UnoCSS |
+| 状态与路由 | Pinia、Vue Router（hash 模式） |
+| 持久化 | Sequelize + sequelize-typescript，数据库为 SQLite（`sqlite3`） |
+| 加密 | `bcryptjs`、Node `crypto` 的 scrypt + AES-256-GCM |
+| 内容处理 | `marked` + `DOMPurify`、`markdownlint`、`zod` |
+| 桌面能力 | `electron-store`、`electron-log`、`electron-updater`、`yazl`/`yauzl`、`sharp` |
+| 测试 | Vitest + `@vue/test-utils` + jsdom，另有 `node --test` 回归测试 |
+| 打包 | electron-builder（NSIS、DMG/ZIP、AppImage/snap/deb） |
+
+## 环境要求
+
+- Node.js 22+ 与 npm 10+（项目在 Node 22、npm 10 下验证）。
+- `npm install` 会执行 `electron-builder install-app-deps`，针对 Electron 运行时重建
+  原生模块（`sqlite3`、`sharp`）。在没有预编译产物的平台上可能需要 C++ 构建工具链。
+
+## 本地开发
+
+```bash
+# 安装依赖（同时为 Electron 重建原生模块）
+npm install
+
+# 启动开发环境（热更新）
+npm run dev
+
+# 生产构建：打包主进程 / 预加载 / 渲染进程，然后做全量类型检查
+npm run build
+
+# 预览生产构建
+npm start
+```
+
+| 脚本 | 说明 |
+| --- | --- |
+| `npm run dev` | 带热更新的开发模式 |
+| `npm start` | 预览已构建的应用 |
+| `npm run build` | `electron-vite build` + 全量类型检查 |
+| `npm run typecheck` | 检查主进程、渲染进程与测试工程的类型 |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier |
+| `npm run test:unit` | Vitest 单元测试 |
+| `npm run test:security` | 隔离运行的安全测试（单 worker） |
+| `npm run test:regression` | CommonJS 回归测试 |
+| `npm test` | 单元测试 + 回归测试 |
+| `npm run test:coverage` | 覆盖率测试（已覆盖模块为 90% 阈值） |
+
+## 打包
+
+```bash
+# 免安装包，快速验证用
+npm run build:unpack
+
+# 各平台安装包
+npm run build:win     # NSIS 安装包，x64
+npm run build:mac     # DMG + ZIP
+npm run build:linux   # AppImage、snap、deb
+```
+
+打包配置位于 `electron-builder.yml`（`productName: mutsumi`、
+`appId: com.mutsumi.app`）。上述脚本均带 `--publish never`，只在本地产出产物。打包后
+的应用只包含构建产物、资源、许可证与生产依赖，不含开发用的 SQLite 数据库与工作区
+文件。
+
+`.github/workflows/release.yml` 会在 `v*` 标签上分别于 `windows-latest`
+（`--win --x64`）、`macos-latest`（`--mac --arm64`）与 `ubuntu-latest`
+（`--linux AppImage deb --x64`）构建同类产物，并连同 `SHA256SUMS.txt` 一起发布到
+GitHub Release。CI 不构建 snap，因为需要构建机上有 snapcraft。
+
+## 下载与安装
+
+请前往 [**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) 下载对应
+平台的安装包：
+
+| 平台 | 文件 | 说明 |
+| --- | --- | --- |
+| Windows（x64） | `mutsumi-<版本号>-setup.exe` | NSIS 安装包，按用户安装，创建桌面快捷方式 |
+| macOS（Apple Silicon） | `mutsumi-<版本号>.dmg` | 另附自动更新使用的 `arm64-mac.zip` |
+| Linux（x64） | `mutsumi-<版本号>.AppImage`、`mutsumi_<版本号>_amd64.deb` | CI 不构建 snap，需要时用 `npm run build:linux` |
+
+Intel 芯片的 Mac 不在发布范围内；如需 x64 安装包，请在 Intel 机器上执行
+`npm run build:mac` 自行构建。
+
+每次发布都会同时提供 `SHA256SUMS.txt`，如需先校验下载文件：
+
+```bash
+sha256sum -c SHA256SUMS.txt          # Linux
+shasum -a 256 -c SHA256SUMS.txt      # macOS（系统未自带 sha256sum）
+certutil -hashfile <文件> SHA256     # Windows
+```
+
+> [!IMPORTANT]
+> **macOS 版本为未签名、未公证（notarized）的构建。** 它没有附带 Apple Developer ID，
+> 因此首次打开时 Gatekeeper 会拦截，并提示「Apple 无法验证 "mutsumi" 是否包含恶意
+> 软件」（较旧版本可能提示「"mutsumi" 已损坏」）。这是未签名构建的正常表现，并不代表
+> 下载文件损坏——但同时也意味着 macOS 并未替你校验过这个二进制。
+
+如需打开未签名构建，任选一种方式：
+
+1. **系统设置**：先尝试打开一次应用，然后进入
+   **系统设置 → 隐私与安全性**，向下滚动到安全性一栏，为 Mutsumi 点击
+   **仍要打开**，用触控 ID / 密码确认后再次打开应用。
+2. **终端**：清除隔离属性后正常启动：
+
+   ```bash
+   xattr -cr /Applications/mutsumi.app
+   ```
+
+   若安装到了其他路径，请替换为实际路径。直接从挂载的 DMG 中运行的副本也可用同样
+   命令处理。
+
+Windows 版本同样未签名，首次运行时 SmartScreen 可能提示「Windows 已保护你的电脑」。
+确认发布者无误后，可点击 **更多信息 → 仍要运行**；如有需要，先对照
+`SHA256SUMS.txt` 校验文件哈希。
+
+> [!NOTE]
+> 因为 macOS 版本未签名，**应用内更新在 macOS 上无法安装**——Squirrel.Mac 不会把更新
+> 应用到没有有效签名的应用上。Mutsumi 仍能提示有新版本，请从 Releases 下载新的 DMG
+> 手动替换应用。Windows 版本可原地更新。
+
+Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库签名；AppImage 可能需要
+先 `chmod +x mutsumi-<版本号>.AppImage`，deb 可用
+`sudo apt install ./mutsumi_<版本号>_amd64.deb` 安装。
+
+## 数据、存储与容量限制
+
+- **数据库**：本地 SQLite 文件，位于 `userData/mutsumi.db`（开发时为项目目录）。表
+  结构通过 `sync()` 创建，Mutsumi 不会对它执行 `alter` 或 `force` 迁移。
+- **偏好设置**：`electron-store` 的 JSON 文件（`window-state.json`、
+  `close-behavior.json`、`update-settings.json`）。
+- **记住的账号**：`userData/remembered-account.v1.json`，由系统 `safeStorage` 加密。
+- **日记限制**：正文 2 MiB，最多 40 张图片，单图 10 MiB，单篇日记合计 100 MiB。
+- **备份限制**：最多 2 000 条日记，单条 64 MiB，解压后总计 1 GiB，另有 200 倍压缩比
+  保护和路径穿越校验。
+- **照片墙限制**：200 张照片，单张 5 MiB（可在 1–10 MiB 间配置），前景抠图 20 MiB，
+  单次上传批次 25 MiB，总容量 64 MiB（可在 64–512 MiB 间配置）；预览按每页 10 张
+  分页。
+
+备份与导出文件保存在你选择的位置，不会上传到任何服务器。
+
+## Wallpaper Engine 导出
+
+在照片墙中选择**导出壁纸**，解压压缩包后，在 Wallpaper Engine 编辑器中点击
+**创建壁纸**，把解压出的 `index.html` 拖入其中。可在 **更改项目设置** 中添加一个
+下拉属性 `Scroll speed`（`key: speed`）。
+
+## 项目结构
+
+```
+src/
+  main/            Electron 主进程
+    ipc/           经过校验的 IPC 桥（security、validator、schemas、handlers）
+    database/      Sequelize 模型、仓储与事务
+    services/      日记、日记本、行程、照片墙、备份等业务逻辑
+    crypto/        日记本 AES-256-GCM 加解密
+    window/        导航策略、托盘与关闭行为
+  preload/         固定的 context-bridge API（window.api / window.electron）
+  renderer/src/    Vue 渲染进程
+    views/         登录、主页、日记本、日记、行程、照片墙、设置页面
+    components/    公共组件（EmailInput、MarkdownEditor、CloseDialog）
+    store/         Pinia 状态（user、i18n、notebook、theme、navigation）
+    composables/   useEmailSuggest、useSessionOperation
+    utils/         markdown、草稿、日期、照片墙工具
+  common/          各进程共享的 DTO、限制与校验常量
+tests/
+  unit/            Vitest 单元与安全测试
+  *.test.cjs       CommonJS 回归测试
+.github/workflows/ 发布流水线（打标签 → 构建 → GitHub Release）
+```
+
+## 版本与变更日志
+
+Mutsumi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)，并以
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 格式在
+[CHANGELOG.md](./CHANGELOG.md) 中记录可读的变更。
+
+发布时打出的标签需与 `package.json` 中的版本一致：
+
+```bash
+npm version 1.0.1 --no-git-tag-version   # 提升版本号
+git commit -am "chore(release): 1.0.1"
+git tag v1.0.1
+git push origin main --tags              # CI 自动构建并发布 Release
+```
+
+提交信息遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)，
+使用英文书写：`feat`、`fix`、`chore`、`build`、`docs`、`test`，`!` 或
+`BREAKING CHANGE:` 仅用于破坏性变更。
+
+## 开源协议
+
+Mutsumi 基于 [GNU General Public License v3.0](./LICENSE) 发布。

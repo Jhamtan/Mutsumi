@@ -1,218 +1,307 @@
 # Mutsumi
 
-A private, local-first desktop journal for Windows / macOS / Linux. Diaries are
-stored in password-protected notebooks and encrypted with AES-256-GCM, so your
-notes never leave your device in plaintext. It also keeps trip itineraries and a
-photo wall that can be exported as a Wallpaper Engine web wallpaper.
+**English** | [简体中文](./README_zh.md)
+
+[![GitHub release](https://img.shields.io/github/v/release/Jhamtan/Mutsumi?include_prereleases)](https://github.com/Jhamtan/Mutsumi/releases)
+[![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
+![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+
+A local-first desktop journal for Windows, macOS and Linux. Diaries live in
+password-protected notebooks and are encrypted with AES-256-GCM, so nothing is
+stored as plaintext on disk. Mutsumi also keeps trip itineraries and a photo wall
+that can be exported as a Wallpaper Engine web wallpaper.
+
+Everything runs offline: there is no account server, no sync and no telemetry.
+The only network traffic is the optional update check against GitHub Releases.
 
 ## Features
 
-- **Accounts** — local registration and sign-in. Passwords are hashed with bcrypt;
-  authentication is confirmed by the main process session, never by `localStorage`.
-- **Secure "remember me"** — optionally remember email + password using the OS
-  keychain (`safeStorage`). The plaintext password is never returned to the
-  renderer and never downgrades when encryption is unavailable.
-- **Encrypted notebooks & diaries** — each notebook wraps its own 256-bit data key
-  under your password (scrypt + AES-256-GCM). Diary Markdown and images are
-  encrypted with per-entry authentication binding (AAD). Notebooks can be
-  renamed or permanently deleted from their diary list. Deleting requires
-  re-entering the password and removes local drafts and draft images for that
-  notebook as well as the saved entries. Exported backups are separate files.
-- **Markdown editor** — split edit/preview, source mode, image insertion, a
-  formatting action (markdownlint profile) and a built-in syntax reference.
-  Preview HTML is sanitized with DOMPurify.
-- **Itineraries (trips)** — dedicated list, diagram and editing pages. The
-  horizontal diagram shows start/intermediate/end places, transport arrows,
-  arrival/departure clocks and stay durations. Its title is the itinerary name;
-  its subtitle uses the departure's local calendar date. Click the diagram to
-  edit the name, places and travel legs in dialogs; add intermediate stops from
-  the top-right control. Saving opens the display page; the editor's back
-  control confirms discarding unsaved work. The Trips sidebar returns to the
-  last valid trip subpage in the current sign-in session, including abandoned
-  trips, which can still be restored or permanently deleted.
-- **Photo wall** — upload photos plus an optional foreground character cutout,
-  preview a scrolling wall, and export a Wallpaper Engine web wallpaper archive.
-- **Diary backup** — export/import an encrypted, portable notebook archive
-  (versioned format with path-traversal and zip-bomb protections).
-- **System tray & close policy** — hide to tray or quit; remember the choice.
-  Sessions are revoked on screen lock and system shutdown on Windows and macOS.
-  Linux also revokes on suspend or shutdown; Linux screen lock monitoring uses
-  `dbus-monitor` (often supplied by `dbus-bin`) and an inherited session bus.
-  It supports desktop screen savers that emit the FreeDesktop, GNOME, Cinnamon,
-  MATE or Xfce `ActiveChanged` signal. If the desktop or sandbox does not expose
-  a lock signal, sign out in Mutsumi before leaving the machine unattended.
-- **Localization** — Chinese and English UI.
+### Home space
+
+A greeting for the signed-in user plus quick entries to trips, the photo wall,
+notebooks and settings, laid out on the same themed surface as the rest of the
+workspace.
+
+### Accounts and sessions
+
+- Local registration and sign-in; passwords are hashed with bcrypt and the
+  signed-in identity is confirmed by the main process session, never by
+  `localStorage`.
+- Optional "remember me" through the OS keychain (`safeStorage`). The stored
+  password is never returned to the renderer, and the feature refuses to fall
+  back to plaintext when OS encryption is unavailable.
+- Sessions are revoked when the OS screen locks or the machine shuts down
+  (Windows, macOS). Linux also revokes on suspend and shutdown using
+  `dbus-monitor` and FreeDesktop / GNOME / Cinnamon / MATE / Xfce lock signals.
+
+### Encrypted notebooks and diaries
+
+- Each notebook wraps its own random 256-bit data key under the notebook
+  password with scrypt + AES-256-GCM.
+- Diary Markdown and images are encrypted with per-entry authentication binding
+  (AAD). Keys exist only in main-process memory while a notebook is unlocked and
+  are dropped on lock, sign-out and navigation.
+- Notebooks can be renamed, and deleted after re-entering the password — which
+  also purges that notebook's local drafts and draft images.
+
+### Markdown editor
+
+Split edit/preview, source mode, inline image insertion, a markdownlint-based
+formatting action and a built-in syntax reference. Preview HTML is sanitized
+with DOMPurify before rendering.
+
+### Local drafts
+
+The editor restores per-account / per-notebook / per-entry drafts, autosaves
+after typing pauses, keeps the selected time and draft image references, and
+flushes pending edits when you leave or reload. Discarding a draft asks for
+confirmation and never deletes a saved entry.
+
+> Drafts are stored in **unencrypted `localStorage`**, separately from the
+> encrypted diary database and backups. Use Mutsumi on a trusted device.
+
+### Trip itineraries
+
+- Dedicated list, diagram and editing pages.
+- The diagram shows start / intermediate / end places, transport arrows, arrival
+  and departure clocks and stay durations; the title is the itinerary name and
+  the subtitle is the departure's local calendar date.
+- Click the diagram to edit the name, places and travel legs in dialogs; add
+  intermediate stops from the top-right control.
+- Abandoned trips can be restored or permanently deleted, and the sidebar
+  returns to the last valid trip subpage within a sign-in session.
+
+### Photo wall
+
+Upload photos plus an optional foreground character cutout, preview a scrolling
+wall with paged thumbnails, and export a Wallpaper Engine web wallpaper archive.
+
+### Diary backup
+
+Export a whole notebook, including its saved images, into an encrypted and
+versioned `.zip` archive. Importing creates a new, unlocked notebook in the
+current account and never overwrites existing notebooks.
+
+### Appearance and language
+
+Light, dark and system-following appearance modes, persisted locally and applied
+to both the app shell and Element Plus components. The whole UI is available in
+Chinese and English and can be switched at runtime.
+
+### Tray, window and updates
+
+- Tray icon with a remembered close policy: hide to tray or quit.
+- The window restores its last size on launch.
+- Update checks against GitHub Releases, an About card with a manual check, and
+  an optional check on launch (enabled by default). Windows applies updates in
+  place; the unsigned macOS build can detect an update but cannot install it, so
+  macOS users download the next DMG manually.
 
 ## Tech stack
 
-- Electron + [electron-vite](https://electron-vite.org/)
-- Vue 3 (Composition API) + TypeScript
-- Pinia + Vue Router (hash history) + Element Plus + UnoCSS
-- Sequelize + sequelize-typescript on SQLite (`sqlite3`)
-- `bcryptjs`, `sharp`, `marked` + `DOMPurify`, `markdownlint`, `zod`
-- `electron-store`, `electron-log`, `yazl`/`yauzl`
-- Vitest + `@vue/test-utils` + jsdom for tests
+| Area | Choice |
+| --- | --- |
+| Shell | Electron + [electron-vite](https://electron-vite.org/) |
+| UI | Vue 3 (Composition API) + TypeScript, Element Plus, UnoCSS |
+| State / routing | Pinia, Vue Router (hash history) |
+| Persistence | Sequelize + sequelize-typescript on SQLite (`sqlite3`) |
+| Crypto | `bcryptjs`, Node `crypto` scrypt + AES-256-GCM |
+| Content | `marked` + `DOMPurify`, `markdownlint`, `zod` |
+| Desktop | `electron-store`, `electron-log`, `electron-updater`, `yazl`/`yauzl`, `sharp` |
+| Tests | Vitest + `@vue/test-utils` + jsdom, plus `node --test` regression suites |
+| Packaging | electron-builder (NSIS, DMG/ZIP, AppImage/snap/deb) |
 
 ## Requirements
 
-- Node.js 22+ and npm (the project was verified with Node 22 and npm 10).
-- `npm install` triggers `electron-builder install-app-deps`, which rebuilds the
-  native modules (`sqlite3`, `sharp`) against the Electron runtime.
+- Node.js 22+ and npm 10+ (the project is verified with Node 22 and npm 10).
+- `npm install` runs `electron-builder install-app-deps`, which rebuilds the
+  native modules (`sqlite3`, `sharp`) against the Electron runtime. A C++ build
+  toolchain may be required on platforms without prebuilt binaries.
 
-## Getting started
+## Development
 
 ```bash
-# install dependencies (rebuilds native modules for Electron)
+# install dependencies (also rebuilds native modules for Electron)
 npm install
 
-# start in development (HMR)
+# start the app with hot reload
 npm run dev
 
-# type-check the whole codebase (main, preload, renderer, tests)
-npm run typecheck
-
-# lint
-npm run lint
-
-# run the unit tests
-npm run test:unit
-
-# run the isolated security test suite (single worker)
-npm run test:security
-
-# run the CommonJS regression tests
-npm run test:regression
-
-# run everything: unit + regression
-npm test
-
-# run with coverage (90% thresholds on the covered modules)
-npm run test:coverage
-
-# production build (bundles + type-check)
+# production build: bundle main/preload/renderer, then type-check
 npm run build
+
+# preview a production build
+npm start
 ```
+
+| Script | Description |
+| --- | --- |
+| `npm run dev` | Development app with HMR |
+| `npm start` | Preview the built app |
+| `npm run build` | `electron-vite build` followed by a full type-check |
+| `npm run typecheck` | Type-check main, renderer and test projects |
+| `npm run lint` | ESLint |
+| `npm run format` | Prettier |
+| `npm run test:unit` | Vitest unit suite |
+| `npm run test:security` | Isolated security suite (single worker) |
+| `npm run test:regression` | CommonJS regression tests |
+| `npm test` | Unit + regression |
+| `npm run test:coverage` | Coverage run (90% thresholds on covered modules) |
 
 ## Packaging
 
 ```bash
-# unpacked build (fast verification, no installer)
+# unpacked build for quick verification (no installer)
 npm run build:unpack
 
 # per-platform installers
-npm run build:win
-npm run build:mac
-npm run build:linux
+npm run build:win     # NSIS installer, x64
+npm run build:mac     # DMG + ZIP
+npm run build:linux   # AppImage, snap, deb
 ```
 
 Packaging is configured in `electron-builder.yml` (`productName: mutsumi`,
-`appId: com.mutsumi.app`). These scripts build local artifacts without uploading
-anything (`--publish never`). The packaged application includes build output,
-resources, license, metadata and production dependencies, not the development
-SQLite database or workspace files. The updater is configured for GitHub
-Releases; local builds do not create a feed. The About card offers a manual check
-and an optional check on launch.
+`appId: com.mutsumi.app`). These scripts build locally with `--publish never`.
+The packaged app contains build output, resources, license and production
+dependencies only — not the development SQLite database or workspace files.
 
-For a release, build on each target OS using the same `package.json` version.
-Verify the installer and its generated update manifest (`latest*.yml`) together;
-keep the referenced files and any blockmaps from that same build. macOS updates
-also need the ZIP artifact and a properly signed app. Before relying on automatic
-updates, test installation, download, restart and user data preservation on a
-disposable profile using two successive versions. Publish the verified artifacts
-only as a separate, deliberate step.
+`.github/workflows/release.yml` builds the same artifacts on
+`windows-latest` (`--win --x64`), `macos-latest` (`--mac --arm64`) and
+`ubuntu-latest` (`--linux AppImage deb --x64`) for a `v*` tag, then attaches them
+to the GitHub Release together with `SHA256SUMS.txt`. snap is skipped on CI
+because it needs snapcraft on the build host.
 
-## Directory layout
+## Download and install
+
+Grab the installer for your platform from the
+[**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) page:
+
+| Platform | File | Notes |
+| --- | --- | --- |
+| Windows (x64) | `mutsumi-<version>-setup.exe` | NSIS installer, per-user install, desktop shortcut |
+| macOS (Apple Silicon) | `mutsumi-<version>.dmg` | plus the `arm64-mac.zip` used by the updater |
+| Linux (x64) | `mutsumi-<version>.AppImage`, `mutsumi_<version>_amd64.deb` | snap is not built by CI, use `npm run build:linux` |
+
+Intel Macs are not covered by the published builds; run `npm run build:mac` on
+an Intel machine if you need an x64 bundle.
+
+Each release also ships `SHA256SUMS.txt` next to the installers if you want to
+verify a download first:
+
+```bash
+sha256sum -c SHA256SUMS.txt          # Linux
+shasum -a 256 -c SHA256SUMS.txt      # macOS (no sha256sum in the base system)
+certutil -hashfile <file> SHA256     # Windows
+```
+
+> [!IMPORTANT]
+> **The macOS build is unsigned and not notarized.** No Apple Developer ID is
+> attached to it, so Gatekeeper will refuse to open it on first launch with a
+> message like *"Apple could not verify 'mutsumi' is free of malware"* (or, on
+> older releases, *"mutsumi is damaged"*). This is expected for an unsigned
+> build and does not mean the download is broken — but it also means macOS has
+> not verified the binary for you.
+
+To open an unsigned build anyway, pick either method:
+
+1. **System Settings** — try to open the app once, then go to
+   **System Settings → Privacy & Security**, scroll to the security section and
+   click **Open Anyway** for Mutsumi. Confirm with Touch ID / your password and
+   open the app again.
+2. **Terminal** — clear the quarantine flag, then launch normally:
+
+   ```bash
+   xattr -cr /Applications/mutsumi.app
+   ```
+
+   Replace the path if you installed the app somewhere else. The same command
+   works for a copy run directly from the mounted DMG.
+
+Windows builds are also unsigned, so SmartScreen may show *"Windows protected
+your PC"* on first run. Choose **More info → Run anyway** after checking the
+publisher and, if you want, comparing the file hash against `SHA256SUMS.txt`.
+
+> [!NOTE]
+> Because the macOS build is unsigned, **in-app updates cannot be installed on
+> macOS** — Squirrel.Mac refuses to apply an update to an app without a valid
+> signature. Mutsumi can still report that a new version exists; download the
+> next DMG from Releases and replace the app manually. Windows builds update in
+> place.
+
+Linux builds are AppImage and deb artifacts produced by the same workflow. They
+are not signed by a distribution repository, so you may need to mark the
+AppImage as executable (`chmod +x mutsumi-<version>.AppImage`) and install the
+deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
+
+## Data, storage and limits
+
+- **Database** — a local SQLite file at `userData/mutsumi.db` (the project
+  directory during development). The schema is created with `sync()`; Mutsumi
+  never runs `alter` or `force` migrations on it.
+- **Preferences** — `electron-store` JSON files (`window-state.json`,
+  `close-behavior.json`, `update-settings.json`).
+- **Remembered account** — `userData/remembered-account.v1.json`, encrypted with
+  the OS `safeStorage`.
+- **Diary limits** — 2 MiB of Markdown, up to 40 images, 10 MiB per image,
+  100 MiB total per diary.
+- **Backup limits** — up to 2 000 entries, 64 MiB per entry, 1 GiB uncompressed
+  total, with a 200x compression-ratio guard and path-traversal checks.
+- **Photo wall limits** — 200 photos, 5 MiB per photo (configurable 1–10 MiB),
+  20 MiB per character cutout, 25 MiB per upload batch, 64 MiB total capacity
+  (configurable 64–512 MiB); previews are paged at 10 per page.
+
+Backups and exports are written where you choose them; nothing is uploaded.
+
+## Wallpaper Engine export
+
+In the photo wall choose **Export wallpaper**, extract the archive, then in the
+Wallpaper Engine editor click **Create Wallpaper** and drop the extracted
+`index.html` into it. A combo property `Scroll speed` (`key: speed`) can be added
+in **Change Project settings**.
+
+## Project layout
 
 ```
 src/
   main/            Electron main process
     ipc/           validated IPC bridge (security, validator, schemas, handlers)
     database/      Sequelize models, repositories, transactions
-    services/      business logic (diary, notebook, itinerary, photo wall, backup)
+    services/      diary, notebook, itinerary, photo wall, backup logic
     crypto/        notebook AES-256-GCM cryptography
-    window/        navigation policy and close/tray control
+    window/        navigation policy, tray and close behaviour
   preload/         fixed context-bridge API (window.api / window.electron)
   renderer/src/    Vue renderer
-    views/         pages and layouts
-    components/    EmailInput, MarkdownEditor, CloseDialog
-    store/         Pinia stores (user, i18n, notebook)
+    views/         auth, home, notebook, diary, trip, photowall, settings
+    components/    shared UI (EmailInput, MarkdownEditor, CloseDialog)
+    store/         Pinia stores (user, i18n, notebook, theme, navigation)
     composables/   useEmailSuggest, useSessionOperation
-    utils/         markdown, draft storage, date, photo wall helpers
-  common/          DTOs, limits and validation constants shared across processes
+    utils/         markdown, drafts, dates, photo wall helpers
+  common/          DTOs, limits and validation constants shared by all processes
 tests/
-  unit/            Vitest unit + security tests
+  unit/            Vitest unit and security suites
   *.test.cjs       CommonJS regression tests
+.github/workflows/ release pipeline (tag → build → GitHub Release)
 ```
 
-## Storage, encryption and data boundaries
+## Versioning and changelog
 
-- **Database** — a local SQLite file at `userData/mutsumi.db` (the project
-  directory in development). Only tables for the migrated models are created;
-  schema is synced with `sync()` (create-only, never `alter`/`force`).
-- **Window & close preferences** — `electron-store` JSON files
-  (`window-state.json`, `close-behavior.json`).
-- **Remembered account** — stored in `userData/remembered-account.v1.json`,
-  encrypted with the OS `safeStorage`; only the email is shown to the renderer.
-- **Notebook/diary encryption** — each notebook wraps a random 256-bit data key
-  with scrypt + AES-256-GCM; diary content and images are encrypted with
-  per-entry AAD. Keys live only in main-process memory while a notebook is
-  unlocked. The main process drops cached keys on lock/logout/navigation and
-  immediately on the supported OS session events. On lock, the renderer flushes
-  pending edits to the existing local draft before clearing the session.
-- **This migration does not move existing user databases, system-encrypted
-  credentials or real diary data.** Path compatibility after the rename must be
-  confirmed separately.
+Mutsumi follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
+keeps a human-readable log in [CHANGELOG.md](./CHANGELOG.md) using the
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-## Capacity limits
+Releases are cut from a tag that matches `package.json`:
 
-- **Diary** — 2 MiB of Markdown, at most 40 images, 10 MiB per image, 100 MiB
-  aggregate per diary.
-- **Backup** — at most 2 000 entries, 64 MiB per entry, 1 GiB uncompressed total,
-  a 200x compression-ratio guard.
-- **Photo wall** — 200 photos, 5 MiB per ordinary photo (configurable 1–10 MiB),
-  20 MiB per character cutout, 25 MiB per upload batch, 64 MiB total capacity
-  (configurable 64–512 MiB). Previews are paged at 10 per page, 640 px / 128 KiB
-  display copies.
-
-## Backup & Wallpaper Engine
-
-- **Diary backup** — choose **Export diary backup** in a notebook's diary list
-  to export all its saved entries and images, not just the current page, into
-  an encrypted `.zip` archive. Unsaved local drafts are not included. In **My notebooks**, choose **Import diary backup**,
-  enter the notebook password used when exporting, and select the archive.
-  Import creates a new, unlocked notebook in the current account without
-  overwriting existing notebooks. The native file dialogs remain main-process
-  controlled; cancellation and invalid archives do not change existing data.
-- **Local diary drafts** — the editor restores per-account/per-notebook/per-entry
-  drafts, autosaves text after editing pauses, and keeps the selected time and
-  draft-image references. Pending edits are flushed when leaving or reloading.
-  A successful entry save clears its draft and separate image records; failed
-  or stale saves retain the draft. **Discard draft** requires confirmation and
-  does not delete a saved entry. Drafts use **unencrypted localStorage**, not the
-  encrypted diary database or backup format; use a trusted device. Storage
-  failures are reported without blocking a normal entry save.
-- **Wallpaper Engine** — in the photo wall, choose **Export wallpaper**, extract
-  the archive, then in the Wallpaper Engine editor click **Create Wallpaper** and
-  drop the extracted `index.html` into it. A combo property `Scroll speed`
-  (`key: speed`) can be added in **Change Project settings**.
-
-## Commit convention
+```bash
+npm version 1.0.1 --no-git-tag-version   # bump the version
+git commit -am "chore(release): 1.0.1"
+git tag v1.0.1
+git push origin main --tags              # CI builds and publishes the release
+```
 
 Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
-with messages written in English: `feat` for new features, `fix` for fixes,
-`chore`/`build`/`docs`/`test` for maintenance; `!` / `BREAKING CHANGE:` only for
-breaking changes.
+in English: `feat`, `fix`, `chore`, `build`, `docs`, `test`, with `!` or
+`BREAKING CHANGE:` reserved for breaking changes.
 
-## Not yet verified
+## License
 
-The following need to be verified outside the automated test suite:
-
-- Real GUI interaction (a live Electron window, dialogs, tray).
-- OS keychain encryption end-to-end (Windows DPAPI, macOS Keychain, Linux
-  libsecret/kwallet).
-- Packaged native modules and ASAR resources at runtime (a build was produced,
-  but it has not been launched).
-- Wallpaper Engine import of an exported archive.
-- Native screen lock/session-end behavior on the supported desktop environments.
-- Installer and update/restart flows, including tray behavior and preserved data,
-  on each target OS.
+Mutsumi is released under the [GNU General Public License v3.0](./LICENSE).

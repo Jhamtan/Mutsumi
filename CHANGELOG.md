@@ -1,0 +1,107 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [Unreleased]
+
+## [1.0.0] - 2026-12-01
+
+First public release. Mutsumi is a local-first desktop journal that keeps diaries,
+trip itineraries and a photo wall on your own machine.
+
+### Added
+
+- **Accounts** — local registration and sign-in with bcrypt password hashing. The
+  signed-in identity is confirmed by the main process session rather than
+  `localStorage`.
+- **Secure "remember me"** — optionally remembers the account through the OS
+  keychain (`safeStorage`). The stored password is never handed back to the
+  renderer, and the feature refuses to fall back to plaintext storage when
+  encryption is unavailable.
+- **Encrypted notebooks** — every notebook wraps its own random 256-bit data key
+  with scrypt and AES-256-GCM under the notebook password. Notebooks can be
+  renamed, and deleted after re-entering the password, which also purges that
+  notebook's local drafts and draft images.
+- **Encrypted diaries** — diary Markdown and images are encrypted with per-entry
+  authentication binding (AAD). Decrypted keys live only in main-process memory
+  while a notebook is unlocked.
+- **Markdown editor** — split edit/preview, source mode, inline image insertion,
+  a markdownlint-based formatting action, a built-in syntax reference, and
+  DOMPurify-sanitized preview HTML.
+- **Local drafts** — the editor restores per-account/per-notebook/per-entry
+  drafts, autosaves after typing pauses, keeps the selected time and draft image
+  references, and flushes pending edits when leaving or reloading. Discarding a
+  draft requires confirmation and never deletes a saved entry.
+- **Home space** — a greeting with the current user's name and quick entries to
+  trips, the photo wall, notebooks and settings.
+- **Itineraries (trips)** — dedicated list, diagram and editing pages. The
+  diagram shows start/intermediate/end places, transport arrows, arrival and
+  departure clocks and stay durations; clicking it opens dialogs for the name,
+  places and travel legs. Abandoned trips can be restored or permanently
+  deleted, and the sidebar returns to the last valid trip subpage within a
+  sign-in session.
+- **Photo wall** — upload photos plus an optional foreground character cutout,
+  preview a scrolling wall with paged thumbnails, and export a Wallpaper Engine
+  web wallpaper archive with a `Scroll speed` combo property.
+- **Diary backup** — export a whole notebook, including saved images, into an
+  encrypted and versioned `.zip` archive, and import it as a new unlocked
+  notebook without overwriting existing data.
+- **Appearance settings** — light, dark and system-following modes, persisted
+  locally and applied to both the app shell and Element Plus components.
+- **Localization** — full Chinese and English UI with a runtime language switch.
+- **System tray and close policy** — choose to hide to the tray or quit, and the
+  choice is remembered.
+- **Session revocation** — signing out when the OS screen locks or the system
+  shuts down on Windows and macOS; Linux also revokes on suspend and shutdown
+  through `dbus-monitor` and FreeDesktop/GNOME/Cinnamon/MATE/Xfce lock signals.
+- **Auto-update** — update checks against GitHub Releases, an About card with a
+  manual check, and an optional check on launch. Windows installs updates in
+  place; the unsigned macOS build can only report that a newer version exists.
+- **Packaging** — electron-builder targets for Windows (NSIS installer), macOS
+  (DMG and ZIP) and Linux (AppImage, snap, deb). Tagged releases are built by
+  GitHub Actions for Windows x64, macOS arm64 and Linux x64 (AppImage, deb) and
+  published with SHA-256 checksums; the app icon set and the GPL-3.0 license ship
+  inside the bundle.
+
+### Changed
+
+- Rebuilt the workspace shell, home page and settings page around solid
+  green-blue theme surfaces instead of translucent layers.
+- Restyled the notebook list, diary pages and photo wall so every page sits on a
+  solid themed surface in both light and dark mode.
+- Rebuilt the itinerary diagram with responsive wrapping so long itineraries
+  keep every stop readable.
+- Compacted the settings page into square cards with a thicker bottom border,
+  and moved the photo wall options into a dialog.
+- Raised the photo wall portrait limit and made the limit configurable.
+- Restored the default window size from saved settings on launch.
+- Limited the packaged application contents to build output, resources, license
+  and metadata, and disabled implicit publishing from local builds.
+
+### Fixed
+
+- Drafts and draft images left behind by a deleted notebook are now purged.
+- Notebook renames are guarded against invalid names, and the password length is
+  validated with the password reminder shown in place.
+- Session revocation and update-triggered restarts no longer leave a stale
+  renderer session behind.
+- Development styles are prebundled so lazily loaded routes no longer flash
+  unstyled content.
+- Windows Vitest launcher paths are normalized, and stale Electron mocks and
+  settings API stubs in the test suite were refreshed.
+
+### Security
+
+- All renderer-to-main IPC traffic is schema-validated before it reaches a
+  handler.
+- Markdown preview is sanitized with DOMPurify before rendering.
+- Backup archives are validated against path traversal, zip bombs and unknown
+  format versions before import.
+- Diary keys are dropped from memory on lock, sign-out and navigation, and the
+  renderer flushes pending edits before the session is cleared.
+
+[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/Jhamtan/Mutsumi/releases/tag/v1.0.0
