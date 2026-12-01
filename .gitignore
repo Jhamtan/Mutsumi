@@ -25,3 +25,6 @@ logs/
 auto-imports.d.ts
 components.d.ts
 .eslintrc-auto-import.json
+
+# Output of scripts/extract-changelog.mjs when run locally
+release-notes.md

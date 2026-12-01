@@ -87,6 +87,8 @@ jobs:
             echo "::error::Tag ${TAG} does not match package.json version v${PKG_VERSION}."
             exit 1
           fi
+          # Fail fast (long before packaging) when the changelog entry is missing.
+          node scripts/extract-changelog.mjs "${TAG}" "${RUNNER_TEMP}/release-notes.md"
 
       # postinstall runs install-electron and electron-builder install-app-deps,
       # which rebuild sqlite3 and sharp against the Electron runtime.
@@ -126,6 +128,23 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Check out the tagged revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # The release body is the CHANGELOG.md section for the tag, so the notes
+      # stay curated instead of being generated from raw commit subjects.
+      - name: Extract release notes from CHANGELOG.md
+        env:
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+        run: node scripts/extract-changelog.mjs "$TAG" release-notes.md
+
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
@@ -147,7 +166,10 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: Mutsumi ${{ github.event.inputs.tag || github.ref_name }}
-          generate_release_notes: true
+          body_path: release-notes.md
+          # The body comes from CHANGELOG.md, so GitHub's generated notes would
+          # only be discarded anyway.
+          generate_release_notes: false
           # Fail loudly if an expected artifact (for example latest*.yml, which
           # drives auto-update) never reached the release.
           fail_on_unmatched_files: true
