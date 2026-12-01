@@ -88,7 +88,13 @@ jobs:
             exit 1
           fi
           # Fail fast (long before packaging) when the changelog entry is missing.
-          node scripts/extract-changelog.mjs "${TAG}" "${RUNNER_TEMP}/release-notes.md"
+          # Re-releasing an older tag checks out code that may predate the
+          # extractor, so only run the pre-check when that file exists.
+          if [ -f scripts/extract-changelog.mjs ]; then
+            node scripts/extract-changelog.mjs "${TAG}" "${RUNNER_TEMP}/release-notes.md"
+          else
+            echo "::warning::${TAG} predates scripts/extract-changelog.mjs; skipping the notes pre-check."
+          fi
 
       # postinstall runs install-electron and electron-builder install-app-deps,
       # which rebuild sqlite3 and sharp against the Electron runtime.
@@ -128,22 +134,32 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Check out the tagged revision
+      - name: Check out the release tooling
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          # Tooling comes from main so the extractor exists even when an older
+          # tag (which predates it) is released again.
+          ref: main
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
 
-      # The release body is the CHANGELOG.md section for the tag, so the notes
-      # stay curated instead of being generated from raw commit subjects.
+      # The release body is the CHANGELOG.md section of the tag itself, so the
+      # notes always describe what that tag shipped.
       - name: Extract release notes from CHANGELOG.md
         env:
           TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: node scripts/extract-changelog.mjs "$TAG" release-notes.md
+        run: |
+          git fetch --tags --force origin
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git show "${TAG}:CHANGELOG.md" > "${RUNNER_TEMP}/CHANGELOG.md"
+          else
+            cp CHANGELOG.md "${RUNNER_TEMP}/CHANGELOG.md"
+          fi
+          node scripts/extract-changelog.mjs "${TAG}" release-notes.md "${RUNNER_TEMP}/CHANGELOG.md"
 
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
