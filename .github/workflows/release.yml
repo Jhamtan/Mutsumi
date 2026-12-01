@@ -1,0 +1,162 @@
+name: Release
+
+# Builds installers on Windows, macOS and Linux and attaches them to a GitHub
+# Release. Trigger it by pushing a tag such as v1.0.0, or run it manually for an
+# existing tag.
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Existing tag to build and publish (for example v1.0.0)'
+        required: true
+        type: string
+
+# Least privilege by default; the publish job opts into contents: write.
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+env:
+  # Keep the Electron and electron-builder binary caches in the workspace so a
+  # single actions/cache entry works on every runner OS.
+  ELECTRON_CACHE: ${{ github.workspace }}/.cache/electron
+  ELECTRON_BUILDER_CACHE: ${{ github.workspace }}/.cache/electron-builder
+  # Never look for an Apple signing identity; the macOS build is unsigned.
+  CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+jobs:
+  build:
+    name: Build ${{ matrix.platform }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-x64
+            os: windows-latest
+            # electron-builder.yml publishes to GitHub, so builds stay local.
+            build_args: --win --x64
+            artifact_name: mutsumi-windows-x64
+          - platform: macos-arm64
+            os: macos-latest
+            # electron-builder.yml defines no mac arch, so it follows the runner
+            # (arm64); make it explicit and ship DMG + ZIP for the updater feed.
+            build_args: --mac --arm64
+            artifact_name: mutsumi-macos-arm64
+          - platform: linux-x64
+            os: ubuntu-latest
+            # snap is skipped on CI (it needs snapcraft on the host); pass the
+            # target list explicitly so the config default does not leak in.
+            build_args: --linux AppImage deb --x64
+            artifact_name: mutsumi-linux-x64
+    steps:
+      - name: Check out the tagged revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Cache Electron binaries
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/.cache
+          key: ${{ runner.os }}-electron-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            ${{ runner.os }}-electron-
+
+      - name: Verify tag matches package.json version
+        shell: bash
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          TAG="${{ github.event.inputs.tag || github.ref_name }}"
+          if [ "v${PKG_VERSION}" != "${TAG}" ]; then
+            echo "::error::Tag ${TAG} does not match package.json version v${PKG_VERSION}."
+            exit 1
+          fi
+
+      # postinstall runs install-electron and electron-builder install-app-deps,
+      # which rebuild sqlite3 and sharp against the Electron runtime.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build bundles and type-check
+        run: npm run build
+
+      # Cheap guard against publishing a broken release (~5s).
+      - name: Run regression tests
+        run: npm run test:regression
+
+      - name: Package with electron-builder
+        run: npx electron-builder ${{ matrix.build_args }} --publish never
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          if-no-files-found: error
+          retention-days: 7
+          path: |
+            dist/*.exe
+            dist/*.dmg
+            dist/*.zip
+            dist/*.AppImage
+            dist/*.deb
+            dist/*.blockmap
+            dist/latest*.yml
+
+  publish:
+    name: Publish GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release
+          merge-multiple: true
+
+      - name: Generate checksums
+        working-directory: release
+        run: |
+          find . -maxdepth 1 -type f \
+            \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' -o -name '*.AppImage' -o -name '*.deb' \) \
+            -print0 \
+            | sort -z \
+            | xargs -0 -r sha256sum > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
+      - name: Create or update the GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: Mutsumi ${{ github.event.inputs.tag || github.ref_name }}
+          generate_release_notes: true
+          # Fail loudly if an expected artifact (for example latest*.yml, which
+          # drives auto-update) never reached the release.
+          fail_on_unmatched_files: true
+          files: |
+            release/*.exe
+            release/*.dmg
+            release/*.zip
+            release/*.AppImage
+            release/*.deb
+            release/*.blockmap
+            release/latest*.yml
+            release/SHA256SUMS.txt
