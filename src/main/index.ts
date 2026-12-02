@@ -24,6 +24,30 @@ import { initUpdater } from './updater'
  * application initialization/cleanup to Electron lifecycle events.
  */
 
+/**
+ * Keeps development data physically separate from the packaged application.
+ *
+ * An unpackaged run resolves the same app name as the installed build, so both
+ * would share `%APPDATA%/mutsumi`: window geometry (electron-store), the
+ * remembered account file and the renderer's localStorage/sessionStorage all
+ * live under `userData` and would leak from a debugging session into a fresh
+ * installation. A distinct name plus an explicit userData path forces the
+ * packaged app to start from its own pristine defaults.
+ *
+ * This has to run before anything reads a path: the single-instance lock, the
+ * Chromium session directory and every electron-store instance derive from
+ * `userData`.
+ */
+function configureUserDataDirectory(): void {
+  if (app.isPackaged) return
+  app.setName('mutsumi-dev')
+  const devUserData = join(app.getPath('appData'), 'mutsumi-dev')
+  mkdirSync(devUserData, { recursive: true })
+  app.setPath('userData', devUserData)
+}
+
+configureUserDataDirectory()
+
 // Acquire the lock before Chromium initializes caches or the database. If a prior
 // development instance is still alive, the new process exits instead of becoming
 // another hidden instance that competes for the same files.

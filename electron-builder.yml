@@ -9,27 +9,62 @@ publish:
   repo: Mutsumi
 directories:
   buildResources: build
+# Only the compiled bundles and the runtime resources are packaged. Node
+# modules are pulled in through the production dependency graph, so the negative
+# patterns below strip install-time tooling, type declarations, source maps,
+# docs and test fixtures that would otherwise inflate the installer.
 files:
   - 'out/**'
   - 'resources/**'
   - package.json
   - LICENSE
+  - '!**/*.{map,md,markdown,d.ts,d.mts,d.cts}'
+  - '!**/{test,tests,__tests__,__mocks__,spec,specs,bench,benchmarks,example,examples,doc,docs}/**'
+  - '!**/.github/**'
+  # Type-only packages and SQLite/prebuild tooling are never required at runtime.
+  - '!**/node_modules/@types/**'
+  - '!**/node_modules/sqlite3/deps/**'
+  - '!**/node_modules/prebuild-install/**'
+  - '!**/node_modules/node-gyp/**'
 asarUnpack:
   - resources/**
+# Maximum LZMA compression for the NSIS payload.
+compression: maximum
+# Ship only the locales the UI actually offers (Chromium bundles 50+ .pak files).
+electronLanguages:
+  - zh-CN
+  - en-US
 win:
   executableName: mutsumi
+  # Drives the icon embedded in mutsumi.exe, and the one Windows shows on the
+  # taskbar, Start menu and every shortcut pointing at that executable.
+  icon: build/icon.ico
   target:
     - nsis
 nsis:
   artifactName: ${name}-${version}-setup.${ext}
   shortcutName: Mutsumi
   uninstallDisplayName: Mutsumi
-  createDesktopShortcut: always
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  # Assisted wizard: the user picks the install directory and the shortcuts.
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  # "Run Mutsumi" checkbox on the finish page.
+  runAfterFinish: true
+  # Never delete a user's diaries and photos on uninstall.
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeaderIcon: build/icon.ico
 mac:
   # ZIP is required by electron-updater; DMG is the user-facing installer.
   target:
     - dmg
     - zip
+  icon: build/icon.icns
   entitlementsInherit: build/entitlements.mac.plist
   # Must be a map: electron-builder deep-assigns these keys into Info.plist.
   extendInfo:
@@ -47,6 +82,7 @@ linux:
     - AppImage
     - snap
     - deb
+  icon: build/icon.png
   maintainer: Jhamtan <Jhamtan@outlook.com>
   category: Utility
 appImage:

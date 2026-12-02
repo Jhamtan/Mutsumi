@@ -60,5 +60,13 @@ export default defineConfig(
       '@typescript-eslint/explicit-function-return-type': 'off'
     }
   },
+  {
+    files: ['**/*.mjs'],
+    rules: {
+      // Node build scripts are not type-checked, so they carry JSDoc instead of
+      // TypeScript annotations and cannot declare a return type.
+      '@typescript-eslint/explicit-function-return-type': 'off'
+    }
+  },
   eslintConfigPrettier
 )

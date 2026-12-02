@@ -7,6 +7,53 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-02
+
+Windows packaging follow-up to the first release: correct icons, a real install
+wizard, isolated development state and a smaller, more robust installer.
+
+### Added
+
+- The uninstaller asks whether the local user data in `%APPDATA%\mutsumi`
+  (diaries, photos and settings) should be removed as well. The box is cleared by
+  default, and a silent uninstall never deletes anything.
+
+### Changed
+
+- The Windows installer is a wizard again (`oneClick: false`): the install
+  directory is selectable and an additional-tasks page lets the user skip the
+  desktop shortcut, while the finish page keeps the "run the app" checkbox.
+- Development runs use their own `mutsumi-dev` userData directory, so window
+  geometry, the remembered account and renderer `localStorage`/`sessionStorage`
+  from a debugging session no longer leak into a freshly installed build.
+- The uninstaller reports what it is doing: the progress page starts with the
+  details pane expanded and mirrors every removed file into the status line, and
+  its window icon is pinned to the same `build/icon.ico` embedded in
+  `Uninstall mutsumi.exe`.
+- The Windows installer is smaller — 119 MB instead of 138 MB. Only the `zh-CN`
+  and `en-US` Chromium locales are shipped, `compression: maximum` is enabled, and
+  source maps, docs, type declarations, test fixtures and install-only tooling are
+  excluded from the package.
+
+### Fixed
+
+- Windows builds now embed the application icon everywhere it is read from: the
+  installer, the installed `mutsumi.exe`, the uninstaller and every shell
+  shortcut. `build/icon.ico` is regenerated from `resources/icon.png` as a real
+  multi-resolution ICO (16–256 px) by `npm run icons`, and `electron-builder.yml`
+  binds `win.icon` plus the NSIS `installerIcon`, `uninstallerIcon` and
+  `installerHeaderIcon` to it.
+- Reinstalling over an existing copy no longer closes half-way and then wipes the
+  installation. The previous version's uninstaller used to force-kill every
+  process whose executable path merely _started with_ the install folder, which
+  also matched `mutsumi-<version>-setup.exe` saved next to `mutsumi` — the
+  installer killed itself, and the uninstaller then removed the folder. The check
+  now matches the `mutsumi.exe` image name exactly, and a failing old uninstaller
+  reports it in the details pane and continues instead of aborting.
+- The installer no longer claims user data lives in `C:\ProgramData\mutsumi` for a
+  per-machine installation: `$APPDATA` follows the shell context, so the path is
+  now resolved against the current user before it is shown.
+
 ## [1.0.0] - 2026-12-01
 
 First public release. Mutsumi is a local-first desktop journal that keeps diaries,
@@ -103,5 +150,6 @@ trip itineraries and a photo wall on your own machine.
 - Diary keys are dropped from memory on lock, sign-out and navigation, and the
   renderer flushes pending edits before the session is cleared.
 
-[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...HEAD
+[1.0.1]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Jhamtan/Mutsumi/releases/tag/v1.0.0

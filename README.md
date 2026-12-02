@@ -134,19 +134,25 @@ npm run build
 npm start
 ```
 
-| Script                    | Description                                         |
-| ------------------------- | --------------------------------------------------- |
-| `npm run dev`             | Development app with HMR                            |
-| `npm start`               | Preview the built app                               |
-| `npm run build`           | `electron-vite build` followed by a full type-check |
-| `npm run typecheck`       | Type-check main, renderer and test projects         |
-| `npm run lint`            | ESLint                                              |
-| `npm run format`          | Prettier                                            |
-| `npm run test:unit`       | Vitest unit suite                                   |
-| `npm run test:security`   | Isolated security suite (single worker)             |
-| `npm run test:regression` | CommonJS regression tests                           |
-| `npm test`                | Unit + regression                                   |
-| `npm run test:coverage`   | Coverage run (90% thresholds on covered modules)    |
+| Script                    | Description                                                      |
+| ------------------------- | ---------------------------------------------------------------- |
+| `npm run dev`             | Development app with HMR                                         |
+| `npm start`               | Preview the built app                                            |
+| `npm run build`           | `electron-vite build` followed by a full type-check              |
+| `npm run icons`           | Regenerate `build/icon.{ico,icns,png}` from `resources/icon.png` |
+| `npm run typecheck`       | Type-check main, renderer and test projects                      |
+| `npm run lint`            | ESLint                                                           |
+| `npm run format`          | Prettier                                                         |
+| `npm run test:unit`       | Vitest unit suite                                                |
+| `npm run test:security`   | Isolated security suite (single worker)                          |
+| `npm run test:regression` | CommonJS regression tests                                        |
+| `npm test`                | Unit + regression                                                |
+| `npm run test:coverage`   | Coverage run (90% thresholds on covered modules)                 |
+
+An unpackaged run keeps its own state: the main process renames itself to
+`mutsumi-dev` and points `userData` at a separate directory (`%APPDATA%\mutsumi-dev`
+on Windows), so window geometry, shortcuts and a remembered account from a
+debugging session never leak into a freshly installed build.
 
 ## Packaging
 
@@ -176,11 +182,11 @@ because it needs snapcraft on the build host.
 Grab the installer for your platform from the
 [**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) page:
 
-| Platform              | File                                                        | Notes                                              |
-| --------------------- | ----------------------------------------------------------- | -------------------------------------------------- |
-| Windows (x64)         | `mutsumi-<version>-setup.exe`                               | NSIS installer, per-user install, desktop shortcut |
-| macOS (Apple Silicon) | `mutsumi-<version>.dmg`                                     | plus the `arm64-mac.zip` used by the updater       |
-| Linux (x64)           | `mutsumi-<version>.AppImage`, `mutsumi_<version>_amd64.deb` | snap is not built by CI, use `npm run build:linux` |
+| Platform              | File                                                        | Notes                                                                |
+| --------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------- |
+| Windows (x64)         | `mutsumi-<version>-setup.exe`                               | NSIS wizard: choose the install directory, desktop shortcut optional |
+| macOS (Apple Silicon) | `mutsumi-<version>.dmg`                                     | plus the `arm64-mac.zip` used by the updater                         |
+| Linux (x64)           | `mutsumi-<version>.AppImage`, `mutsumi_<version>_amd64.deb` | snap is not built by CI, use `npm run build:linux`                   |
 
 Intel Macs are not covered by the published builds; run `npm run build:mac` on
 an Intel machine if you need an x64 bundle.
@@ -235,6 +241,10 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
 
 ## Data, storage and limits
 
+- **Location** — everything below lives in `app.getPath('userData')`
+  (`%APPDATA%\mutsumi` on Windows). It is per-user and independent of the
+  directory picked in the installer, so a custom or per-machine install never
+  moves or drops existing data.
 - **Database** — a local SQLite file at `userData/mutsumi.db` (the project
   directory during development). The schema is created with `sync()`; Mutsumi
   never runs `alter` or `force` migrations on it.
@@ -251,6 +261,9 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   (configurable 64–512 MiB); previews are paged at 10 per page.
 
 Backups and exports are written where you choose them; nothing is uploaded.
+Uninstalling keeps this folder by default — the uninstaller only removes it when
+you tick the "also delete my diaries, photos and settings" box, and a silent
+uninstall never touches it.
 
 ## Wallpaper Engine export
 

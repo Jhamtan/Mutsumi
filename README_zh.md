@@ -120,19 +120,24 @@ npm run build
 npm start
 ```
 
-| 脚本                      | 说明                                 |
-| ------------------------- | ------------------------------------ |
-| `npm run dev`             | 带热更新的开发模式                   |
-| `npm start`               | 预览已构建的应用                     |
-| `npm run build`           | `electron-vite build` + 全量类型检查 |
-| `npm run typecheck`       | 检查主进程、渲染进程与测试工程的类型 |
-| `npm run lint`            | ESLint                               |
-| `npm run format`          | Prettier                             |
-| `npm run test:unit`       | Vitest 单元测试                      |
-| `npm run test:security`   | 隔离运行的安全测试（单 worker）      |
-| `npm run test:regression` | CommonJS 回归测试                    |
-| `npm test`                | 单元测试 + 回归测试                  |
-| `npm run test:coverage`   | 覆盖率测试（已覆盖模块为 90% 阈值）  |
+| 脚本                      | 说明                                                         |
+| ------------------------- | ------------------------------------------------------------ |
+| `npm run dev`             | 带热更新的开发模式                                           |
+| `npm start`               | 预览已构建的应用                                             |
+| `npm run build`           | `electron-vite build` + 全量类型检查                         |
+| `npm run icons`           | 由 `resources/icon.png` 重新生成 `build/icon.{ico,icns,png}` |
+| `npm run typecheck`       | 检查主进程、渲染进程与测试工程的类型                         |
+| `npm run lint`            | ESLint                                                       |
+| `npm run format`          | Prettier                                                     |
+| `npm run test:unit`       | Vitest 单元测试                                              |
+| `npm run test:security`   | 隔离运行的安全测试（单 worker）                              |
+| `npm run test:regression` | CommonJS 回归测试                                            |
+| `npm test`                | 单元测试 + 回归测试                                          |
+| `npm run test:coverage`   | 覆盖率测试（已覆盖模块为 90% 阈值）                          |
+
+未打包运行时使用独立的用户数据目录：主进程会把应用名改为 `mutsumi-dev`，并把
+`userData` 指向单独目录（Windows 下为 `%APPDATA%\mutsumi-dev`），因此调试期间的窗口
+尺寸、快捷方式与“记住账号”不会污染新安装的正式版本。
 
 ## 打包
 
@@ -161,11 +166,11 @@ GitHub Release。CI 不构建 snap，因为需要构建机上有 snapcraft。
 请前往 [**GitHub Releases**](https://github.com/Jhamtan/Mutsumi/releases) 下载对应
 平台的安装包：
 
-| 平台                   | 文件                                                      | 说明                                           |
-| ---------------------- | --------------------------------------------------------- | ---------------------------------------------- |
-| Windows（x64）         | `mutsumi-<版本号>-setup.exe`                              | NSIS 安装包，按用户安装，创建桌面快捷方式      |
-| macOS（Apple Silicon） | `mutsumi-<版本号>.dmg`                                    | 另附自动更新使用的 `arm64-mac.zip`             |
-| Linux（x64）           | `mutsumi-<版本号>.AppImage`、`mutsumi_<版本号>_amd64.deb` | CI 不构建 snap，需要时用 `npm run build:linux` |
+| 平台                   | 文件                                                      | 说明                                              |
+| ---------------------- | --------------------------------------------------------- | ------------------------------------------------- |
+| Windows（x64）         | `mutsumi-<版本号>-setup.exe`                              | NSIS 向导式安装，可自选安装路径，桌面快捷方式可选 |
+| macOS（Apple Silicon） | `mutsumi-<版本号>.dmg`                                    | 另附自动更新使用的 `arm64-mac.zip`                |
+| Linux（x64）           | `mutsumi-<版本号>.AppImage`、`mutsumi_<版本号>_amd64.deb` | CI 不构建 snap，需要时用 `npm run build:linux`    |
 
 Intel 芯片的 Mac 不在发布范围内；如需 x64 安装包，请在 Intel 机器上执行
 `npm run build:mac` 自行构建。
@@ -213,6 +218,9 @@ Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库
 
 ## 数据、存储与容量限制
 
+- **位置**：以下内容全部位于 `app.getPath('userData')`（Windows 下为
+  `%APPDATA%\mutsumi`）。该目录按用户划分，与安装时选择的目录无关；自定义安装目录或
+  按机器安装都不会改变或丢失已有数据。
 - **数据库**：本地 SQLite 文件，位于 `userData/mutsumi.db`（开发时为项目目录）。表
   结构通过 `sync()` 创建，Mutsumi 不会对它执行 `alter` 或 `force` 迁移。
 - **偏好设置**：`electron-store` 的 JSON 文件（`window-state.json`、
@@ -225,7 +233,8 @@ Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库
   单次上传批次 25 MiB，总容量 64 MiB（可在 64–512 MiB 间配置）；预览按每页 10 张
   分页。
 
-备份与导出文件保存在你选择的位置，不会上传到任何服务器。
+备份与导出文件保存在你选择的位置，不会上传到任何服务器。卸载默认保留上述目录：
+只有在卸载向导中勾选“同时删除我的日记、照片与设置”才会清除，静默卸载则始终保留。
 
 ## Wallpaper Engine 导出
 

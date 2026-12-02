@@ -1,7 +1,10 @@
 import { app, dialog } from 'electron'
+import { mkdirSync } from 'node:fs'
+import { join } from 'node:path'
 import { initDatabase, sequelize } from './database/db'
 import { setupLogger } from './logger'
 import logger from './logger'
+import { PathHelper } from './libs/path'
 import { registerIpcHandlers } from './ipc/handlers'
 
 /**
@@ -78,7 +81,15 @@ export class AppInitializer {
   }
 
   private setupDirectories(): void {
-    // Reserved for creating application directories (e.g. the image cache).
+    // Writable state always lives under the home directory resolved by
+    // PathHelper (userData for an installed build, the isolated dev directory
+    // otherwise), never next to the executable. Creating it here makes the
+    // location explicit in the log and fails loudly if the folder is not
+    // writable, before the database tries to open a file inside it.
+    const homeDir = PathHelper.getHomeDir()
+    mkdirSync(homeDir, { recursive: true })
+    mkdirSync(join(homeDir, 'logs'), { recursive: true })
+    logger.info(`Data directory: ${homeDir} (packaged: ${app.isPackaged})`)
   }
 
   private handleInitError(error: unknown): void {

@@ -1,6 +1,6 @@
 {
   "name": "mutsumi",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Mutsumi — 旅行日记与行程管理桌面应用（Electron + Vue + TypeScript）",
   "license": "GPL-3.0",
   "main": "./out/main/index.js",
@@ -20,6 +20,7 @@
   },
   "scripts": {
     "format": "prettier --write .",
+    "icons": "node scripts/generate-icons.mjs",
     "lint": "eslint --cache .",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json --composite false",
     "typecheck:web": "vue-tsc --noEmit -p tsconfig.web.json --composite false",
