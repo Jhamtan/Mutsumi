@@ -47,6 +47,7 @@ const nodeProbe = ref<HTMLElement | null>(null)
 const legProbe = ref<HTMLElement | null>(null)
 // Number of stations that fit on one row; measured from the rendered container.
 const columns = ref(Math.max(1, props.places.length))
+const stationsPerRow = computed(() => Math.max(1, Math.min(columns.value, props.places.length)))
 let resizeObserver: ResizeObserver | undefined
 
 const times = computed(() => {
@@ -68,7 +69,7 @@ const times = computed(() => {
 /** Chunks the place sequence into rows of `columns` stations. */
 const rows = computed<DiagramRow[]>(() => {
   const total = props.places.length
-  const size = Math.max(1, Math.min(columns.value, total || 1))
+  const size = stationsPerRow.value
   const result: DiagramRow[] = []
   for (let start = 0; start < total; start += size) {
     const indices: number[] = []
@@ -79,7 +80,8 @@ const rows = computed<DiagramRow[]>(() => {
       indices,
       last: indices[indices.length - 1],
       partial: indices.length < size,
-      reverse: result.length % 2 === 1
+      // With one station per row, both ends of every leg share a vertical axis.
+      reverse: size > 1 && result.length % 2 === 1
     })
   }
   return result
@@ -155,7 +157,7 @@ onBeforeUnmount(() => {
     :class="{ 'is-editable': editable }"
   >
     <div
-      class="diagram-canvas relative flex w-full flex-col gap-[84px]"
+      class="diagram-canvas relative flex w-full min-w-[var(--node-width)] flex-col gap-[84px]"
       role="group"
       :aria-label="i18nStore.t.trip.viewTitle"
     >
@@ -168,7 +170,8 @@ onBeforeUnmount(() => {
         class="diagram-row relative flex w-full items-start"
         :class="{
           'diagram-row--partial': row.partial,
-          'diagram-row--reverse flex-row-reverse': row.reverse
+          'diagram-row--reverse flex-row-reverse': row.reverse,
+          'diagram-row--single justify-center': stationsPerRow === 1
         }"
       >
         <template v-for="index in row.indices" :key="index">
@@ -421,6 +424,11 @@ onBeforeUnmount(() => {
   gap: 4px;
   padding: 0;
   transform: translateX(50%);
+}
+
+/* A single-column route centers both stations and their connector on the same axis. */
+.diagram-row--single .diagram-leg--break {
+  right: 50%;
 }
 
 .leg-pill {
