@@ -156,7 +156,19 @@ jobs:
         run: mkdir -p outputs/security-test-tmp
 
       - name: Run unit and regression tests
+        if: runner.os != 'Windows'
         run: npm test
+
+      - name: Run unit and regression tests on Windows
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          # The installer tests spawn Windows PowerShell, not PowerShell Core.
+          # Inherit the legacy system modules so the child can find Get-FileHash.
+          $env:PSModulePath = Join-Path $PSHOME 'Modules'
+          Get-Command Get-FileHash -ErrorAction Stop | Out-Null
+          npm test
+          exit $LASTEXITCODE
 
       - name: Package with electron-builder
         run: npx electron-builder ${{ matrix.build_args }} --publish never
