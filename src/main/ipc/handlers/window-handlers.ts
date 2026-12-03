@@ -40,7 +40,7 @@ export function registerWindowHandlers(): void {
   ipcMain.handle(
     'window:reset-size',
     handleWithValidation(z.undefined(), async () => {
-      resetWindowSize()
+      await resetWindowSize()
       return null
     })
   )

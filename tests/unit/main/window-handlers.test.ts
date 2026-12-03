@@ -1,6 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerWindowHandlers } from '../../../src/main/ipc/handlers/window-handlers'
+import { AppError } from '../../../src/main/errors'
 import type { IpcResponse, CloseBehaviorDTO } from '../../../src/common/types'
 import { createIpcEvent } from '../helpers/ipc-event'
 
@@ -118,6 +119,18 @@ describe('window:reset-size', () => {
     const response = await invoke('window:reset-size', createIpcEvent().event)
     expect(mocks.resetWindowSize).toHaveBeenCalledOnce()
     expect(response).toEqual({ success: true, data: null })
+  })
+
+  it('reports a rejected reset instead of success', async () => {
+    mocks.resetWindowSize.mockRejectedValueOnce(
+      new AppError('Reset rejected.', 'WINDOW_RESET_FAILED')
+    )
+
+    expect(await invoke('window:reset-size', createIpcEvent().event)).toEqual({
+      success: false,
+      code: 'WINDOW_RESET_FAILED',
+      message: 'Reset rejected.'
+    })
   })
 
   it('rejects unexpected arguments', async () => {

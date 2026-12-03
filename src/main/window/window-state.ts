@@ -2,7 +2,9 @@
  * Persisted main-window geometry: restores the last size and position on launch
  * and applies the default geometry when the renderer asks for a reset.
  */
+import { screen, type BrowserWindow, type Rectangle } from 'electron'
 import Store from 'electron-store'
+import { AppError } from '../errors'
 import type { WindowState } from '../types'
 import { getMainWindow } from './window-control'
 
@@ -34,26 +36,104 @@ export function saveWindowState(state: WindowState): void {
   getStore().set(state)
 }
 
-/**
- * Restores the main window to the default size, centers it on its display and
- * persists the new geometry. Returns the geometry that was actually applied.
- */
-export function resetWindowSize(): WindowState {
+const WINDOW_CHANGE_TIMEOUT_MS = 3_000
+
+type WindowChangeEvent = 'leave-full-screen' | 'unmaximize' | 'resize' | 'move'
+
+function windowResetError(): AppError {
+  return new AppError('The main window could not be reset.', 'WINDOW_RESET_FAILED')
+}
+
+function applyWindowChange<T>(
+  win: BrowserWindow,
+  events: WindowChangeEvent[],
+  apply: () => void,
+  readApplied: () => T | undefined,
+  waitForEvent = false
+): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const emitter: NodeJS.EventEmitter = win
+    const finish = (settle: () => void): void => {
+      clearTimeout(timeout)
+      for (const event of events) emitter.removeListener(event, check)
+      emitter.removeListener('closed', fail)
+      settle()
+    }
+    const fail = (): void => finish(() => reject(windowResetError()))
+    const check = (): void => {
+      if (win.isDestroyed()) return fail()
+      try {
+        const applied = readApplied()
+        if (applied !== undefined) finish(() => resolve(applied))
+      } catch (error) {
+        finish(() => reject(error))
+      }
+    }
+    const timeout = setTimeout(fail, WINDOW_CHANGE_TIMEOUT_MS)
+    for (const event of events) emitter.on(event, check)
+    emitter.on('closed', fail)
+    try {
+      apply()
+      if (!waitForEvent) check()
+    } catch (error) {
+      finish(() => reject(error))
+    }
+  })
+}
+
+/** Restores and persists the verified default geometry on the window's display. */
+export async function resetWindowSize(): Promise<WindowState> {
   const win = getMainWindow()
-  const fallback: WindowState = {
-    width: DEFAULT_WINDOW_WIDTH,
-    height: DEFAULT_WINDOW_HEIGHT
+  if (!win || win.isDestroyed()) throw windowResetError()
+
+  if (win.isFullScreen()) {
+    // macOS can still ignore geometry changes until the native transition ends.
+    await applyWindowChange(
+      win,
+      ['leave-full-screen'],
+      () => win.setFullScreen(false),
+      () => (!win.isFullScreen() ? true : undefined),
+      true
+    )
   }
-  if (!win || win.isDestroyed()) return fallback
+  if (win.isDestroyed()) throw windowResetError()
+  if (win.isMaximized()) {
+    await applyWindowChange(
+      win,
+      ['unmaximize'],
+      () => win.unmaximize(),
+      () => (!win.isMaximized() ? true : undefined),
+      true
+    )
+  }
+  if (win.isDestroyed()) throw windowResetError()
 
-  // Leave full screen and maximized states first, otherwise the new size is ignored.
-  if (win.isFullScreen()) win.setFullScreen(false)
-  if (win.isMaximized()) win.unmaximize()
-  win.setSize(DEFAULT_WINDOW_WIDTH, DEFAULT_WINDOW_HEIGHT)
-  win.center()
-
-  const { width, height, x, y } = win.getBounds()
-  const state: WindowState = { width, height, x, y }
+  const { workArea } = screen.getDisplayMatching(win.getBounds())
+  const target: Rectangle = {
+    width: DEFAULT_WINDOW_WIDTH,
+    height: DEFAULT_WINDOW_HEIGHT,
+    x: workArea.x + Math.round((workArea.width - DEFAULT_WINDOW_WIDTH) / 2),
+    y: workArea.y + Math.round((workArea.height - DEFAULT_WINDOW_HEIGHT) / 2)
+  }
+  const state = await applyWindowChange(
+    win,
+    ['resize', 'move'],
+    () => win.setBounds(target),
+    () => {
+      const actual = win.getBounds()
+      // A compositor can ignore the request or report coordinates rounded to a DIP.
+      if (
+        actual.width === target.width &&
+        actual.height === target.height &&
+        Math.abs(actual.x - target.x) <= 1 &&
+        Math.abs(actual.y - target.y) <= 1
+      ) {
+        return actual
+      }
+      return undefined
+    }
+  )
+  if (win.isDestroyed()) throw windowResetError()
   saveWindowState(state)
   return state
 }
