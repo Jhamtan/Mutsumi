@@ -1,7 +1,13 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { app, dialog } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
+import { initDatabase } from '../../../src/main/database/db'
+import { registerIpcHandlers } from '../../../src/main/ipc/handlers'
 
 vi.mock('electron', () => ({
-  app: { exit: vi.fn() },
+  app: { exit: vi.fn(), isPackaged: true, getPath: vi.fn() },
   dialog: { showErrorBox: vi.fn() }
 }))
 vi.mock('../../../src/main/database/db', () => ({
@@ -20,11 +26,31 @@ import { AppInitializer } from '../../../src/main/init'
  * Verifies AppInitializer is a singleton. Electron and heavyweight startup
  * dependencies are mocked so importing init does not boot the application.
  */
-describe('AppInitializer singleton', () => {
+describe('AppInitializer', () => {
   it('returns the same initializer for every request', () => {
     const first = AppInitializer.getInstance()
     const second = AppInitializer.getInstance()
 
     expect(second).toBe(first)
+  })
+
+  it('prepares the packaged data directory before opening the database', async () => {
+    const scratch = mkdtempSync(join(tmpdir(), 'mutsumi-init-test-'))
+    const dataDir = join(scratch, 'data')
+    try {
+      vi.mocked(app.getPath).mockReturnValue(dataDir)
+      vi.mocked(initDatabase).mockImplementationOnce(async () => {
+        expect(existsSync(join(dataDir, 'logs'))).toBe(true)
+      })
+
+      await AppInitializer.getInstance().initialize()
+
+      expect(app.getPath).toHaveBeenCalledWith('userData')
+      expect(initDatabase).toHaveBeenCalledOnce()
+      expect(registerIpcHandlers).toHaveBeenCalledOnce()
+      expect(dialog.showErrorBox).not.toHaveBeenCalled()
+    } finally {
+      rmSync(scratch, { recursive: true, force: true })
+    }
   })
 })

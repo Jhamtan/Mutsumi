@@ -1,4 +1,3 @@
-import { is } from '@electron-toolkit/utils'
 import { app } from 'electron'
 
 /**
@@ -27,7 +26,6 @@ export class PathHelper {
    * Returns the base directory for app data such as logs and the database.
    */
   static getHomeDir(): string {
-    if (is.dev) return process.cwd()
-    else return app.getPath('userData')
+    return app.isPackaged ? app.getPath('userData') : process.cwd()
   }
 }
