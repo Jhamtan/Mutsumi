@@ -7,6 +7,34 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-04
+
+This patch protects Windows installations from accidental data loss and fixes
+regressions in diary editing, navigation, itineraries and window settings.
+
+### Security
+
+- Require an empty local directory for new Windows installations and reject
+  paths that overlap user data. Uninstalling removes only verified, unchanged
+  application files and keeps profile data by default.
+
+### Fixed
+
+- Upgrade recognized Windows x64 installations of 1.0.0 and 1.0.1 without
+  running their old uninstallers. Setup asks only the instance in the matching
+  directory to exit and leaves unrecognized files untouched.
+- Restore independent scrolling in the diary editor and preview, so long entries
+  no longer push save controls off-screen. Open new workspace pages at the top.
+- Keep route connectors attached to their stations when an itinerary diagram
+  wraps to one station per row.
+- Improve primary-button label contrast in both themes, including on hover.
+- Wait for window transitions and confirm the default window geometry before
+  reporting or saving a successful reset.
+- Build and publish the same tagged revision on every platform, even when a
+  branch has the tag's name. Run unit and regression tests before packaging.
+- Document how to verify a single downloaded installer without downloading
+  artifacts for other platforms.
+
 ## [1.0.1] - 2026-12-02
 
 Windows packaging follow-up to the first release: correct icons, a real install
@@ -150,6 +178,7 @@ trip itineraries and a photo wall on your own machine.
 - Diary keys are dropped from memory on lock, sign-out and navigation, and the
   renderer flushes pending edits before the session is cleared.
 
-[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...HEAD
+[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.2...HEAD
+[1.0.2]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Jhamtan/Mutsumi/releases/tag/v1.0.0
