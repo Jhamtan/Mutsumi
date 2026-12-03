@@ -191,13 +191,14 @@ Grab the installer for your platform from the
 Intel Macs are not covered by the published builds; run `npm run build:mac` on
 an Intel machine if you need an x64 bundle.
 
-Each release also ships `SHA256SUMS.txt` next to the installers if you want to
-verify a download first:
+Each release also ships `SHA256SUMS.txt`. Replace `downloaded-installer` below
+with the actual filename and compare the printed SHA-256 hash to the entry for
+that file in the manifest. You do not need to download installers for other platforms.
 
-```bash
-sha256sum -c SHA256SUMS.txt          # Linux
-shasum -a 256 -c SHA256SUMS.txt      # macOS (no sha256sum in the base system)
-certutil -hashfile <file> SHA256     # Windows
+```sh
+sha256sum "downloaded-installer"      # Linux
+shasum -a 256 "downloaded-installer"  # macOS
+certutil -hashfile "downloaded-installer" SHA256  # Windows
 ```
 
 > [!IMPORTANT]
@@ -261,9 +262,12 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   (configurable 64–512 MiB); previews are paged at 10 per page.
 
 Backups and exports are written where you choose them; nothing is uploaded.
-Uninstalling keeps this folder by default — the uninstaller only removes it when
-you tick the "also delete my diaries, photos and settings" box, and a silent
-uninstall never touches it.
+On Windows, select a dedicated empty folder for a new installation. All-users
+installs must be under Program Files. Setup can upgrade a recognized installation
+in place; if it cannot verify the old installation, choose a new empty folder.
+The uninstaller removes only verified app files from the installation folder.
+It keeps your profile data unless you opt in to removing it in the interactive
+per-user uninstaller; silent and all-users uninstalls always keep it.
 
 ## Wallpaper Engine export
 
@@ -302,18 +306,24 @@ Mutsumi follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and
 keeps a human-readable log in [CHANGELOG.md](./CHANGELOG.md) using the
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) format.
 
-The release workflow copies the tagged version's section from that file into the
-GitHub Release body (`scripts/extract-changelog.mjs`), so a tag without a matching
-`## [x.y.z]` heading fails before packaging starts.
+The release workflow resolves the exact tag once and uses that commit for all
+builds and for the changelog section copied into the GitHub Release body
+(`scripts/extract-changelog.mjs`). Releases without a matching `## [x.y.z]`
+section are rejected.
 
-Releases are cut from a tag that matches `package.json`:
+Set `VERSION` to the version being released and move its notes from `Unreleased`
+into a dated changelog section. The tag must match `package.json`:
 
 ```bash
-npm version 1.0.1 --no-git-tag-version   # bump the version
-git commit -am "chore(release): 1.0.1"
-git tag v1.0.1
-git push origin main --tags              # CI builds and publishes the release
+VERSION=1.2.3  # example
+npm version "$VERSION" --no-git-tag-version
+git add package.json package-lock.json CHANGELOG.md
+git commit -m "chore(release): prepare version $VERSION"
+git tag -a "v$VERSION" -m "Mutsumi v$VERSION"
+git push origin main && git push origin "refs/tags/v$VERSION"
 ```
+
+Pushing the version tag triggers the build, tests and GitHub Release.
 
 Commits follow [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)
 in English: `feat`, `fix`, `chore`, `build`, `docs`, `test`, with `!` or

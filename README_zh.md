@@ -175,12 +175,13 @@ GitHub Release。CI 不构建 snap，因为需要构建机上有 snapcraft。
 Intel 芯片的 Mac 不在发布范围内；如需 x64 安装包，请在 Intel 机器上执行
 `npm run build:mac` 自行构建。
 
-每次发布都会同时提供 `SHA256SUMS.txt`，如需先校验下载文件：
+每次发布都会同时提供 `SHA256SUMS.txt`。把下方命令中的 `downloaded-installer` 换成
+实际下载的文件名，再将输出的 SHA-256 与清单中该文件对应的值比较。无需下载其他平台的安装包。
 
-```bash
-sha256sum -c SHA256SUMS.txt          # Linux
-shasum -a 256 -c SHA256SUMS.txt      # macOS（系统未自带 sha256sum）
-certutil -hashfile <文件> SHA256     # Windows
+```sh
+sha256sum "downloaded-installer"      # Linux
+shasum -a 256 "downloaded-installer"  # macOS
+certutil -hashfile "downloaded-installer" SHA256  # Windows
 ```
 
 > [!IMPORTANT]
@@ -233,8 +234,10 @@ Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库
   单次上传批次 25 MiB，总容量 64 MiB（可在 64–512 MiB 间配置）；预览按每页 10 张
   分页。
 
-备份与导出文件保存在你选择的位置，不会上传到任何服务器。卸载默认保留上述目录：
-只有在卸载向导中勾选“同时删除我的日记、照片与设置”才会清除，静默卸载则始终保留。
+备份与导出文件保存在你选择的位置，不会上传到任何服务器。Windows 全新安装请选择专用空目录；
+为所有用户安装时，目录必须位于 Program Files 下。安装器可原地升级能识别的旧版本；若无法验证旧安装，请改选新的空目录。
+卸载时只删除已验证的程序文件。
+用户数据默认保留；只有在当前用户的交互式卸载向导中主动勾选删除才会清理，静默卸载和为所有用户卸载始终保留。
 
 ## Wallpaper Engine 导出
 
@@ -272,18 +275,22 @@ Mutsumi 遵循[语义化版本](https://semver.org/spec/v2.0.0.html)，并以
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 格式在
 [CHANGELOG.md](./CHANGELOG.md) 中记录可读的变更。
 
-发布工作流会把该文件中对应版本的小节写进 GitHub Release 正文
-（`scripts/extract-changelog.mjs`）；若标签没有对应的 `## [x.y.z]` 标题，会在开始打包
-之前直接失败。
+发布工作流先解析确切的标签，并使用同一提交构建各平台安装包，及提取 GitHub Release 正文
+（`scripts/extract-changelog.mjs`）。若缺少对应的 `## [x.y.z]` 小节，发布会失败。
 
-发布时打出的标签需与 `package.json` 中的版本一致：
+将 `VERSION` 设为要发布的版本，把对应变更从 `Unreleased` 移到带日期的版本段。
+标签必须与 `package.json` 中的版本一致：
 
 ```bash
-npm version 1.0.1 --no-git-tag-version   # 提升版本号
-git commit -am "chore(release): 1.0.1"
-git tag v1.0.1
-git push origin main --tags              # CI 自动构建并发布 Release
+VERSION=1.2.3  # 示例
+npm version "$VERSION" --no-git-tag-version
+git add package.json package-lock.json CHANGELOG.md
+git commit -m "chore(release): prepare version $VERSION"
+git tag -a "v$VERSION" -m "Mutsumi v$VERSION"
+git push origin main && git push origin "refs/tags/v$VERSION"
 ```
+
+推送版本标签后，CI 会运行测试、构建安装包并发布到 GitHub。
 
 提交信息遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)，
 使用英文书写：`feat`、`fix`、`chore`、`build`、`docs`、`test`，`!` 或
