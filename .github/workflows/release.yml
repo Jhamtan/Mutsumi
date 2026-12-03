@@ -149,6 +149,12 @@ jobs:
       - name: Build bundles and type-check
         run: npm run build
 
+      # Tagged suites can expect the security-test workspace already used by the
+      # security-only Vitest config, which does not run during the full suite.
+      - name: Prepare the test scratch directory
+        shell: bash
+        run: mkdir -p outputs/security-test-tmp
+
       - name: Run unit and regression tests
         run: npm test
 
