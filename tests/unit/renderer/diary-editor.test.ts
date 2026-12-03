@@ -163,6 +163,13 @@ afterEach(() => {
 })
 
 describe('DiaryEditor', () => {
+  it('lets the editor flex within the viewport instead of sizing it by a percentage', async () => {
+    const { wrapper } = await mountEditor({ notebookId: '7' })
+    const editor = wrapper.getComponent(MarkdownEditorStub)
+    expect(editor.props('height')).toBe('auto')
+    expect(editor.vm.$attrs.class).toContain('[contain:size]')
+  })
+
   it('flushes pending edits before clearing the local session on system lock', async () => {
     const { wrapper, user, notebooks } = await mountEditor({ notebookId: '7' })
     await wrapper.get('textarea').setValue('# Last edit before lock')

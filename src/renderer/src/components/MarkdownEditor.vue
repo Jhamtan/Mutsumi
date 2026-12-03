@@ -9,6 +9,9 @@ import {
 } from '@renderer/utils/markdown'
 import { resolveDraftImage, saveDraftImage } from '@renderer/utils/draft-image-storage'
 
+// Only the editor section should receive parent layout attributes, not the separate dialog.
+defineOptions({ inheritAttrs: false })
+
 interface Props {
   modelValue: string
   width?: string | number
@@ -190,7 +193,8 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    class="markdown-editor"
+    v-bind="$attrs"
+    class="markdown-editor grid grid-rows-[auto_minmax(0,1fr)]"
     :data-theme="theme"
     :style="editorStyle"
     :aria-label="resolvedLabels.editor"
@@ -278,7 +282,7 @@ onBeforeUnmount(() => {
       </div>
     </header>
 
-    <div class="editor-body" :class="{ 'source-only': mode === 'source' }">
+    <div class="editor-body grid min-h-0" :class="{ 'source-only': mode === 'source' }">
       <div class="editor-pane">
         <div class="pane-label">{{ resolvedLabels.editor }}</div>
         <textarea
@@ -435,9 +439,8 @@ onBeforeUnmount(() => {
 }
 
 .editor-body {
-  display: grid;
-  height: calc(100% - 56px);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .editor-body.source-only {
@@ -689,8 +692,7 @@ onBeforeUnmount(() => {
   }
 
   .editor-body {
-    height: calc(100% - 104px);
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
   }
 

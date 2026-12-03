@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="page-container flex min-h-full flex-col">
+  <div class="page-container flex h-full min-h-max flex-none flex-col">
     <header class="mb-5 flex shrink-0 flex-wrap items-center gap-4">
       <button
         type="button"
@@ -382,6 +382,7 @@ onBeforeUnmount(() => {
         <label class="mb-2 block shrink-0 text-xs font-semibold text-ink">{{
           i18nStore.t.diary.content
         }}</label>
+        <!-- Size the editor from the page, not from the intrinsic height of the preview. -->
         <MarkdownEditor
           v-model="markdown"
           :labels="i18nStore.t.diary.editor"
@@ -390,8 +391,8 @@ onBeforeUnmount(() => {
           :resolve-persistent-image="resolvePersistentImage"
           :placeholder="i18nStore.t.diary.untitled"
           :theme="themeStore.isDark ? 'dark' : 'light'"
-          class="flex-1"
-          height="100%"
+          class="flex-1 [contain:size]"
+          height="auto"
           @save="handleDraftSave"
         />
       </fieldset>

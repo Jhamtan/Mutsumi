@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mount } from '@vue/test-utils'
+import { mount, type MountingOptions } from '@vue/test-utils'
 import { defineComponent, h } from 'vue'
 import MarkdownEditor from '../../../src/renderer/src/components/MarkdownEditor.vue'
 
@@ -22,10 +22,12 @@ const ElDialogStub = defineComponent({
 })
 
 function mountEditor(
-  props: Partial<InstanceType<typeof MarkdownEditor>['$props']> & { modelValue?: string } = {}
+  props: Partial<InstanceType<typeof MarkdownEditor>['$props']> & { modelValue?: string } = {},
+  attrs?: MountingOptions<unknown>['attrs']
 ) {
   return mount(MarkdownEditor, {
     props: { modelValue: '', ...props },
+    attrs,
     global: { stubs: { ElTooltip: ElTooltipStub, ElDialog: ElDialogStub } }
   })
 }
@@ -144,6 +146,15 @@ describe('MarkdownEditor', () => {
     await wrapper.get('.syntax-more').trigger('click')
     expect(wrapper.get('.dialog-stub').text()).toContain('![Alt text](image.png)')
     expect(wrapper.get('.dialog-stub').text()).toContain('- [x] Completed')
+  })
+
+  it('forwards sizing classes to the editor section rather than the syntax dialog', () => {
+    const wrapper = mountEditor({ height: 'auto' }, { class: 'flex-1' })
+    const editor = wrapper.get('section.markdown-editor')
+
+    expect(editor.classes()).toContain('flex-1')
+    expect(editor.attributes('style')).toContain('--markdown-editor-height: auto')
+    expect(wrapper.findAll('.flex-1')).toHaveLength(1)
   })
 
   it('stores a selected image separately and inserts a short reference at the caret', async () => {
