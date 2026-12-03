@@ -32,8 +32,51 @@ env:
   CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
 jobs:
+  resolve:
+    name: Resolve release tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.tag.outputs.name }}
+      commit: ${{ steps.revision.outputs.commit }}
+    steps:
+      - name: Validate the requested tag
+        id: tag
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if [[ ! "$REQUESTED_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([-+][0-9A-Za-z.+-]+)?$ ]]; then
+            echo '::error::Use a version tag such as v1.0.0.'
+            exit 1
+          fi
+          printf 'name=%s\n' "$REQUESTED_TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Check out only the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.name }}
+          persist-credentials: false
+
+      - name: Pin the release commit
+        id: revision
+        shell: bash
+        env:
+          TAG: ${{ steps.tag.outputs.name }}
+          PUSH_SHA: ${{ github.event_name == 'push' && github.sha || '' }}
+        run: |
+          TAG_OBJECT="$(git rev-parse --verify "refs/tags/${TAG}")"
+          COMMIT="$(git rev-parse --verify "refs/tags/${TAG}^{commit}")"
+          if [[ "$(git rev-parse HEAD)" != "$COMMIT" ]] ||
+             [[ -n "$PUSH_SHA" && "$PUSH_SHA" != "$COMMIT" && "$PUSH_SHA" != "$TAG_OBJECT" ]]; then
+            echo '::error::The release tag no longer points to the expected revision.'
+            exit 1
+          fi
+          printf 'commit=%s\n' "$COMMIT" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build ${{ matrix.platform }}
+    needs: resolve
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
@@ -58,11 +101,11 @@ jobs:
             build_args: --linux AppImage deb --x64
             artifact_name: mutsumi-linux-x64
     steps:
-      - name: Check out the tagged revision
+      - name: Check out the pinned release commit
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
-          fetch-depth: 0
+          ref: ${{ needs.resolve.outputs.commit }}
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -80,20 +123,22 @@ jobs:
 
       - name: Verify tag matches package.json version
         shell: bash
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.resolve.outputs.commit }}
         run: |
+          if [ "$(git rev-parse HEAD)" != "$RELEASE_COMMIT" ]; then
+            echo '::error::The build is not on the pinned release commit.'
+            exit 1
+          fi
           PKG_VERSION="$(node -p "require('./package.json').version")"
-          TAG="${{ github.event.inputs.tag || github.ref_name }}"
           if [ "v${PKG_VERSION}" != "${TAG}" ]; then
             echo "::error::Tag ${TAG} does not match package.json version v${PKG_VERSION}."
             exit 1
           fi
-          # Fail fast (long before packaging) when the changelog entry is missing.
-          # Re-releasing an older tag checks out code that may predate the
-          # extractor, so only run the pre-check when that file exists.
+          # Older tags may predate the extractor. The publish job always checks the notes.
           if [ -f scripts/extract-changelog.mjs ]; then
             node scripts/extract-changelog.mjs "${TAG}" "${RUNNER_TEMP}/release-notes.md"
-          else
-            echo "::warning::${TAG} predates scripts/extract-changelog.mjs; skipping the notes pre-check."
           fi
 
       # postinstall runs install-electron and electron-builder install-app-deps,
@@ -104,9 +149,8 @@ jobs:
       - name: Build bundles and type-check
         run: npm run build
 
-      # Cheap guard against publishing a broken release (~5s).
-      - name: Run regression tests
-        run: npm run test:regression
+      - name: Run unit and regression tests
+        run: npm test
 
       - name: Package with electron-builder
         run: npx electron-builder ${{ matrix.build_args }} --publish never
@@ -128,7 +172,7 @@ jobs:
 
   publish:
     name: Publish GitHub Release
-    needs: build
+    needs: [resolve, build]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -137,29 +181,15 @@ jobs:
       - name: Check out the release tooling
         uses: actions/checkout@v4
         with:
-          # Tooling comes from main so the extractor exists even when an older
-          # tag (which predates it) is released again.
-          ref: main
-          fetch-depth: 0
+          # Use the workflow's revision so manually rebuilding an older tag
+          # still has the extractor without reading a moving branch.
+          ref: ${{ github.workflow_sha }}
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
-
-      # The release body is the CHANGELOG.md section of the tag itself, so the
-      # notes always describe what that tag shipped.
-      - name: Extract release notes from CHANGELOG.md
-        env:
-          TAG: ${{ github.event.inputs.tag || github.ref_name }}
-        run: |
-          git fetch --tags --force origin
-          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
-            git show "${TAG}:CHANGELOG.md" > "${RUNNER_TEMP}/CHANGELOG.md"
-          else
-            cp CHANGELOG.md "${RUNNER_TEMP}/CHANGELOG.md"
-          fi
-          node scripts/extract-changelog.mjs "${TAG}" release-notes.md "${RUNNER_TEMP}/CHANGELOG.md"
 
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
@@ -177,11 +207,26 @@ jobs:
             | xargs -0 -r sha256sum > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Verify the release tag and extract its notes
+        shell: bash
+        env:
+          TAG: ${{ needs.resolve.outputs.tag }}
+          RELEASE_COMMIT: ${{ needs.resolve.outputs.commit }}
+        run: |
+          git fetch --no-tags --force origin "refs/tags/${TAG}:refs/tags/${TAG}"
+          if [ "$(git rev-parse --verify "refs/tags/${TAG}^{commit}")" != "$RELEASE_COMMIT" ]; then
+            echo '::error::The release tag moved after this run resolved it.'
+            exit 1
+          fi
+          git show "${RELEASE_COMMIT}:CHANGELOG.md" > "${RUNNER_TEMP}/CHANGELOG.md"
+          node scripts/extract-changelog.mjs "${TAG}" release-notes.md "${RUNNER_TEMP}/CHANGELOG.md"
+
       - name: Create or update the GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: Mutsumi ${{ github.event.inputs.tag || github.ref_name }}
+          tag_name: ${{ needs.resolve.outputs.tag }}
+          name: Mutsumi ${{ needs.resolve.outputs.tag }}
+          target_commitish: ${{ needs.resolve.outputs.commit }}
           body_path: release-notes.md
           # The body comes from CHANGELOG.md, so GitHub's generated notes would
           # only be discarded anyway.
