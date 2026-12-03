@@ -35,6 +35,11 @@ html:root {
   --mt-brand-tint-strong: #c8ebd8;
   --mt-brand-line: #b6e0ca;
 
+  /* Primary action colors are paired for contrast without changing brand accents. */
+  --mt-primary-action: #287b55;
+  --mt-primary-action-hover: #216849;
+  --mt-primary-action-ink: #ffffff;
+
   /* Accent: sky blue */
   --mt-accent: #2f7fb8;
   --mt-accent-hover: #27699a;
@@ -82,6 +87,10 @@ html.dark {
   --mt-brand-tint: #1a3a2f;
   --mt-brand-tint-strong: #21493a;
   --mt-brand-line: #2c5847;
+
+  --mt-primary-action: var(--mt-brand);
+  --mt-primary-action-hover: var(--mt-brand-hover);
+  --mt-primary-action-ink: #0b1f17;
 
   --mt-accent: #4c9ed6;
   --mt-accent-hover: #63b2e4;

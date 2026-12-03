@@ -70,6 +70,11 @@ export default defineConfig({
         'tint-strong': 'var(--mt-accent-tint-strong)',
         line: 'var(--mt-accent-line)'
       },
+      'primary-action': {
+        DEFAULT: 'var(--mt-primary-action)',
+        hover: 'var(--mt-primary-action-hover)',
+        ink: 'var(--mt-primary-action-ink)'
+      },
       'nav-active': {
         DEFAULT: 'var(--mt-nav-active-bg)',
         ink: 'var(--mt-nav-active-ink)'
@@ -99,8 +104,9 @@ export default defineConfig({
     // Controls ------------------------------------------------------------
     'locale-button':
       'inline-flex h-9 items-center justify-center gap-2 rounded-full border border-solid border-line bg-surface px-3.5 text-xs font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink',
+    'btn-primary-colors': 'bg-primary-action text-primary-action-ink hover:bg-primary-action-hover',
     'btn-primary':
-      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-none bg-brand px-5 text-sm font-semibold text-white cursor-pointer transition-colors hover:bg-brand-hover active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50',
+      'btn-primary-colors inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-none px-5 text-sm font-semibold cursor-pointer transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50',
     'btn-secondary':
       'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-line bg-surface px-5 text-sm font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-50',
     'btn-danger':

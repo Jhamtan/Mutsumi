@@ -138,7 +138,7 @@ async function handleConfirm() {
         </button>
         <button
           type="button"
-          class="cursor-pointer rounded-full border-none bg-brand px-[22px] py-2.5 text-sm font-semibold text-white shadow-none transition-colors hover:bg-brand-hover"
+          class="btn-primary-colors cursor-pointer rounded-full border-none px-[22px] py-2.5 text-sm font-semibold shadow-none transition-colors"
           data-testid="confirm-close"
           @click="handleConfirm"
         >
