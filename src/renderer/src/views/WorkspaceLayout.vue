@@ -10,6 +10,12 @@ const i18nStore = useI18nStore()
 const navigationStore = useNavigationStore()
 const userStore = useUserStore()
 const recoveringSession = ref(false)
+const mainContent = ref<HTMLElement | null>(null)
+
+function resetMainScroll(): void {
+  // The main element outlives a route; reset it after the outgoing page has left.
+  if (mainContent.value) mainContent.value.scrollTop = 0
+}
 
 async function retrySession(): Promise<void> {
   if (recoveringSession.value) return
@@ -183,9 +189,9 @@ const navItemClass =
       </div>
     </aside>
 
-    <main class="flex min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
+    <main ref="mainContent" class="flex min-w-0 flex-1 flex-col overflow-y-auto bg-canvas">
       <router-view v-slot="{ Component }">
-        <transition name="page" mode="out-in">
+        <transition name="page" mode="out-in" @before-enter="resetMainScroll">
           <component
             :is="Component"
             v-if="userStore.isLoggedIn"

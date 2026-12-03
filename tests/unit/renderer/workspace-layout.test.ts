@@ -24,7 +24,7 @@ function makeUser(id = 1): UserDTO {
   }
 }
 
-async function mountLayout(initialPath = '/home') {
+async function mountLayout(initialPath = '/home', usePageTransition = false) {
   const pinia = createPinia()
   setActivePinia(pinia)
   const userStore = useUserStore(pinia)
@@ -63,7 +63,12 @@ async function mountLayout(initialPath = '/home') {
   await router.push(initialPath)
   await router.isReady()
   const wrapper = mount(defineComponent({ setup: () => () => h(RouterView) }), {
-    global: { plugins: [pinia, router], stubs: { ElTooltip: ElTooltipStub } }
+    global: {
+      plugins: [pinia, router],
+      stubs: usePageTransition
+        ? { ElTooltip: ElTooltipStub, transition: false }
+        : { ElTooltip: ElTooltipStub }
+    }
   })
   const tripsLink = () => wrapper.get('nav a:nth-child(2)')
   return { wrapper, router, userStore, allowEditorLeave, tripsLink }
@@ -76,6 +81,31 @@ describe('WorkspaceLayout', () => {
     expect(wrapper.text()).toContain('日记本')
     expect(wrapper.text()).toContain('设置')
     expect(wrapper.get('main').text()).toBe('Home')
+  })
+
+  it('resets the shared scroll container when a new page enters', async () => {
+    const { wrapper, router } = await mountLayout('/trips/42', true)
+    const main = wrapper.get('main').element
+    main.scrollTop = 1100
+
+    await router.push('/trips/43')
+
+    await vi.waitFor(() => expect(main.scrollTop).toBe(0))
+    expect(wrapper.get('main').element).toBe(main)
+    expect(router.currentRoute.value.fullPath).toBe('/trips/43')
+  })
+
+  it('retains the current scroll position when navigation is blocked', async () => {
+    const { wrapper, router, allowEditorLeave } = await mountLayout('/trips/42/edit', true)
+    const main = wrapper.get('main').element
+    main.scrollTop = 320
+    allowEditorLeave.value = false
+
+    await router.push('/home')
+    await flushPromises()
+
+    expect(main.scrollTop).toBe(320)
+    expect(wrapper.get('main').text()).toBe('TripEditor')
   })
 
   it('collapses and expands the sidebar via the toggle', async () => {
