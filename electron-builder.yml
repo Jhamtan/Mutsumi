@@ -48,8 +48,12 @@ nsis:
   oneClick: false
   perMachine: false
   allowElevation: true
-  # Assisted wizard: the user picks the install directory and the shortcuts.
-  allowToChangeInstallationDirectory: true
+  # The NSIS include supplies its own directory page and validates it before any payload writes.
+  allowToChangeInstallationDirectory: false
+  installerLanguages:
+    - en-US
+    - zh-CN
+  include: build/installer.nsh
   createDesktopShortcut: true
   createStartMenuShortcut: true
   # "Run Mutsumi" checkbox on the finish page.
