@@ -3,6 +3,7 @@
 ; tracking can remove shared files or terminate a neighbouring setup executable.
 !include "${MUTSUMI_VENDOR_NSIS}\include\installer.nsh"
 
+!insertmacro MutsumiPinUpgrade
 !insertmacro MutsumiRunPolicy Validate
 ${If} $MutsumiStatus != 0
   !insertmacro MutsumiFail
@@ -50,7 +51,13 @@ ${If} ${FileExists} "$newStartMenuLink"
 ${Else}
   StrCpy $launchLink $appExe
 ${EndIf}
-${If} ${isForceRun}
+${If} ${isUpdated}
+${AndIf} ${isForceRun}
+  Call MutsumiRestartAfterUpdate
+  ${If} $MutsumiRestarted == 1
+    SetAutoClose true
+  ${EndIf}
+${ElseIf} ${isForceRun}
 ${AndIf} ${Silent}
   HideWindow
   !insertmacro StartApp

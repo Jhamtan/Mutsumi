@@ -89,8 +89,28 @@ try {
     Assert-Rejected { Get-UninstallPlan (Get-InstallContext $shared $data $shared) } 22
     Assert-That ([IO.File]::Exists((Join-Path $data 'mutsumi.db'))) 'A rejected uninstall changed application data.'
 
-    $legacy = Join-Path $testRoot 'historical\mutsumi'
+    $legacy = Join-Path $testRoot 'Historical User Programs\mutsumi'
+    $programFiles = Join-Path $testRoot 'Program Files'
+    $machine = Join-Path $programFiles 'Mutsumi Shared Install'
+    $null = [IO.Directory]::CreateDirectory($machine)
     New-Payload $legacy 'legacy'
+    $userHint = '--updated --force-run "/D={0}"' -f $legacy
+    $machineHint = '--updated /S --force-run /D={0}' -f $machine
+    Assert-That ((Select-UpgradeScope $legacy '' '--updated --force-run' '') -eq 'CurrentUser') 'An older updater must reuse the only per-user registration.'
+    Assert-That ((Select-UpgradeScope '' $machine '--updated --force-run' '') -eq 'all') 'An older updater must reuse the only machine registration.'
+    Assert-Rejected { Select-UpgradeScope $legacy $machine '--updated --force-run' '' } 24
+    Assert-That ((Select-UpgradeScope $legacy $machine $userHint '') -eq 'CurrentUser') 'A quoted Electron /D argument must identify the user registration.'
+    Assert-That ((Select-UpgradeScope $legacy $machine $machineHint '') -eq 'all') 'An unquoted final /D path must identify the machine registration.'
+    Assert-That ((Select-UpgradeScope $legacy $machine '--updated --force-run' 'all') -eq 'all') 'An explicit machine scope must remain selected.'
+    Assert-Rejected { Select-UpgradeScope $legacy $machine $userHint 'all' } 24
+    Assert-Rejected { Select-UpgradeScope $legacy $machine ('--updated "/D={0}"' -f $shared) '' } 24
+    Assert-Rejected { Select-UpgradeScope $legacy $machine '--updated "/D=C:\Unclosed quote' '' } 24
+    Assert-Rejected { Select-UpgradeScope $legacy $legacy $userHint '' } 24
+    Assert-Rejected { Get-InstallContext $shared $data $legacy '' '' $true } 24
+    $emptyUpdate = Get-InstallContext $machine $data $machine $legacy $programFiles $true
+    Assert-Rejected { Assert-InstallDestination $emptyUpdate '1.0.2' '' } 24
+    Write-Fixture $testRoot 'hash-fixture.txt' 'abc'
+    Assert-That ((Get-FileDigest (Join-Path $testRoot 'hash-fixture.txt')) -eq 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') 'The standalone file digest must be SHA-256.'
     Write-Fixture $legacy 'resources\user-content.txt' 'keep in install tree'
     Write-Fixture (Split-Path $legacy) 'mutsumi-1.0.2-setup.exe' 'neighboring installer'
     $catalog = Join-Path $testRoot 'catalog.json'
@@ -98,7 +118,7 @@ try {
         @{ path = $_; hash = (Get-FileDigest (Join-Path $legacy $_)) }
     }
     [IO.File]::WriteAllText($catalog, (@{ '1.0.0' = @($entries) } | ConvertTo-Json -Depth 4 -Compress))
-    $legacyContext = Get-InstallContext $legacy $data $legacy
+    $legacyContext = Get-InstallContext $legacy $data $legacy $machine '' $true
     $partial = Join-Path $testRoot 'partial-stage'
     Write-Fixture $partial 'mutsumi.exe' 'broken stage'
     Write-Fixture $partial 'resources\app.asar' 'broken stage'
@@ -113,6 +133,8 @@ try {
     Assert-That ([IO.File]::ReadAllText((Join-Path $legacy 'mutsumi.exe')) -eq 'legacy') 'A preflight conflict allowed other writes.'
     [IO.File]::Delete((Join-Path $nextStage 'unmanaged.txt'))
     Install-AppFiles $legacyContext $nextStage '1.0.0' $catalog
+    $verified = Assert-InstallDestination $legacyContext '1.0.2' $catalog
+    Assert-That ($verified['mutsumi.exe'] -eq (Get-FileDigest (Join-Path $legacy 'mutsumi.exe'))) 'The 1.0.2 ownership record must be reusable in place.'
     Assert-That ([IO.File]::ReadAllText((Join-Path $legacy 'Uninstall mutsumi.exe')) -eq 'upgraded uninstaller') 'The legacy uninstaller was not replaced.'
     Assert-That ([IO.File]::Exists((Join-Path (Split-Path $legacy) 'mutsumi-1.0.2-setup.exe'))) 'The neighboring installer was removed.'
 

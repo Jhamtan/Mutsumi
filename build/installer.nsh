@@ -18,6 +18,11 @@ Var MutsumiPowerShell
 !ifndef BUILD_UNINSTALLER
   Var MutsumiStagePath
   Var MutsumiTargetPath
+  Var MutsumiUpgradePath
+  Var MutsumiUpgradeScope
+  Var MutsumiUserInstallPath
+  Var MutsumiMachineInstallPath
+  Var MutsumiRestarted
   Var MutsumiDesktopCheckbox
   Var MutsumiDesktopShortcut
 !else
@@ -69,10 +74,53 @@ Var MutsumiPowerShell
   Pop $9
 !macroend
 
-!macro MutsumiRunPolicy ACTION
+!macro MutsumiExtractPolicy
   InitPluginsDir
   File "/oname=$PLUGINSDIR\mutsumi-policy.ps1" "${MUTSUMI_BUILD_DIR}\windows-installer-policy.ps1"
   File "/oname=$PLUGINSDIR\mutsumi-legacy-files.json" "${MUTSUMI_BUILD_DIR}\mutsumi-legacy-files.json"
+!macroend
+
+!macro MutsumiExecPolicy ACTION
+  Push $8
+  Push $9
+  System::Call 'kernel32::GetSystemWindowsDirectoryW(w .r9, i ${NSIS_MAX_STRLEN}) i .r8'
+  StrCpy $MutsumiStatus 23
+  StrCpy $MutsumiDetails "Windows PowerShell could not be located in the system Windows directory."
+  ${If} $8 != 0
+  ${AndIf} $8 < ${NSIS_MAX_STRLEN}
+    StrCpy $MutsumiPowerShell "$9\System32\WindowsPowerShell\v1.0\powershell.exe"
+    ${If} ${FileExists} "$9\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+      StrCpy $MutsumiPowerShell "$9\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
+    ${EndIf}
+    ${If} ${FileExists} "$MutsumiPowerShell"
+      ; PowerShell Core's module path may hide commands on Windows PowerShell.
+      ; Set a system-only path before launching the child, then restore it.
+      ReadEnvStr $8 "PSModulePath"
+      Push $8
+      StrCpy $9 "$9\System32\WindowsPowerShell\v1.0\Modules"
+      System::Call 'kernel32::SetEnvironmentVariableW(w "PSModulePath", w r9) i .r8'
+      ${If} $8 != 0
+        ; Only the bundled script is executable; paths enter through the environment as data.
+        nsExec::ExecToStack '"$MutsumiPowerShell" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\mutsumi-policy.ps1" -Action ${ACTION}'
+        Pop $MutsumiStatus
+        Pop $MutsumiDetails
+      ${Else}
+        StrCpy $MutsumiDetails "Could not restrict the Windows PowerShell module path."
+      ${EndIf}
+      Pop $8
+      ${If} $8 == ""
+        System::Call 'kernel32::SetEnvironmentVariableW(w "PSModulePath", p 0) i'
+      ${Else}
+        System::Call 'kernel32::SetEnvironmentVariableW(w "PSModulePath", w r8) i'
+      ${EndIf}
+    ${EndIf}
+  ${EndIf}
+  Pop $9
+  Pop $8
+!macroend
+
+!macro MutsumiRunPolicy ACTION
+  !insertmacro MutsumiExtractPolicy
   !insertmacro MutsumiResolveDataDir
   ReadRegStr $MutsumiPreviousPath SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
   ReadRegStr $MutsumiPreviousVersion SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
@@ -96,32 +144,50 @@ Var MutsumiPowerShell
     !insertmacro MutsumiEnvironment REMOVE_DATA "$MutsumiRemoveData"
   !else
     !insertmacro MutsumiEnvironment STAGE_PATH "$MutsumiStagePath"
+    ${If} ${isUpdated}
+      !insertmacro MutsumiEnvironment UPGRADE "1"
+    ${Else}
+      !insertmacro MutsumiEnvironment UPGRADE "0"
+    ${EndIf}
   !endif
-  StrCpy $MutsumiPowerShell "$WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
-  ${If} ${FileExists} "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
-    StrCpy $MutsumiPowerShell "$WINDIR\Sysnative\WindowsPowerShell\v1.0\powershell.exe"
-  ${EndIf}
-  ; The execution-policy flag is scoped to this child and does not change system policy.
-  ; Only the bundled script is executed; selected paths are passed as data, never as commands.
-  nsExec::ExecToStack '"$MutsumiPowerShell" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\mutsumi-policy.ps1" -Action ${ACTION}'
-  Pop $MutsumiStatus
-  Pop $MutsumiDetails
+  !insertmacro MutsumiExecPolicy ${ACTION}
 !macroend
 
-!macro MutsumiFail
+!macro MutsumiReportPolicyFailure
   DetailPrint "$MutsumiDetails"
   ${IfNot} ${Silent}
     ${If} $MutsumiStatus == 20
-      MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeDirectory)"
+      ${If} ${isUpdated}
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeUpgradeDirectory)"
+      ${Else}
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeDirectory)"
+      ${EndIf}
     ${ElseIf} $MutsumiStatus == 21
       MessageBox MB_OK|MB_ICONSTOP "$(MutsumiQuitFromTray)"
     ${ElseIf} $MutsumiStatus == 22
-      MessageBox MB_OK|MB_ICONSTOP "$(MutsumiFileConflict)"
+      ${If} ${isUpdated}
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUpgradeFileConflict)"
+      ${Else}
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiFileConflict)"
+      ${EndIf}
+    ${ElseIf} $MutsumiStatus == 24
+      MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUpgradeRegistration)"
     ${Else}
       MessageBox MB_OK|MB_ICONSTOP "$(MutsumiOperationFailed)"
     ${EndIf}
   ${EndIf}
-  SetErrorLevel 2
+!macroend
+
+!macro MutsumiFail
+  !insertmacro MutsumiReportPolicyFailure
+  ${If} $MutsumiStatus == 20
+  ${OrIf} $MutsumiStatus == 21
+  ${OrIf} $MutsumiStatus == 22
+  ${OrIf} $MutsumiStatus == 24
+    SetErrorLevel $MutsumiStatus
+  ${Else}
+    SetErrorLevel 23
+  ${EndIf}
   Quit
 !macroend
 
@@ -141,9 +207,169 @@ Var MutsumiPowerShell
   ${EndIf}
 !macroend
 
-!macro customInit
-  StrCpy $MutsumiDesktopShortcut ${BST_CHECKED}
-!macroend
+!ifndef BUILD_UNINSTALLER
+  !macro preInit
+    ${If} ${isUpdated}
+    ${AndIf} ${Silent}
+    ${AndIfNot} ${isForceRun}
+      ; Older builds installed silently on quit. An explicit updater request
+      ; asks to restart, so refuse only this legacy unconfirmed entry point.
+      SetErrorLevel 25
+      Quit
+    ${EndIf}
+  !macroend
+
+  !macro MutsumiPinUpgrade
+    ${If} ${isUpdated}
+      ; The vendor mode/page macros can reapply the raw /D parameter after init.
+      ; Only the verified registration is allowed to supply the write target.
+      StrCpy $INSTDIR $MutsumiUpgradePath
+      StrCpy $installMode $MutsumiUpgradeScope
+      ${If} $MutsumiUpgradeScope == "all"
+        SetShellVarContext all
+        StrCpy $hasPerMachineInstallation 1
+        StrCpy $hasPerUserInstallation 0
+      ${Else}
+        SetShellVarContext current
+        StrCpy $hasPerMachineInstallation 0
+        StrCpy $hasPerUserInstallation 1
+      ${EndIf}
+    ${EndIf}
+  !macroend
+
+  !macro customInit
+    StrCpy $MutsumiDesktopShortcut ${BST_CHECKED}
+    ${If} ${isUpdated}
+      !insertmacro MutsumiExtractPolicy
+      ReadRegStr $MutsumiUserInstallPath HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ReadRegStr $MutsumiMachineInstallPath HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+      Push $8
+      Push $9
+      StrCpy $8 ""
+      ${StdUtils.GetAllParameters} $9 "0"
+      ${If} ${isForCurrentUser}
+        StrCpy $8 "CurrentUser"
+      ${EndIf}
+      ${If} ${isForAllUsers}
+        ${If} $8 != ""
+          StrCpy $8 "conflict"
+        ${Else}
+          StrCpy $8 "all"
+        ${EndIf}
+      ${EndIf}
+      ${If} ${UAC_IsInnerInstance}
+        ${If} $8 == "CurrentUser"
+          StrCpy $8 "conflict"
+        ${ElseIf} $8 != "conflict"
+          ; The non-elevated parent has selected HKLM already. The elevated
+          ; account can have different HKCU and private UAC arguments.
+          StrCpy $8 "all"
+          StrCpy $9 ""
+          StrCpy $MutsumiUserInstallPath ""
+        ${EndIf}
+      ${EndIf}
+      !insertmacro MutsumiEnvironment UPGRADE_SCOPE "$8"
+      !insertmacro MutsumiEnvironment UPGRADE_PARAMETERS "$9"
+      Pop $9
+      Pop $8
+      !insertmacro MutsumiEnvironment USER_INSTALL_PATH "$MutsumiUserInstallPath"
+      !insertmacro MutsumiEnvironment MACHINE_INSTALL_PATH "$MutsumiMachineInstallPath"
+      !insertmacro MutsumiExecPolicy SelectUpgrade
+      ${If} $MutsumiStatus != 0
+        !insertmacro MutsumiFail
+      ${EndIf}
+      ${If} $MutsumiDetails == "all"
+        StrCpy $MutsumiUpgradeScope "all"
+        StrCpy $MutsumiUpgradePath $MutsumiMachineInstallPath
+      ${ElseIf} $MutsumiDetails == "CurrentUser"
+        StrCpy $MutsumiUpgradeScope "CurrentUser"
+        StrCpy $MutsumiUpgradePath $MutsumiUserInstallPath
+      ${Else}
+        StrCpy $MutsumiStatus 24
+        !insertmacro MutsumiFail
+      ${EndIf}
+      !insertmacro MutsumiPinUpgrade
+      ${If} $MutsumiUpgradeScope == "all"
+      ${AndIfNot} ${UAC_IsAdmin}
+        ; Keep the original user's installer process for the post-update launch.
+        !insertmacro UAC_RunElevated
+        ${If} $0 == 0
+        ${AndIf} $1 == 1
+          SetErrorLevel $2
+        ${ElseIf} $0 == 1223
+          SetErrorLevel 1223
+        ${Else}
+          StrCpy $MutsumiStatus 23
+          StrCpy $MutsumiDetails "Could not elevate the registered all-users installer."
+          !insertmacro MutsumiFail
+        ${EndIf}
+        Quit
+      ${EndIf}
+    ${EndIf}
+  !macroend
+
+  !macro customInstallMode
+    ${If} ${isUpdated}
+      ; Skip the choice page but keep its normal all-users elevation path.
+      ${If} $MutsumiUpgradeScope == "all"
+        StrCpy $isForceMachineInstall 1
+      ${Else}
+        StrCpy $isForceCurrentInstall 1
+      ${EndIf}
+    ${EndIf}
+  !macroend
+
+  !macro customFinishPage
+    Function MutsumiLaunchUpdated
+      StrCpy $R7 "failed"
+      ${IfNot} ${UAC_IsAdmin}
+        ClearErrors
+        Exec '"$INSTDIR\${APP_EXECUTABLE_FILENAME}" --updated'
+        ${IfNot} ${Errors}
+          StrCpy $R7 "ok"
+        ${EndIf}
+      ${EndIf}
+    FunctionEnd
+
+    Function MutsumiRestartAfterUpdate
+      StrCpy $R7 "failed"
+      ${If} ${UAC_IsInnerInstance}
+        ; Run the installed application through the unelevated UAC parent.
+        !insertmacro UAC_AsUser_Call Function MutsumiLaunchUpdated ${UAC_SYNCREGISTERS}|${UAC_SYNCINSTDIR}
+      ${Else}
+        Call MutsumiLaunchUpdated
+      ${EndIf}
+      ${If} $R7 == "ok"
+        StrCpy $MutsumiRestarted 1
+      ${Else}
+        DetailPrint "$(MutsumiRestartUnavailable)"
+      ${EndIf}
+    FunctionEnd
+
+    Function MutsumiUpdateFinishPre
+      ${If} $MutsumiRestarted == 1
+        Abort
+      ${EndIf}
+    FunctionEnd
+
+    !ifndef HIDE_RUN_AFTER_FINISH
+      Function StartApp
+        ${If} ${isUpdated}
+          Call MutsumiRestartAfterUpdate
+          ${If} $MutsumiRestarted != 1
+            MessageBox MB_OK|MB_ICONINFORMATION "$(MutsumiRestartUnavailable)"
+          ${EndIf}
+        ${Else}
+          ${StdUtils.ExecShellAsUser} $0 "$launchLink" "open" ""
+        ${EndIf}
+      FunctionEnd
+      !define MUI_FINISHPAGE_RUN
+      !define MUI_FINISHPAGE_RUN_FUNCTION "StartApp"
+    !endif
+    !define MUI_PAGE_CUSTOMFUNCTION_PRE MutsumiUpdateFinishPre
+    !insertmacro MUI_PAGE_FINISH
+  !macroend
+!endif
 
 !macro customPageAfterChangeDir
   ; Keep wizard navigation without the stock substring-based directory rewriting.

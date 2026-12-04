@@ -1,4 +1,4 @@
-param([ValidateSet('Validate', 'Check', 'Close', 'Install', 'Uninstall')] [string] $Action)
+param([ValidateSet('SelectUpgrade', 'Validate', 'Check', 'Close', 'Install', 'Uninstall')] [string] $Action)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -117,13 +117,77 @@ function Test-PathOverlap([string] $Left, [string] $Right) {
         $Right.StartsWith($Left + '\', $ignoreCase)
 }
 
+function Get-UpdateDirectoryHint([string] $Parameters) {
+    # NSIS /D is the final argument and consumes spaces. Node may instead quote
+    # the whole argument when the installed path contains spaces.
+    $match = [regex]::Match($Parameters, '(?i)(?:^|\s)(?:"/D=([^"]*)"|/D=([^"\r\n]*))\s*$')
+    if ($match.Success) {
+        $hint = if ($match.Groups[1].Success) { $match.Groups[1].Value } else { $match.Groups[2].Value.TrimEnd() }
+        if (!$hint) { Stop-Policy 24 'The update directory hint is empty.' }
+        return $hint
+    }
+    if ($Parameters -match '(?i)(?:^|\s)"?/D=') {
+        Stop-Policy 24 'The update directory hint is malformed.'
+    }
+    ''
+}
+
+function Select-UpgradeScope([string] $UserPath, [string] $MachinePath, [string] $Parameters,
+                             [string] $Scope) {
+    if ($Scope -and $Scope -notin 'all', 'CurrentUser') {
+        Stop-Policy 24 'Conflicting or unrecognized update scope.'
+    }
+    $hint = Get-UpdateDirectoryHint $Parameters
+    $physicalHint = if ($hint) { (Resolve-LocalPath $hint).Physical } else { '' }
+    $registrations = @{ all = $MachinePath; CurrentUser = $UserPath }
+    $candidates = @(
+        foreach ($mode in $registrations.Keys) {
+            if (($Scope -and $mode -ne $Scope) -or !$registrations[$mode]) { continue }
+            $registered = Resolve-LocalPath $registrations[$mode]
+            if ([IO.Directory]::Exists($registered.Path) -and
+                (!$physicalHint -or (Test-EqualPath $registered.Physical $physicalHint))) { $mode }
+        }
+    )
+    if ($candidates.Count -ne 1) {
+        Stop-Policy 24 'The update must match exactly one existing registered installation.'
+    }
+    $candidates[0]
+}
+
+function Assert-AdminControlledPath([string] $Path, [string] $Root) {
+    # A legacy HKLM target outside Program Files must not let an ordinary user
+    # swap a directory or alter the files while elevated setup is running.
+    $trusted = @('S-1-5-18', 'S-1-5-32-544', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')
+    $sid = [Security.Principal.SecurityIdentifier]
+    $sections = [Security.AccessControl.AccessControlSections]'Access,Owner'
+    $node = $Path
+    while ($node) {
+        $attributes = Get-PathAttributes $node
+        if ($null -ne $attributes) {
+            if ($attributes -band $reparsePoint) { Stop-Policy 20 'A machine-wide path is a reparse point.' }
+            $acl = if ($attributes -band $directory) { [IO.Directory]::GetAccessControl($node, $sections) }
+                else { [IO.File]::GetAccessControl($node, $sections) }
+            if ($acl.GetOwner($sid).Value -notin $trusted) { Stop-Policy 20 'A legacy machine-wide path is not administrator-owned.' }
+            $dangerous = [Security.AccessControl.FileSystemRights]'Delete,DeleteSubdirectoriesAndFiles,ChangePermissions,TakeOwnership'
+            if ((Test-EqualPath $node $Root) -or $node.StartsWith($Root + '\', $ignoreCase)) {
+                $dangerous = $dangerous -bor [Security.AccessControl.FileSystemRights]::Write
+            }
+            foreach ($rule in $acl.GetAccessRules($true, $true, $sid)) {
+                if ($rule.AccessControlType -eq 'Allow' -and
+                    !($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -and
+                    $rule.IdentityReference.Value -notin $trusted -and ($rule.FileSystemRights -band $dangerous)) {
+                    Stop-Policy 20 'A legacy machine-wide path is writable by a non-administrator.'
+                }
+            }
+        }
+        $node = [IO.Path]::GetDirectoryName($node)
+    }
+}
+
 function Get-InstallContext([string] $Install, [string] $Data, [string] $Previous, [string] $Other,
-                           [string] $MachineRoot) {
+                            [string] $MachineRoot, [bool] $Upgrade = $false) {
     $target = Resolve-LocalPath $Install
     $protected = Resolve-LocalPath $Data
-    if ($MachineRoot -and !$target.Physical.StartsWith((Resolve-LocalPath $MachineRoot).Physical + '\', $ignoreCase)) {
-        Stop-Policy 20 'Machine-wide installations require a directory under Program Files.'
-    }
     if (Test-PathOverlap $target.Physical $protected.Physical) {
         Stop-Policy 20 'The installation and user data directories overlap.'
     }
@@ -135,20 +199,38 @@ function Get-InstallContext([string] $Install, [string] $Data, [string] $Previou
         try { $registered = Test-EqualPath $target.Physical (Resolve-LocalPath $Previous).Physical }
         catch { $registered = $false }
     }
-    @{ Target = $target; Data = $protected; Registered = $registered }
+    $existing = [IO.Directory]::Exists($target.Path)
+    if ($Upgrade -and (!$registered -or !$existing)) {
+        Stop-Policy 24 'The selected installation is no longer registered at this directory.'
+    }
+    $protectedMachine = $false
+    if ($MachineRoot -and !$target.Physical.StartsWith((Resolve-LocalPath $MachineRoot).Physical + '\', $ignoreCase)) {
+        if (!$registered -or !$existing) { Stop-Policy 20 'New machine-wide installations require Program Files.' }
+        Assert-AdminControlledPath $target.Path $target.Path
+        $protectedMachine = $true
+    }
+    @{ Target = $target; Data = $protected; Registered = $registered; Upgrade = $Upgrade; ProtectedMachine = $protectedMachine }
 }
 
-function Get-OwnedPath([string] $Root, [string] $Relative) {
+function Get-OwnedPath([string] $Root, [string] $Relative, [bool] $ProtectedMachine = $false) {
     foreach ($part in $Relative.Split('\')) { Assert-PlainComponent $part }
     $resolved = Resolve-LocalPath ([IO.Path]::Combine($Root, $Relative)) -AllowFile
     if (!$resolved.Physical.StartsWith((Resolve-LocalPath $Root).Physical + '\', $ignoreCase)) {
         Stop-Policy 20 'A recorded path escapes the application directory.'
     }
+    if ($ProtectedMachine) { Assert-AdminControlledPath $resolved.Path $Root }
     $resolved.Path
 }
 
 function Get-FileDigest([string] $Path) {
-    (Get-FileHash -Algorithm SHA256 -LiteralPath $Path).Hash.ToLowerInvariant()
+    # The updater can inherit a PowerShell Core module path. Hashing must not
+    # depend on a version-specific command being discoverable in that environment.
+    $stream = [IO.File]::OpenRead($Path)
+    try {
+        $sha256 = [Security.Cryptography.SHA256]::Create()
+        try { [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
+        finally { $sha256.Dispose() }
+    } finally { $stream.Dispose() }
 }
 
 function Get-TreeFiles([string] $Root) {
@@ -162,8 +244,8 @@ function Get-TreeFiles([string] $Root) {
     }
 }
 
-function Read-Ownership([string] $Root) {
-    $recordPath = Get-OwnedPath $Root $manifestName
+function Read-Ownership([string] $Root, [bool] $ProtectedMachine = $false) {
+    $recordPath = Get-OwnedPath $Root $manifestName $ProtectedMachine
     if (![IO.File]::Exists($recordPath)) { return $null }
     $record = [IO.File]::ReadAllText($recordPath) | ConvertFrom-Json
     if ($record.owner -cne $owner -or $record.format -ne 1) {
@@ -175,7 +257,7 @@ function Read-Ownership([string] $Root) {
             $files.ContainsKey($file.path)) {
             Stop-Policy 22 'Installation ownership metadata is invalid.'
         }
-        $null = Get-OwnedPath $Root $file.path
+        $null = Get-OwnedPath $Root $file.path $ProtectedMachine
         $files[$file.path] = $file.hash
     }
     $files
@@ -193,22 +275,30 @@ function Read-LegacyOwnership([string] $Path, [string] $Version) {
     $files
 }
 
+function Test-InstalledAnchor($Context, [hashtable] $Files) {
+    foreach ($anchor in @('mutsumi.exe', 'resources\app.asar')) {
+        if (!$Files.ContainsKey($anchor)) { continue }
+        $path = Get-OwnedPath $Context.Target.Path $anchor $Context.ProtectedMachine
+        if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $Files[$anchor]) { return $true }
+    }
+    $false
+}
+
 function Assert-InstallDestination($Context, [string] $Version, [string] $Catalog) {
     $root = $Context.Target.Path
     if (![IO.Directory]::Exists($root) -or !([IO.Directory]::EnumerateFileSystemEntries($root) | Select-Object -First 1)) {
+        if ($Context.Upgrade -or $Context.ProtectedMachine) {
+            Stop-Policy 24 'The registered installation is empty; an update cannot create a new installation.'
+        }
         return @{}
     }
     if (!$Context.Registered) { Stop-Policy 20 'A new installation requires an empty directory.' }
-    $files = Read-Ownership $root
-    if ($null -ne $files) { return $files }
+    $files = Read-Ownership $root $Context.ProtectedMachine
+    if ($null -ne $files -and (Test-InstalledAnchor $Context $files)) { return $files }
     $legacy = Read-LegacyOwnership $Catalog $Version
     # A registered path alone cannot prove ownership of a shared directory.
-    foreach ($anchor in @('mutsumi.exe', 'resources\app.asar')) {
-        $path = Get-OwnedPath $root $anchor
-        if ($legacy.ContainsKey($anchor) -and [IO.File]::Exists($path) -and
-            (Get-FileDigest $path) -eq $legacy[$anchor]) { return $legacy }
-    }
-    Stop-Policy 20 'The nonempty directory does not contain a recognized installation.'
+    if (Test-InstalledAnchor $Context $legacy) { return $legacy }
+    Stop-Policy 22 'The nonempty directory does not contain verified Mutsumi files.'
 }
 
 function Write-InstallFile([string] $Source, [string] $Destination, [string] $PreviousHash,
@@ -235,7 +325,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
     $root = $Context.Target.Path
     $previous = Assert-InstallDestination $Context $Version $Catalog
     $stage = (Resolve-LocalPath $Stage).Path
-    $recordPath = Get-OwnedPath $root $manifestName
+    $recordPath = Get-OwnedPath $root $manifestName $Context.ProtectedMachine
     if ([IO.Directory]::Exists($recordPath)) { Stop-Policy 22 'The metadata path is occupied.' }
     $recordHash = if ([IO.File]::Exists($recordPath)) { Get-FileDigest $recordPath } else { '' }
     $files = @{}
@@ -244,7 +334,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
     foreach ($source in (Get-TreeFiles $stage | Sort-Object)) {
         $relative = $source.Substring($stage.Length + 1)
         if ($relative -eq $manifestName) { Stop-Policy 22 'The payload contains reserved metadata.' }
-        $destination = Get-OwnedPath $root $relative
+        $destination = Get-OwnedPath $root $relative $Context.ProtectedMachine
         $oldHash = ''
         if ([IO.Directory]::Exists($destination)) { Stop-Policy 22 'A directory occupies a payload file path.' }
         if ([IO.File]::Exists($destination)) {
@@ -261,7 +351,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
     }
     foreach ($relative in $previous.Keys) {
         if ($files.ContainsKey($relative)) { continue }
-        $path = Get-OwnedPath $root $relative
+        $path = Get-OwnedPath $root $relative $Context.ProtectedMachine
         if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $previous[$relative]) {
             $files[$relative] = $previous[$relative]
         }
@@ -275,7 +365,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
     try {
         foreach ($item in $replacements) {
             if ($item.OldHash -eq $files[$item.Path]) { continue }
-            $destination = Get-OwnedPath $root $item.Path
+            $destination = Get-OwnedPath $root $item.Path $Context.ProtectedMachine
             $backup = if ($item.OldHash) { $destination + '.mutsumi-' + [guid]::NewGuid().ToString('n') + '.bak' }
             Write-InstallFile $item.Source $destination $item.OldHash $backup
             $written.Add(@{ Path = $item.Path; Backup = $backup })
@@ -287,7 +377,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
         for ($index = $written.Count - 1; $index -ge 0; $index--) {
             $item = $written[$index]
             try {
-                $destination = Get-OwnedPath $root $item.Path
+                $destination = Get-OwnedPath $root $item.Path $Context.ProtectedMachine
                 if (![IO.File]::Exists($destination) -or (Get-FileDigest $destination) -ne $files[$item.Path]) { continue }
                 if ($item.Backup) { [IO.File]::Replace($item.Backup, $destination, [NullString]::Value) }
                 else { [IO.File]::Delete($destination) }
@@ -321,7 +411,7 @@ function Add-ParentDirectories([hashtable] $Dirs, [string] $Path, [string] $Root
 
 function Get-UninstallPlan($Context) {
     if (!$Context.Registered) { Stop-Policy 20 'This directory is not the registered installation.' }
-    $files = Read-Ownership $Context.Target.Path
+    $files = Read-Ownership $Context.Target.Path $Context.ProtectedMachine
     if ($null -eq $files -or !$files.Count) { Stop-Policy 22 'The installation ownership record is missing.' }
     $files
 }
@@ -331,11 +421,11 @@ function Remove-AppFiles($Context, $Files) {
     if ($null -eq $Files) { $Files = Get-UninstallPlan $Context }
     $dirs = @{}
     foreach ($relative in $files.Keys) {
-        $path = Get-OwnedPath $root $relative
+        $path = Get-OwnedPath $root $relative $Context.ProtectedMachine
         if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $files[$relative]) { [IO.File]::Delete($path) }
         Add-ParentDirectories $dirs $path $root
     }
-    [IO.File]::Delete((Get-OwnedPath $root $manifestName))
+    [IO.File]::Delete((Get-OwnedPath $root $manifestName $Context.ProtectedMachine))
     foreach ($path in ($dirs.Keys | Sort-Object Length -Descending)) { Remove-EmptyDirectory $path }
     Remove-EmptyDirectory $root
 }
@@ -374,7 +464,7 @@ function Remove-MutsumiData([string] $Root) {
 }
 
 function Test-AppRunning($Context, [switch] $Close) {
-    $executable = Get-OwnedPath $Context.Target.Path 'mutsumi.exe'
+    $executable = Get-OwnedPath $Context.Target.Path 'mutsumi.exe' $Context.ProtectedMachine
     if (![IO.File]::Exists($executable)) { return $false }
     $expected = (Resolve-LocalPath $executable -AllowFile).Physical
     $running = $false
@@ -418,9 +508,21 @@ function Test-AppRunning($Context, [switch] $Close) {
 
 if ($Action) {
     try {
+        # An elevated setup must neither import modules named by the launcher
+        # nor depend on PowerShell Core's version of Windows PowerShell modules.
+        $env:PSModulePath = [IO.Path]::Combine($PSHOME, 'Modules')
+        $utility = [IO.Path]::Combine($env:PSModulePath, 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1')
+        Import-Module -Name $utility -Global -ErrorAction Stop
         Initialize-WindowsPaths
+        if ($Action -eq 'SelectUpgrade') {
+            $scope = Select-UpgradeScope $env:MUTSUMI_USER_INSTALL_PATH $env:MUTSUMI_MACHINE_INSTALL_PATH `
+                $env:MUTSUMI_UPGRADE_PARAMETERS $env:MUTSUMI_UPGRADE_SCOPE
+            [Console]::Write($scope)
+            exit 0
+        }
+        $upgrade = $Action -ne 'Uninstall' -and $env:MUTSUMI_UPGRADE -eq '1'
         $context = Get-InstallContext $env:MUTSUMI_INSTALL_PATH $env:MUTSUMI_DATA_PATH `
-            $env:MUTSUMI_PREVIOUS_PATH $env:MUTSUMI_OTHER_PATH $env:MUTSUMI_MACHINE_ROOT
+            $env:MUTSUMI_PREVIOUS_PATH $env:MUTSUMI_OTHER_PATH $env:MUTSUMI_MACHINE_ROOT $upgrade
         $catalog = [IO.Path]::Combine($PSScriptRoot, 'mutsumi-legacy-files.json')
         switch ($Action) {
             Validate { $null = Assert-InstallDestination $context $env:MUTSUMI_PREVIOUS_VERSION $catalog }

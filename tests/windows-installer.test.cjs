@@ -7,6 +7,62 @@ const test = require('node:test')
 
 const project = path.join(__dirname, '..')
 const readBuild = (name) => readFileSync(path.join(project, 'build', name), 'utf8')
+const systemPowerShell = () =>
+  path.join(process.env.SystemRoot, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe')
+
+test('NSIS preserves registered update targets and restart scope', () => {
+  const hooks = readBuild('installer.nsh')
+  const section = readBuild('installSection.nsh')
+  const preInit = /!macro preInit[\s\S]*?!macroend/.exec(hooks)?.[0] ?? ''
+  assert.match(preInit, /\$\{AndIf\} \$\{Silent\}/)
+  assert.match(preInit, /\$\{AndIfNot\} \$\{isForceRun\}/)
+  assert.match(preInit, /SetErrorLevel 25\s+Quit/)
+  assert.match(hooks, /ReadRegStr \$MutsumiUserInstallPath HKCU/)
+  assert.match(hooks, /ReadRegStr \$MutsumiMachineInstallPath HKLM/)
+  assert.match(hooks, /!insertmacro MutsumiExecPolicy SelectUpgrade/)
+  assert.match(hooks, /GetSystemWindowsDirectoryW/)
+  assert.match(hooks, /UAC_AsUser_Call Function MutsumiLaunchUpdated/)
+  assert.match(section, /!insertmacro MutsumiPinUpgrade\s+!insertmacro MutsumiRunPolicy Validate/)
+  assert.match(section, /Call MutsumiRestartAfterUpdate\s+\$\{If\} \$MutsumiRestarted == 1/)
+})
+
+test(
+  'Windows upgrade selection ignores the launcher module path',
+  { skip: process.platform !== 'win32' },
+  () => {
+    // SelectUpgrade only reads paths; it cannot touch the test directory's files.
+    const result = spawnSync(
+      systemPowerShell(),
+      [
+        '-NoProfile',
+        '-NonInteractive',
+        '-ExecutionPolicy',
+        'Bypass',
+        '-File',
+        path.join(project, 'build', 'windows-installer-policy.ps1'),
+        '-Action',
+        'SelectUpgrade'
+      ],
+      {
+        cwd: project,
+        encoding: 'utf8',
+        timeout: 20000,
+        windowsHide: true,
+        env: {
+          ...process.env,
+          PSModulePath: path.join(__dirname, 'missing-powershell-modules'),
+          MUTSUMI_USER_INSTALL_PATH: __dirname,
+          MUTSUMI_MACHINE_INSTALL_PATH: '',
+          MUTSUMI_UPGRADE_PARAMETERS: '--updated --force-run',
+          MUTSUMI_UPGRADE_SCOPE: ''
+        }
+      }
+    )
+    assert.ifError(result.error)
+    assert.equal(result.status, 0, `${result.stdout}\n${result.stderr}`)
+    assert.equal(result.stdout.trim(), 'CurrentUser')
+  }
+)
 
 test('Windows packaging fails closed instead of using stock recursive removal', () => {
   const hooks = readBuild('installer.nsh')
@@ -20,15 +76,8 @@ test(
   'Windows installer policy preserves files in isolated fixtures',
   { skip: process.platform !== 'win32' },
   () => {
-    const powershell = path.join(
-      process.env.SystemRoot,
-      'System32',
-      'WindowsPowerShell',
-      'v1.0',
-      'powershell.exe'
-    )
     const result = spawnSync(
-      powershell,
+      systemPowerShell(),
       [
         '-NoProfile',
         '-NonInteractive',
