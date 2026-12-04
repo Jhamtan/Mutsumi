@@ -93,9 +93,11 @@ Chinese and English and can be switched at runtime.
 - Tray icon with a remembered close policy: hide to tray or quit.
 - The window restores its last size on launch.
 - Update checks against GitHub Releases, an About card with a manual check, and
-  an optional check on launch (enabled by default). Windows applies updates in
-  place; the unsigned macOS build can detect an update but cannot install it, so
-  macOS users download the next DMG manually.
+  an optional check on launch (enabled by default). Supported builds show download
+  progress. You can let the download continue in the background or defer a ready
+  update; quitting normally does not install it. To install later, open
+  **Settings → About & updates**. The unsigned macOS build links to the release
+  for a manual download.
 
 ## Tech stack
 
@@ -262,9 +264,12 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   (configurable 64–512 MiB); previews are paged at 10 per page.
 
 Backups and exports are written where you choose them; nothing is uploaded.
-On Windows, select a dedicated empty folder for a new installation. All-users
-installs must be under Program Files. Setup can upgrade a recognized installation
-in place; if it cannot verify the old installation, choose a new empty folder.
+On Windows, only a new installation requires a dedicated empty folder, and a
+new all-users installation must be under Program Files. After you confirm an
+in-app update, setup reuses the verified existing folder and install scope
+instead of asking for a new location. Windows may still request administrator
+approval for an all-users update. Setup stops if it cannot verify ownership
+rather than overwrite unrelated files.
 The uninstaller removes only verified app files from the installation folder.
 It keeps your profile data unless you opt in to removing it in the interactive
 per-user uninstaller; silent and all-users uninstalls always keep it.
