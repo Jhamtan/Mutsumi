@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-04
+
+This patch makes app updates easier to follow and fixes Windows in-place upgrades.
+
+### Added
+
+- Show update download progress and let it continue in the background when the
+  progress dialog is dismissed.
+
+### Changed
+
+- Leave downloaded updates pending until the user explicitly chooses to install
+  them. Dismissing the prompt or quitting normally does not launch setup.
+- Offer a manual download rather than downloading an unsigned macOS update that
+  cannot be installed in the app.
+
+### Fixed
+
+- Reuse the verified Windows installation folder and install scope for an
+  in-app upgrade, without asking the user to select an empty folder.
+- Keep the downloaded update available for retry if setup cannot start.
+
 ## [1.0.2] - 2026-12-04
 
 This patch protects Windows installations from accidental data loss and fixes
@@ -178,7 +200,8 @@ trip itineraries and a photo wall on your own machine.
 - Diary keys are dropped from memory on lock, sign-out and navigation, and the
   renderer flushes pending edits before the session is cleared.
 
-[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.2...HEAD
+[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.3...HEAD
+[1.0.3]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...v1.0.1
 [1.0.0]: https://github.com/Jhamtan/Mutsumi/releases/tag/v1.0.0
