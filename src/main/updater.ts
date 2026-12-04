@@ -4,7 +4,8 @@
  * (enabled by default) and broadcasts update status changes to the renderer.
  */
 import { app, BrowserWindow } from 'electron'
-import updater from 'electron-updater'
+import { win32 } from 'node:path'
+import updater, { type NsisUpdater } from 'electron-updater'
 import Store from 'electron-store'
 import type { UpdateInfoDTO, UpdateSettingsDTO, UpdateStatusDTO } from '../common/types'
 import { AppError } from './errors'
@@ -44,13 +45,20 @@ function setStatus(next: UpdateStatusDTO): void {
   broadcast('update:status', status)
 }
 
+function getUpdateMode(): NonNullable<UpdateInfoDTO['updateMode']> {
+  // Official macOS builds are unsigned and can only offer a manual download.
+  if (process.platform === 'darwin') return 'manual'
+  return process.platform === 'win32' || Boolean(process.env.APPIMAGE) ? 'restart' : 'quit'
+}
+
 /** Configures electron-updater and wires its events to the shared status. */
 export function initUpdater(): void {
   // electron-updater exposes the singleton through a CommonJS getter.
   const { autoUpdater } = updater
   autoUpdater.logger = logger
-  autoUpdater.autoDownload = true
-  autoUpdater.autoInstallOnAppQuit = true
+  autoUpdater.autoDownload = getUpdateMode() !== 'manual'
+  // Dismissing the update prompt must not start an installer on normal quit.
+  autoUpdater.autoInstallOnAppQuit = false
 
   autoUpdater.on('checking-for-update', () => setStatus({ state: 'checking' }))
   autoUpdater.on('update-available', (info) =>
@@ -59,15 +67,26 @@ export function initUpdater(): void {
   autoUpdater.on('update-not-available', (info) =>
     setStatus({ state: 'not-available', version: info.version })
   )
-  autoUpdater.on('download-progress', (progress) =>
-    setStatus({ ...status, state: 'downloading', percent: Math.round(progress.percent) })
-  )
+  autoUpdater.on('download-progress', (progress) => {
+    // A late progress event must not replace the ready-to-install state.
+    if (status.state !== 'available' && status.state !== 'downloading') return
+    if (!Number.isFinite(progress.percent)) return
+    const percent = Math.min(100, Math.max(0, Math.round(progress.percent)))
+    if (status.state === 'downloading' && status.percent === percent) return
+    setStatus({ state: 'downloading', version: status.version, percent })
+  })
   autoUpdater.on('update-downloaded', (info) =>
     setStatus({ state: 'downloaded', version: info.version })
   )
   autoUpdater.on('error', (error) => {
+    const failedInstall = installRequested && status.state === 'downloaded'
     installRequested = false
     logger.error('[Updater]', error)
+    if (failedInstall) {
+      // The package is still cached; a launch failure should not force a re-download.
+      setStatus({ ...status, message: 'Unable to start update installation.' })
+      return
+    }
     setStatus({ state: 'error', message: error.message })
   })
 
@@ -85,10 +104,16 @@ export function checkForUpdates(): UpdateStatusDTO {
     setStatus({ state: 'error', message: 'Auto-update is only available in a packaged build.' })
     return status
   }
-  if (['checking', 'available', 'downloading', 'downloaded'].includes(status.state)) return status
+  const { autoUpdater } = updater
+  if (
+    ['checking', 'downloading', 'downloaded'].includes(status.state) ||
+    (status.state === 'available' && autoUpdater.autoDownload)
+  ) {
+    return status
+  }
 
   const initialStatus = status
-  updater.autoUpdater
+  autoUpdater
     .checkForUpdates()
     .then((result) => {
       if (result === null && status === initialStatus) {
@@ -109,7 +134,18 @@ export function installUpdate(): void {
   // The native updater can defer installation until it is ready to quit.
   installRequested = true
   try {
-    updater.autoUpdater.quitAndInstall()
+    if (status.message) setStatus({ state: 'downloaded', version: status.version })
+    const { autoUpdater } = updater
+    if (process.platform === 'win32') {
+      const windowsUpdater = autoUpdater as NsisUpdater
+      // Send the running install location as a hint; setup still verifies ownership.
+      windowsUpdater.installDirectory = win32.dirname(process.execPath)
+      windowsUpdater.autoRunAppAfterInstall = true
+      // Keep setup interactive so elevation or install errors are not hidden.
+      windowsUpdater.quitAndInstall(false, true)
+    } else {
+      autoUpdater.quitAndInstall()
+    }
     // A failed installer can emit an error synchronously without throwing.
     if (!installRequested) {
       throw new AppError('Unable to start update installation.', 'UPDATE_INSTALL_FAILED')
@@ -136,7 +172,8 @@ export function getAppInfo(): UpdateInfoDTO {
     name: APP_NAME,
     version: app.getVersion(),
     repoUrl: REPO_URL,
-    isPackaged: app.isPackaged
+    isPackaged: app.isPackaged,
+    updateMode: getUpdateMode()
   }
 }
 

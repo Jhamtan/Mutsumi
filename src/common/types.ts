@@ -130,7 +130,7 @@ export interface ResolveCloseDTO {
 export type UpdateState =
   'idle' | 'checking' | 'available' | 'downloading' | 'downloaded' | 'not-available' | 'error'
 
-/** Live update status pushed from the main process to the settings "About" card. */
+/** Live update status shared by the update dialog and the settings page. */
 export interface UpdateStatusDTO {
   state: UpdateState
   version?: string
@@ -144,6 +144,7 @@ export interface UpdateInfoDTO {
   version: string
   repoUrl: string
   isPackaged: boolean
+  updateMode?: 'restart' | 'quit' | 'manual'
 }
 
 /** Persisted auto-update preference (auto check is enabled by default). */
