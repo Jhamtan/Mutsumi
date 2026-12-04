@@ -149,7 +149,7 @@ describe('system session revocation in the app shell', () => {
       getUpdateStatus: async () => ({ success: true, data: { state: 'idle' } })
     })
     const wrapper = mount(App, {
-      global: { plugins: [router, pinia], stubs: { CloseDialog: true } }
+      global: { plugins: [router, pinia], stubs: { CloseDialog: true, UpdateDialog: true } }
     })
     wrappers.add(wrapper)
 

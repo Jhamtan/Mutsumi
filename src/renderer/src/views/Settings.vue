@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { useI18nStore } from '@renderer/store/i18n'
 import { useThemeStore, type ThemeMode } from '@renderer/store/theme'
+import { useUpdateStore } from '@renderer/store/update'
 import { useUserStore } from '@renderer/store/user'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatDate } from '@renderer/utils/date'
-import type { CloseAction, UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
+import type { CloseAction } from '@common/types'
 
 const i18nStore = useI18nStore()
 const themeStore = useThemeStore()
+const updates = useUpdateStore()
 const userStore = useUserStore()
 const operations = useSessionOperation()
 
@@ -16,16 +18,9 @@ const settings = computed(() => i18nStore.t.settings)
 
 // Close-app behavior (minimize to tray / quit), loaded from the main process's persisted store.
 const closeAction = ref<CloseAction>('tray')
-
-// About / update state, loaded from the main process.
-const appInfo = ref<UpdateInfoDTO>({ name: 'Mutsumi', version: '', repoUrl: '', isPackaged: false })
-const updateStatus = ref<UpdateStatusDTO>({ state: 'idle' })
 const autoCheck = ref(true)
-const checkPending = ref(false)
-let updateRevision = 0
 let autoCheckChanged = false
 let closeActionChanged = false
-let unsubscribeUpdate: (() => void) | undefined
 
 // Theme choices are rendered as a segmented control; the store persists the choice.
 const themeOptions = computed<Array<{ value: ThemeMode; label: string; icon: string }>>(() => [
@@ -36,27 +31,7 @@ const themeOptions = computed<Array<{ value: ThemeMode; label: string; icon: str
 
 onMounted(async () => {
   const operation = operations.capture()
-  unsubscribeUpdate = window.api.onUpdateStatus((status) => {
-    if (!operation.isActive()) return
-    updateRevision++
-    updateStatus.value = status
-  })
-
-  // A newer event or manual check takes precedence over the initial snapshot.
-  const revision = updateRevision
   await Promise.allSettled([
-    operation
-      .call(() => window.api.getUpdateStatus())
-      .then((response) => {
-        if (!operation.isActive() || revision !== updateRevision) return
-        if (response?.success && response.data) updateStatus.value = response.data
-      }),
-    operation
-      .call(() => window.api.getAppInfo())
-      .then((response) => {
-        if (operation.isActive() && response?.success && response.data)
-          appInfo.value = response.data
-      }),
     operation
       .call(() => window.api.getUpdateSettings())
       .then((response) => {
@@ -74,71 +49,17 @@ onMounted(async () => {
   ])
 })
 
-onBeforeUnmount(() => {
-  unsubscribeUpdate?.()
-})
-
-// Human-readable status line for the update section.
-const statusText = computed(() => {
-  const t = i18nStore.t.settings
-  switch (updateStatus.value.state) {
-    case 'checking':
-      return t.checking
-    case 'available':
-      return t.updateAvailable.replace('{version}', updateStatus.value.version ?? '')
-    case 'downloading':
-      return t.downloading.replace('{percent}', String(updateStatus.value.percent ?? 0))
-    case 'downloaded':
-      return t.updateDownloaded.replace('{version}', updateStatus.value.version ?? '')
-    case 'not-available':
-      return t.upToDate
-    case 'error':
-      return appInfo.value.isPackaged ? t.checkFail : t.devModeHint
-    default:
-      return ''
-  }
-})
-
-const checkingUpdate = computed(
-  () =>
-    checkPending.value ||
-    updateStatus.value.state === 'checking' ||
-    updateStatus.value.state === 'available' ||
-    updateStatus.value.state === 'downloading'
-)
-
 // Shows the repository host instead of repeating the translated row title.
 const repoHost = computed(() => {
   try {
-    return new URL(appInfo.value.repoUrl).host || i18nStore.t.settings.repo
+    return new URL(updates.appInfo.repoUrl).host || i18nStore.t.settings.repo
   } catch {
     return i18nStore.t.settings.repo
   }
 })
 
-async function handleCheckUpdate() {
-  const operation = operations.capture()
-  if (!operation.isActive() || checkingUpdate.value) return
-  if (!appInfo.value.isPackaged) {
-    ElMessage.info(i18nStore.t.settings.devModeHint)
-    return
-  }
-
-  const revision = updateRevision
-  checkPending.value = true
-  try {
-    const response = await operation.call(() => window.api.checkForUpdates())
-    if (!operation.isActive() || !response) return
-    if (!response.success) ElMessage.error(i18nStore.t.settings.checkFail)
-    else if (revision === updateRevision && response.data) {
-      updateRevision++
-      updateStatus.value = response.data
-    }
-  } catch {
-    if (operation.isActive()) ElMessage.error(i18nStore.t.settings.checkFail)
-  } finally {
-    checkPending.value = false
-  }
+function handleCheckUpdate(): void {
+  if (operations.capture().isActive()) void updates.checkForUpdates()
 }
 
 function saveAutoCheck(value: string | number | boolean) {
@@ -150,17 +71,8 @@ function saveAutoCheck(value: string | number | boolean) {
   void operation.call(() => window.api.setAutoCheck(enabled)).catch(() => undefined)
 }
 
-async function handleInstallUpdate(): Promise<void> {
-  if (updateStatus.value.state !== 'downloaded') return
-  const operation = operations.capture()
-  try {
-    const response = await operation.call(() => window.api.installUpdate())
-    if (operation.isActive() && response && !response.success) {
-      ElMessage.error(i18nStore.t.settings.installFail)
-    }
-  } catch {
-    if (operation.isActive()) ElMessage.error(i18nStore.t.settings.installFail)
-  }
+function handleInstallUpdate(): void {
+  if (operations.capture().isActive()) void updates.installUpdate()
 }
 
 // Persist immediately on change; only the action changes, never the "remember choice" flag.
@@ -314,10 +226,10 @@ async function handleResetWindowSize(): Promise<void> {
           <p class="min-w-0 flex-1 setting-title">{{ settings.version }}</p>
           <div class="ml-auto flex items-center gap-2">
             <span
-              v-if="appInfo.version"
+              v-if="updates.appInfo.version"
               class="inline-flex items-center rounded-full border border-solid border-brand-line bg-brand-tint px-2.5 py-1 text-xs font-semibold text-brand-ink"
             >
-              v{{ appInfo.version }}
+              v{{ updates.appInfo.version }}
             </span>
             <span
               class="inline-flex items-center rounded-full border border-solid border-line bg-surface-muted px-2.5 py-1 text-xs font-semibold text-ink-muted"
@@ -333,7 +245,12 @@ async function handleResetWindowSize(): Promise<void> {
             <p class="setting-title">{{ settings.repo }}</p>
             <p class="setting-desc">{{ settings.repoHint }}</p>
           </div>
-          <a class="text-link ml-auto" :href="appInfo.repoUrl" target="_blank" rel="noreferrer">
+          <a
+            class="text-link ml-auto"
+            :href="updates.appInfo.repoUrl"
+            target="_blank"
+            rel="noreferrer"
+          >
             {{ repoHost }}
             <span class="i-ep-top-right text-xs" aria-hidden="true"></span>
           </a>
@@ -354,31 +271,45 @@ async function handleResetWindowSize(): Promise<void> {
             <p class="setting-title">{{ settings.checkUpdate }}</p>
             <p class="setting-desc flex items-center gap-1.5">
               <span
-                v-if="updateStatus.state === 'downloading'"
+                v-if="updates.status.state === 'downloading'"
                 class="i-ep-loading inline-block animate-spin text-sm"
                 aria-hidden="true"
               ></span>
-              {{ statusText || settings.checkUpdateHint }}
+              {{ updates.statusText || settings.checkUpdateHint }}
+            </p>
+            <p v-if="updates.needsManualDownload" class="mt-1 setting-desc">
+              {{ settings.manualUpdateHint }}
             </p>
           </div>
           <div class="ml-auto flex shrink-0 items-center gap-2">
             <button
-              v-if="updateStatus.state === 'downloaded'"
+              v-if="updates.canInstall"
               type="button"
               class="btn-primary btn-compact check-button"
+              :disabled="updates.installPending"
+              :aria-busy="updates.installPending"
               @click="handleInstallUpdate"
             >
-              {{ settings.restartInstall }}
+              {{ updates.installLabel }}
             </button>
+            <a
+              v-else-if="updates.needsManualDownload && updates.releaseUrl"
+              class="btn-secondary btn-compact no-underline"
+              :href="updates.releaseUrl"
+              target="_blank"
+              rel="noreferrer"
+            >
+              {{ settings.openReleases }}
+            </a>
             <button
               v-else
               type="button"
               class="btn-secondary btn-compact check-button"
-              :disabled="checkingUpdate"
+              :disabled="updates.checking"
               @click="handleCheckUpdate"
             >
               <span class="i-ep-refresh text-base" aria-hidden="true"></span>
-              {{ checkingUpdate ? settings.checking : settings.checkUpdate }}
+              {{ updates.checking ? settings.checking : settings.checkUpdate }}
             </button>
           </div>
         </div>

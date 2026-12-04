@@ -4,6 +4,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { IpcResponse, UpdateSettingsDTO, UpdateStatusDTO } from '@common/types'
+import App from '../../../src/renderer/src/App.vue'
 import Settings from '../../../src/renderer/src/views/Settings.vue'
 
 function deferred<T>() {
@@ -56,6 +57,7 @@ let api: {
   onUpdateStatus: ReturnType<
     typeof vi.fn<(listener: (status: UpdateStatusDTO) => void) => () => void>
   >
+  onSessionRevoked: ReturnType<typeof vi.fn>
 }
 let listeners: Set<(status: UpdateStatusDTO) => void>
 const message = { info: vi.fn(), success: vi.fn(), error: vi.fn() }
@@ -67,20 +69,28 @@ function emitStatus(status: UpdateStatusDTO) {
 function makeRouter() {
   return createRouter({
     history: createMemoryHistory(),
-    routes: [{ path: '/settings', name: 'Settings', component: { template: '<div />' } }]
+    routes: [
+      { path: '/settings', name: 'Settings', component: Settings },
+      { path: '/home', component: { template: '<div />' } }
+    ]
   })
 }
 
-async function mountSettings(flush = true) {
-  const router = makeRouter()
+async function mountSettings(flush = true, router = makeRouter()) {
   await router.push('/settings')
   await router.isReady()
   const pinia = createPinia()
   setActivePinia(pinia)
-  const wrapper = mount(Settings, {
+  const wrapper = mount(App, {
     global: {
       plugins: [pinia, router],
-      stubs: { ElRadioGroup: ElRadioGroupStub, ElRadio: ElRadioStub, ElSwitch: true }
+      stubs: {
+        CloseDialog: true,
+        UpdateDialog: true,
+        ElRadioGroup: ElRadioGroupStub,
+        ElRadio: ElRadioStub,
+        ElSwitch: true
+      }
     }
   })
   if (flush) await flushPromises()
@@ -102,7 +112,8 @@ beforeEach(() => {
         name: 'Mutsumi',
         version: '1.0.0',
         repoUrl: 'https://github.com/Jhamtan/Mutsumi',
-        isPackaged: true
+        isPackaged: true,
+        updateMode: 'restart'
       }
     }),
     getUpdateStatus: vi.fn().mockResolvedValue({ success: true, data: { state: 'idle' } }),
@@ -111,6 +122,7 @@ beforeEach(() => {
     installUpdate: vi.fn().mockResolvedValue({ success: true, data: null }),
     setAutoCheck: vi.fn().mockResolvedValue({ success: true, data: null }),
     resetWindowSize: vi.fn().mockResolvedValue({ success: true, data: null }),
+    onSessionRevoked: vi.fn(() => () => undefined),
     onUpdateStatus: vi.fn((listener) => {
       listeners.add(listener)
       return vi.fn(() => listeners.delete(listener))
@@ -182,7 +194,7 @@ describe('Settings', () => {
       data: { state: 'downloaded', version: '1.1.0' }
     })
     const wrapper = await mountSettings()
-    expect(wrapper.text()).toContain('新版本 v1.1.0 已就绪')
+    expect(wrapper.text()).toContain('新版本 v1.1.0 已下载，等待安装')
     expect(wrapper.get('.check-button').text()).toBe('重启并安装')
   })
 
@@ -214,7 +226,7 @@ describe('Settings', () => {
     emitStatus({ state: 'downloaded', version: '1.1.0' })
     check.resolve({ success: true, data: { state: 'checking' } })
     await flushPromises()
-    expect(wrapper.text()).toContain('新版本 v1.1.0 已就绪')
+    expect(wrapper.text()).toContain('新版本 v1.1.0 已下载，等待安装')
     await wrapper.get('.check-button').trigger('click')
     expect(api.installUpdate).toHaveBeenCalledTimes(1)
   })
