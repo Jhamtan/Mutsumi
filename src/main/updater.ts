@@ -4,6 +4,7 @@
  * (enabled by default) and broadcasts update status changes to the renderer.
  */
 import { app, BrowserWindow } from 'electron'
+import { existsSync } from 'node:fs'
 import { win32 } from 'node:path'
 import updater, { type NsisUpdater } from 'electron-updater'
 import Store from 'electron-store'
@@ -24,6 +25,11 @@ interface UpdateSettings {
 let store: Store<UpdateSettings> | undefined
 let status: UpdateStatusDTO = { state: 'idle' }
 let installRequested = false
+let pendingWindowsInstaller: string | undefined
+
+function hasWindowsInstaller(): boolean {
+  return pendingWindowsInstaller !== undefined && existsSync(pendingWindowsInstaller)
+}
 
 function getStore(): Store<UpdateSettings> {
   store ??= new Store<UpdateSettings>({
@@ -51,14 +57,30 @@ function getUpdateMode(): NonNullable<UpdateInfoDTO['updateMode']> {
   return process.platform === 'win32' || Boolean(process.env.APPIMAGE) ? 'restart' : 'quit'
 }
 
+function shouldInstallOnQuit(): boolean {
+  return app.isPackaged && process.platform === 'win32'
+}
+
 /** Configures electron-updater and wires its events to the shared status. */
 export function initUpdater(): void {
   // electron-updater exposes the singleton through a CommonJS getter.
   const { autoUpdater } = updater
+  const installOnQuit = shouldInstallOnQuit()
   autoUpdater.logger = logger
   autoUpdater.autoDownload = getUpdateMode() !== 'manual'
-  // Dismissing the update prompt must not start an installer on normal quit.
-  autoUpdater.autoInstallOnAppQuit = false
+  autoUpdater.autoInstallOnAppQuit = installOnQuit
+  if (installOnQuit) {
+    // Both install paths pass this as a hint; NSIS still verifies the registered target and scope.
+    const windowsUpdater = autoUpdater as NsisUpdater
+    windowsUpdater.installDirectory = win32.dirname(process.execPath)
+    // This runs before BaseUpdater's quit listener, which is added after update-downloaded.
+    // Avoid handing a missing installer to its shell fallback, which doesn't forward update flags.
+    app.once('quit', () => {
+      if (status.state !== 'downloaded' || !hasWindowsInstaller()) {
+        autoUpdater.autoInstallOnAppQuit = false
+      }
+    })
+  }
 
   autoUpdater.on('checking-for-update', () => setStatus({ state: 'checking' }))
   autoUpdater.on('update-available', (info) =>
@@ -75,9 +97,10 @@ export function initUpdater(): void {
     if (status.state === 'downloading' && status.percent === percent) return
     setStatus({ state: 'downloading', version: status.version, percent })
   })
-  autoUpdater.on('update-downloaded', (info) =>
+  autoUpdater.on('update-downloaded', (info) => {
+    if (installOnQuit) pendingWindowsInstaller = info.downloadedFile
     setStatus({ state: 'downloaded', version: info.version })
-  )
+  })
   autoUpdater.on('error', (error) => {
     const failedInstall = installRequested && status.state === 'downloaded'
     installRequested = false
@@ -87,6 +110,8 @@ export function initUpdater(): void {
       setStatus({ ...status, message: 'Unable to start update installation.' })
       return
     }
+    // Post-download blockmap housekeeping can fail after the installer is ready.
+    if (status.state === 'downloaded' && hasWindowsInstaller()) return
     setStatus({ state: 'error', message: error.message })
   })
 
@@ -131,6 +156,11 @@ export function installUpdate(): void {
   if (status.state !== 'downloaded') {
     throw new AppError('No downloaded update is ready to install.', 'UPDATE_NOT_READY')
   }
+  if (shouldInstallOnQuit() && !hasWindowsInstaller()) {
+    pendingWindowsInstaller = undefined
+    setStatus({ state: 'error', message: 'The downloaded update is no longer available.' })
+    throw new AppError('The downloaded update is no longer available.', 'UPDATE_NOT_READY')
+  }
   // The native updater can defer installation until it is ready to quit.
   installRequested = true
   try {
@@ -173,7 +203,8 @@ export function getAppInfo(): UpdateInfoDTO {
     version: app.getVersion(),
     repoUrl: REPO_URL,
     isPackaged: app.isPackaged,
-    updateMode: getUpdateMode()
+    updateMode: getUpdateMode(),
+    installOnQuit: shouldInstallOnQuit()
   }
 }
 

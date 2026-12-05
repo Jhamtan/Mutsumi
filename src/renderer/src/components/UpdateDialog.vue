@@ -14,6 +14,12 @@ const installHint = computed(() => {
   if (updates.mode === 'quit') return t.value.linuxInstallHint
   return t.value.installHint
 })
+
+function closeDialog(): void {
+  // Let model-value close the dialog. Element Plus's done callback hides immediately,
+  // which can swallow a ready notice arriving in the same render cycle.
+  updates.dismissDialog()
+}
 </script>
 
 <template>
@@ -23,7 +29,7 @@ const installHint = computed(() => {
     :show-close="!updates.installPending"
     :close-on-click-modal="false"
     :close-on-press-escape="!updates.installPending"
-    :before-close="updates.dismissDialog"
+    :before-close="closeDialog"
     width="min(440px, 92vw)"
     append-to-body
   >
@@ -52,7 +58,9 @@ const installHint = computed(() => {
       </p>
       <template v-else>
         <p class="text-sm leading-relaxed text-ink-muted">{{ installHint }}</p>
-        <p class="text-sm leading-relaxed text-ink-muted">{{ t.deferInstallHint }}</p>
+        <p class="text-sm leading-relaxed text-ink-muted">
+          {{ updates.installOnQuit ? t.installOnQuitHint : t.deferInstallHint }}
+        </p>
       </template>
     </div>
 

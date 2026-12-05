@@ -454,6 +454,8 @@ export const useI18nStore = defineStore('i18n', () => {
         installHint: '应用会退出以安装更新。',
         deferInstallHint:
           '选择稍后或关闭此提示，不会在正常退出时安装。你可以在「设置 → 关于与更新」中手动安装。',
+        installOnQuitHint:
+          '下次正常退出时，应用会尝试安装更新，不会自动重启。为所有用户安装时，系统可能要求管理员授权。你也可以在「设置 → 关于与更新」中手动安装。',
         manualUpdateTitle: '发现新版本',
         manualUpdateHint:
           '当前 macOS 版本不支持在应用内安装更新。请从 GitHub 发布页下载并手动替换应用。',
@@ -931,6 +933,8 @@ export const useI18nStore = defineStore('i18n', () => {
         installHint: 'The app will quit to install the update.',
         deferInstallHint:
           'Choosing Later or closing this prompt will not install the update when you quit normally. You can install it from Settings → About & updates.',
+        installOnQuitHint:
+          'The app will try to install the update the next time you quit normally, without reopening. An installation for all users may require administrator approval. You can also install it from Settings → About & updates.',
         manualUpdateTitle: 'Update available',
         manualUpdateHint:
           'This macOS build cannot install updates in the app. Download the new version from GitHub Releases and replace the app manually.',

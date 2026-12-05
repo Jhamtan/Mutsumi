@@ -145,6 +145,7 @@ export interface UpdateInfoDTO {
   repoUrl: string
   isPackaged: boolean
   updateMode?: 'restart' | 'quit' | 'manual'
+  installOnQuit?: boolean
 }
 
 /** Persisted auto-update preference (auto check is enabled by default). */

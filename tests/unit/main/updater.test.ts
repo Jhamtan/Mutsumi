@@ -1,14 +1,20 @@
 import { EventEmitter } from 'node:events'
+import type { NsisUpdater } from 'electron-updater'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { app, send, getAllWindows, checkForUpdates, quitAndInstall, logger } = vi.hoisted(() => ({
-  app: { isPackaged: true, getVersion: () => '1.0.2' },
+const { send, getAllWindows, checkForUpdates, quitAndInstall, logger } = vi.hoisted(() => ({
   send: vi.fn(),
   getAllWindows: vi.fn(),
   checkForUpdates: vi.fn(),
   quitAndInstall: vi.fn(),
-  logger: { error: vi.fn() }
+  logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() }
 }))
+
+const app = Object.assign(new EventEmitter(), { isPackaged: true, getVersion: () => '1.0.2' })
+const windowsExecPath = 'D:\\Program Files\\Mutsumi\\mutsumi.exe'
+const windowsInstallDirectory = 'D:\\Program Files\\Mutsumi'
+const installerPath = process.execPath
+const missingInstallerPath = `${installerPath}.missing-setup.exe`
 
 const autoUpdater = Object.assign(new EventEmitter(), {
   autoDownload: true,
@@ -17,6 +23,11 @@ const autoUpdater = Object.assign(new EventEmitter(), {
   checkForUpdates,
   quitAndInstall
 })
+let selectedUpdater: typeof autoUpdater | NsisUpdater = autoUpdater
+
+function emitDownloaded(downloadedFile = installerPath): void {
+  autoUpdater.emit('update-downloaded', { version: '1.1.0', downloadedFile })
+}
 
 function withPlatform<T>(platform: NodeJS.Platform, run: () => T, execPath = process.execPath): T {
   const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -35,7 +46,7 @@ vi.mock('electron', () => ({ app, BrowserWindow: { getAllWindows } }))
 vi.mock('electron-updater', () => ({
   default: {
     get autoUpdater() {
-      return autoUpdater
+      return selectedUpdater
     }
   }
 }))
@@ -59,6 +70,8 @@ let service: typeof import('../../../src/main/updater')
 beforeEach(async () => {
   vi.useFakeTimers()
   vi.resetModules()
+  selectedUpdater = autoUpdater
+  app.removeAllListeners()
   autoUpdater.removeAllListeners()
   autoUpdater.installDirectory = undefined
   app.isPackaged = true
@@ -66,7 +79,7 @@ beforeEach(async () => {
   quitAndInstall.mockReset()
   getAllWindows.mockReturnValue([{ isDestroyed: () => false, webContents: { send } }])
   service = await import('../../../src/main/updater')
-  withPlatform('win32', service.initUpdater)
+  withPlatform('win32', service.initUpdater, windowsExecPath)
 })
 
 afterEach(() => {
@@ -75,19 +88,102 @@ afterEach(() => {
 })
 
 describe('updater', () => {
-  it('downloads automatically without installing on normal quit', () => {
+  it('arms Windows installation on quit without installing immediately on download', () => {
     expect(autoUpdater.autoDownload).toBe(true)
-    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(true)
+    expect(autoUpdater.installDirectory).toBe(windowsInstallDirectory)
+    expect(withPlatform('win32', service.getAppInfo).installOnQuit).toBe(true)
+    emitDownloaded()
     expect(quitAndInstall).not.toHaveBeenCalled()
   })
 
+  it.each([
+    { title: 'normal quit', exitCode: 0, file: installerPath, mode: 'silent' },
+    { title: 'abnormal exit', exitCode: 1, file: installerPath, mode: 'skip' },
+    { title: 'missing installer', exitCode: 0, file: missingInstallerPath, mode: 'skip' },
+    { title: 'quit after an explicit install', exitCode: 0, file: installerPath, mode: 'explicit' }
+  ])('launches at most one installer on $title', async ({ exitCode, file, mode }) => {
+    const { NsisUpdater: RealNsisUpdater } =
+      await vi.importActual<typeof import('electron-updater')>('electron-updater')
+    const { ElectronAppAdapter } = await import('electron-updater/out/ElectronAppAdapter.js')
+    const { DownloadedUpdateHelper } =
+      await import('electron-updater/out/DownloadedUpdateHelper.js')
+    const spawnInstaller = vi.fn().mockResolvedValue(true)
+    class TestNsisUpdater extends RealNsisUpdater {
+      protected override spawnLog = spawnInstaller
+
+      async stageDownload(): Promise<void> {
+        const updateFile = { url: 'installer.exe', sha512: 'unused-checksum' }
+        const info = {
+          version: '1.1.0',
+          files: [updateFile],
+          path: updateFile.url,
+          sha512: updateFile.sha512,
+          releaseDate: '2026-01-01'
+        }
+        // Start at the already-verified stage; do not download or execute a real installer.
+        this.downloadedUpdateHelper = new DownloadedUpdateHelper('')
+        await this.downloadedUpdateHelper.setDownloadedFile(
+          file,
+          null,
+          info,
+          { url: new URL('https://example.com/installer.exe'), info: updateFile },
+          updateFile.url,
+          false
+        )
+        this.dispatchUpdateDownloaded({ ...info, downloadedFile: file })
+        this.addQuitHandler()
+      }
+    }
+    const nsis = new TestNsisUpdater(undefined, new ElectronAppAdapter(app))
+    selectedUpdater = nsis
+    app.removeAllListeners()
+    withPlatform('win32', service.initUpdater, windowsExecPath)
+    await nsis.stageDownload()
+
+    app.emit('before-quit')
+    app.emit('will-quit')
+    expect(spawnInstaller).not.toHaveBeenCalled()
+    if (mode === 'explicit') {
+      withPlatform('win32', service.installUpdate, windowsExecPath)
+      expect(spawnInstaller).toHaveBeenCalledOnce()
+    }
+    app.emit('quit', {}, exitCode)
+    app.emit('quit', {}, exitCode)
+    if (mode === 'skip') {
+      expect(spawnInstaller).not.toHaveBeenCalled()
+    } else {
+      expect(spawnInstaller).toHaveBeenCalledExactlyOnceWith(file, [
+        '--updated',
+        mode === 'silent' ? '/S' : '--force-run',
+        `/D=${windowsInstallDirectory}`
+      ])
+    }
+  })
+
   it('uses the running Windows install directory and keeps setup interactive', () => {
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     withPlatform('win32', service.installUpdate, 'D:\\Program Files\\Mutsumi\\mutsumi.exe')
 
     expect(autoUpdater.installDirectory).toBe('D:\\Program Files\\Mutsumi')
     expect(quitAndInstall).toHaveBeenCalledExactlyOnceWith(false, true)
+  })
+
+  it('lets the user recheck when a previously downloaded Windows installer is gone', () => {
+    emitDownloaded(missingInstallerPath)
+    expect(() => withPlatform('win32', service.installUpdate, windowsExecPath)).toThrow(
+      expect.objectContaining({ code: 'UPDATE_NOT_READY' })
+    )
+    expect(quitAndInstall).not.toHaveBeenCalled()
+    expect(service.getUpdateStatus().state).toBe('error')
+    service.checkForUpdates()
+    expect(checkForUpdates).toHaveBeenCalledOnce()
+  })
+
+  it('keeps a valid Windows installer ready after a late cache error', () => {
+    emitDownloaded()
+    autoUpdater.emit('error', new Error('Could not copy the blockmap'))
+    expect(service.getUpdateStatus()).toEqual({ state: 'downloaded', version: '1.1.0' })
   })
 
   it('offers a manual download rather than downloading the unsigned macOS build', () => {
@@ -97,6 +193,8 @@ describe('updater', () => {
       expect(service.getAppInfo().updateMode).toBe('manual')
     })
     expect(autoUpdater.autoDownload).toBe(false)
+    expect(autoUpdater.autoInstallOnAppQuit).toBe(false)
+    expect(withPlatform('darwin', service.getAppInfo).installOnQuit).toBe(false)
     autoUpdater.emit('update-available', { version: '1.1.0' })
     service.checkForUpdates()
     expect(checkForUpdates).toHaveBeenCalledOnce()
@@ -123,7 +221,7 @@ describe('updater', () => {
     expect(send).not.toHaveBeenCalled()
     autoUpdater.emit('download-progress', { percent: 150 })
     expect(service.getUpdateStatus().percent).toBe(100)
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     autoUpdater.emit('download-progress', { percent: 98 })
     expect(service.getUpdateStatus()).toEqual({ state: 'downloaded', version: '1.1.0' })
   })
@@ -138,14 +236,14 @@ describe('updater', () => {
     )
     expect(quitAndInstall).not.toHaveBeenCalled()
 
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     service.installUpdate()
     service.installUpdate()
     expect(quitAndInstall).toHaveBeenCalledTimes(1)
   })
 
   it('allows retrying when installation throws synchronously', () => {
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     quitAndInstall.mockImplementationOnce(() => {
       throw new Error('Installer did not start')
     })
@@ -156,7 +254,7 @@ describe('updater', () => {
   })
 
   it('allows a new install attempt after an installer error event', () => {
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     quitAndInstall.mockImplementationOnce(() => {
       autoUpdater.emit('error', new Error('Installer unavailable'))
     })
@@ -184,7 +282,7 @@ describe('updater', () => {
     expect(service.checkForUpdates()).toMatchObject({ state: 'available' })
     autoUpdater.emit('download-progress', { percent: 40 })
     expect(service.checkForUpdates()).toMatchObject({ state: 'downloading' })
-    autoUpdater.emit('update-downloaded', { version: '1.1.0' })
+    emitDownloaded()
     expect(service.checkForUpdates()).toMatchObject({ state: 'downloaded' })
     await vi.advanceTimersByTimeAsync(5_000)
     expect(checkForUpdates).toHaveBeenCalledTimes(1)

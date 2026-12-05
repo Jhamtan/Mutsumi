@@ -6,6 +6,8 @@ type UpdateMode = NonNullable<UpdateInfoDTO['updateMode']> | 'apply'
 type UpdateFailure = 'check' | 'download' | 'install'
 type UpdateDialog = 'progress' | 'ready'
 
+const DISMISSED_UPDATE_KEY = 'mutsumi:update-dismissed-version'
+
 interface UpdateOffer {
   version?: string
   progressHidden: boolean
@@ -38,11 +40,18 @@ export const useUpdateStore = defineStore('update', () => {
   let connection: symbol | undefined
   let statusRevision = 0
   let installRequest: symbol | undefined
+  let dismissedVersion: string | null = null
+  try {
+    dismissedVersion = localStorage.getItem(DISMISSED_UPDATE_KEY)
+  } catch {
+    // The offer can still be dismissed for this renderer lifetime.
+  }
 
   // One version can be dismissed while downloading without suppressing its ready notice.
   const offers = new Map<string, UpdateOffer>()
   let activeOffer: UpdateOffer | undefined
   const mode = computed(() => appInfo.value.updateMode ?? fallbackMode())
+  const installOnQuit = computed(() => appInfo.value.installOnQuit ?? fallbackMode() === 'restart')
   const releaseUrl = computed(() => {
     try {
       const url = new URL(appInfo.value.repoUrl)
@@ -130,6 +139,11 @@ export const useUpdateStore = defineStore('update', () => {
   }
 
   function showOffer(offer: UpdateOffer, wasActive: boolean): void {
+    // The updater re-emits progress and ready events if the old version runs again.
+    if (offer.version && offer.version === dismissedVersion && mode.value !== 'manual') {
+      dialog.value = null
+      return
+    }
     if (status.value.state === 'downloaded' || mode.value === 'manual') {
       if (offer.readyShown) {
         if (!wasActive || dialog.value !== 'ready') dialog.value = null
@@ -265,6 +279,14 @@ export const useUpdateStore = defineStore('update', () => {
   function dismissDialog(): void {
     if (installPending.value) return
     if (dialog.value === 'progress' && activeOffer) activeOffer.progressHidden = true
+    if (dialog.value === 'ready' && installOnQuit.value && activeOffer?.version) {
+      dismissedVersion = activeOffer.version
+      try {
+        localStorage.setItem(DISMISSED_UPDATE_KEY, dismissedVersion)
+      } catch {
+        // Keep the dismissal in memory when storage is unavailable.
+      }
+    }
     dialog.value = null
   }
 
@@ -295,6 +317,7 @@ export const useUpdateStore = defineStore('update', () => {
     dialog,
     failure,
     mode,
+    installOnQuit,
     releaseUrl,
     progress,
     checking,

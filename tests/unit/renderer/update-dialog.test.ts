@@ -3,7 +3,7 @@ import { useI18nStore } from '@renderer/store/i18n'
 import { useUserStore } from '@renderer/store/user'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import { defineComponent, h, type PropType } from 'vue'
+import { defineComponent, h, ref, watch, type PropType } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import App from '../../../src/renderer/src/App.vue'
@@ -18,14 +18,23 @@ const ElDialogStub = defineComponent({
   },
   emits: ['update:modelValue'],
   setup(props, { emit, slots }) {
+    const visible = ref(props.modelValue)
+    watch(
+      () => props.modelValue,
+      (value) => (visible.value = value)
+    )
     return () =>
-      props.modelValue
+      visible.value
         ? h('section', { 'data-testid': 'update-dialog' }, [
             h('strong', props.title),
             props.showClose
               ? h('button', {
                   'data-testid': 'close-update',
-                  onClick: () => props.beforeClose?.(() => emit('update:modelValue', false))
+                  onClick: () =>
+                    props.beforeClose?.(() => {
+                      visible.value = false
+                      emit('update:modelValue', false)
+                    })
                 })
               : null,
             slots.default?.(),
@@ -58,6 +67,8 @@ const message = { error: vi.fn() }
 const downloaded = { state: 'downloaded', version: '1.1.0' } satisfies UpdateStatusDTO
 
 beforeEach(() => {
+  localStorage.clear()
+  message.error.mockClear()
   emitStatus = () => undefined
   revokeSession = () => undefined
   api.onUpdateStatus.mockReset().mockImplementation((listener) => {
@@ -86,7 +97,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-async function mountShell(mode: UpdateInfoDTO['updateMode'] = 'restart') {
+async function mountShell(
+  mode: UpdateInfoDTO['updateMode'] = 'restart',
+  installOnQuit = mode === 'restart'
+) {
   api.getAppInfo.mockReset().mockResolvedValue({
     success: true,
     data: {
@@ -94,7 +108,8 @@ async function mountShell(mode: UpdateInfoDTO['updateMode'] = 'restart') {
       version: '1.0.2',
       repoUrl: 'https://github.com/Jhamtan/Mutsumi',
       isPackaged: true,
-      updateMode: mode
+      updateMode: mode,
+      installOnQuit
     }
   })
   const EmptyView = { template: '<div />' }
@@ -182,7 +197,7 @@ describe('application update dialog', () => {
       api.getUpdateStatus.mockResolvedValueOnce({ success: true, data: downloaded })
       const { wrapper, router } = await mountShell()
       expect(wrapper.get('[data-testid="install-update"]').text()).toBe('Restart and install')
-      expect(wrapper.text()).toContain('will not install the update when you quit normally')
+      expect(wrapper.text()).toContain('the next time you quit normally, without reopening')
       await wrapper.get(`[data-testid="${dismiss}"]`).trigger('click')
       revokeSession()
       emitStatus(downloaded)
@@ -194,10 +209,64 @@ describe('application update dialog', () => {
       await router.push('/settings')
       await flushPromises()
       expect(api.onUpdateStatus).toHaveBeenCalledOnce()
-      await wrapper.get('.check-button').trigger('click')
+      expect(wrapper.get('.check-button').text()).toBe('Restart and install')
+      wrapper.unmount()
+
+      // A tray hide keeps this renderer; a reload or unsuccessful update makes a new one.
+      const reopened = await mountShell()
+      for (const status of [
+        { state: 'available', version: downloaded.version },
+        { state: 'downloading', version: downloaded.version, percent: 90 },
+        downloaded
+      ] satisfies UpdateStatusDTO[]) {
+        emitStatus(status)
+        await flushPromises()
+        expect(reopened.wrapper.find('[data-testid="update-dialog"]').exists()).toBe(false)
+      }
+      expect(api.installUpdate).not.toHaveBeenCalled()
+
+      await reopened.router.push('/settings')
+      await flushPromises()
+      await reopened.wrapper.get('.check-button').trigger('click')
       expect(api.installUpdate).toHaveBeenCalledOnce()
+      reopened.wrapper.unmount()
     }
   )
+
+  it('keeps the ready dialog visible when download finishes in the same cycle as close', async () => {
+    const { wrapper } = await mountShell()
+    emitStatus({ state: 'downloading', version: '1.1.0', percent: 99 })
+    await flushPromises()
+    const close = wrapper.get('[data-testid="close-update"]').trigger('click')
+    emitStatus(downloaded)
+    await close
+    expect(wrapper.get('[data-testid="install-update"]').text()).toBe('Restart and install')
+    wrapper.unmount()
+  })
+
+  it('shows a new version after reload even when the previous version was deferred', async () => {
+    const first = await mountShell()
+    emitStatus(downloaded)
+    await flushPromises()
+    await first.wrapper.get('[data-testid="dismiss-update"]').trigger('click')
+    first.wrapper.unmount()
+
+    api.getUpdateStatus.mockResolvedValueOnce({
+      success: true,
+      data: { ...downloaded, version: '1.2.0' }
+    })
+    const reopened = await mountShell()
+    expect(reopened.wrapper.text()).toContain('Version 1.2.0 is downloaded and ready to install.')
+    reopened.wrapper.unmount()
+  })
+
+  it('does not advertise automatic installation for a non-Windows restart build', async () => {
+    const { wrapper } = await mountShell('restart', false)
+    emitStatus(downloaded)
+    await flushPromises()
+    expect(wrapper.text()).toContain('will not install the update when you quit normally')
+    wrapper.unmount()
+  })
 
   it('only offers the release link on a manual-install build', async () => {
     const { wrapper } = await mountShell('manual')
