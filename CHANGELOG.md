@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-05
+
+This patch fixes Windows installation and updates in custom folders. When
+updating from Windows 1.0.3, open **Settings → About & updates** and choose
+**Restart and install**: that version does not install on normal quit.
+
+### Changed
+
+- When the selected folder already contains unrelated files, new Windows
+  installations use a `Mutsumi` subfolder and show the final destination before
+  installing.
+- On Windows, choose **Later** or close the downloaded update prompt to queue
+  the update for the next normal quit. The same version won't prompt again, and
+  the app won't reopen after installation. All-users updates may still prompt
+  for administrator approval.
+
+### Fixed
+
+- Choose a custom local folder outside Program Files for an all-users Windows
+  installation. Setup and in-app updates reuse the verified existing folder and
+  installation scope without moving or deleting user data.
+
 ## [1.0.3] - 2026-12-04
 
 This patch makes app updates easier to follow and fixes Windows in-place upgrades.
@@ -200,7 +222,8 @@ trip itineraries and a photo wall on your own machine.
 - Diary keys are dropped from memory on lock, sign-out and navigation, and the
   renderer flushes pending edits before the session is cleared.
 
-[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.3...HEAD
+[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.4...HEAD
+[1.0.4]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.3...v1.0.4
 [1.0.3]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.2...v1.0.3
 [1.0.2]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...v1.0.2
 [1.0.1]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.0...v1.0.1
