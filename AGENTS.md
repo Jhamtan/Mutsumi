@@ -1,0 +1,54 @@
+# AGENTS.md
+
+本文件约束 AI 编码代理在本仓库中的行为，以下规则优先于模型的默认习惯。
+
+## 代码语言
+
+- 所有代码注释一律使用英文：行内注释（`//`、`#`）、块注释（`/* */`）、文档注释、JSDoc/TSDoc 全部英文。
+- 所有标识符一律使用英文：变量、函数、方法、类、接口、类型、枚举、常量、文件名、目录名。
+- 禁止在源码和注释中出现中文；面向用户的界面文案统一走 i18n 资源。
+- Git 提交信息使用英文。
+
+## 前端样式
+
+- 优先使用 UnoCSS 原子类，不要新增独立 CSS 文件。
+- 只有原子类无法表达时才写 `<style>` 或样式文件（复杂动画、伪元素、深度选择器），并在注释里说明原因。
+- 新增主题 token、快捷方式（shortcuts）、预设时，改 `uno.config.*`，不要散落在组件内部。
+- 不擅自引入新的 CSS 框架或 UI 组件库。
+
+## 开发流程
+
+- 修改前先阅读相关文件，遵循现有目录结构、命名与代码风格。
+- 只做任务要求的改动，不做无关重构或格式化。
+- 修改后运行项目已有的 lint / typecheck / test，确保通过。
+- 新增逻辑时写必要的英文注释解释"为什么"，不要逐行复述"做了什么"。
+
+## 提交规范（Conventional Commits）
+
+提交信息遵循 [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/)，格式：
+
+```text
+<type>(<scope>): <description>
+
+[optional body]
+
+[optional footer(s)]
+```
+
+- `type` 只能取：`feat`、`fix`、`docs`、`style`、`refactor`、`perf`、`test`、`build`、`ci`、`chore`、`revert`。
+- `scope` 可选，英文小写，表示影响范围（如 `renderer`、`main`、`db`、`i18n`）。
+- `description` 用英文祈使语气，首字母小写，结尾不加句号。
+- 破坏性变更：在 type 后加 `!`（如 `feat(core)!: ...`），并在 footer 写 `BREAKING CHANGE: <说明>`。
+- 关联 issue 时在 footer 写 `Closes #123` 或 `Refs #123`。
+- 一次提交只做一件事，不混入无关改动。
+
+## 变更日志（Keep a Changelog）
+
+`CHANGELOG.md` 遵循 [Keep a Changelog v1.1.0](https://keepachangelog.com/en/1.1.0/)，版本号遵循 [Semantic Versioning](https://semver.org/)。
+
+- 始终保留 `## [Unreleased]` 段，未发布的改动先写在这里。
+- 版本段格式：`## [1.2.0] - YYYY-MM-DD`。
+- 只用以下小节：`### Added`、`### Changed`、`### Deprecated`、`### Removed`、`### Fixed`、`### Security`。
+- 条目用英文，描述对使用者的影响，而不是罗列 commit。
+- 发布时把 `Unreleased` 的内容移到新版本段下，并补上日期。
+- 文件末尾维护版本比较链接（如 `[Unreleased]: https://github.com/Jhamtan/Mutsumi/compare/v1.0.1...HEAD`）。
