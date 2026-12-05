@@ -94,10 +94,13 @@ Chinese and English and can be switched at runtime.
 - The window restores its last size on launch.
 - Update checks against GitHub Releases, an About card with a manual check, and
   an optional check on launch (enabled by default). Supported builds show download
-  progress. You can let the download continue in the background or defer a ready
-  update; quitting normally does not install it. To install later, open
-  **Settings → About & updates**. The unsigned macOS build links to the release
-  for a manual download.
+  progress and let the download continue in the background. On Windows, choosing
+  **Later** or closing the ready prompt dismisses it for that version.
+  Mutsumi tries to install it the next time you quit normally, without reopening
+  the app. If closing the window hides it to the tray, choose **Quit** from the
+  tray menu instead. You can also install from **Settings → About & updates**.
+  Other supported builds require you to start installation explicitly; the
+  unsigned macOS build links to the release for a manual download.
 
 ## Tech stack
 
@@ -226,6 +229,14 @@ To open an unsigned build anyway, pick either method:
    Replace the path if you installed the app somewhere else. The same command
    works for a copy run directly from the mounted DMG.
 
+Windows Setup recommends `Program Files\Mutsumi` for an all-users installation,
+but you can choose another local folder. For a new installation, selecting a
+folder with unrelated files makes Setup use a `Mutsumi` subfolder. If that
+subfolder also contains unrelated files, choose a different destination. Setup
+and in-app updates reuse the verified existing folder and installation scope
+when upgrading, without overwriting unrelated files. Windows may request
+administrator approval for an all-users installation or update.
+
 Windows builds are also unsigned, so SmartScreen may show _"Windows protected
 your PC"_ on first run. Choose **More info → Run anyway** after checking the
 publisher and, if you want, comparing the file hash against `SHA256SUMS.txt`.
@@ -264,13 +275,7 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   (configurable 64–512 MiB); previews are paged at 10 per page.
 
 Backups and exports are written where you choose them; nothing is uploaded.
-On Windows, only a new installation requires a dedicated empty folder, and a
-new all-users installation must be under Program Files. After you confirm an
-in-app update, setup reuses the verified existing folder and install scope
-instead of asking for a new location. Windows may still request administrator
-approval for an all-users update. Setup stops if it cannot verify ownership
-rather than overwrite unrelated files.
-The uninstaller removes only verified app files from the installation folder.
+The Windows uninstaller removes only verified app files from the installation folder.
 It keeps your profile data unless you opt in to removing it in the interactive
 per-user uninstaller; silent and all-users uninstalls always keep it.
 
