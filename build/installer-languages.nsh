@@ -28,6 +28,10 @@ LangString MutsumiRestartUnavailable ${LANG_ENGLISH} "Mutsumi was updated but co
 LangString MutsumiRestartUnavailable ${LANG_SIMPCHINESE} "Mutsumi 已更新，但无法以原用户身份重启。请从开始菜单正常打开 Mutsumi。"
 LangString MutsumiDataTitle ${LANG_ENGLISH} "User data"
 LangString MutsumiDataTitle ${LANG_SIMPCHINESE} "用户数据"
+!ifdef BUILD_UNINSTALLER
+  LangString MutsumiUnsafeUninstallDirectory ${LANG_ENGLISH} "This folder could not be verified as a removable Mutsumi installation. No other installation was selected. See the uninstallation details."
+  LangString MutsumiUnsafeUninstallDirectory ${LANG_SIMPCHINESE} "无法确认此目录是可以安全卸载的 Mutsumi 安装。未改为卸载其他目录。请查看卸载详情。"
+!endif
 LangString MutsumiDataHint ${LANG_ENGLISH} "Choose whether to remove this account's saved Mutsumi data."
 LangString MutsumiDataHint ${LANG_SIMPCHINESE} "请选择是否删除当前账户保存的 Mutsumi 数据。"
 LangString MutsumiDeleteData ${LANG_ENGLISH} "Also delete my diaries, photos and settings"

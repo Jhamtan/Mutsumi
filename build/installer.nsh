@@ -28,6 +28,10 @@ Var MutsumiPowerShell
 !else
   Var MutsumiRemoveData
   Var MutsumiDataCheckbox
+  Var MutsumiUninstallPath
+  Var MutsumiUninstallScope
+  Var MutsumiOuterUserPath
+  Var MutsumiOuterDataPath
 !endif
 
 !ifndef MUI_UNICON
@@ -119,6 +123,15 @@ Var MutsumiPowerShell
   Pop $8
 !macroend
 
+!macro MutsumiExposeShortcuts
+  !insertmacro MutsumiEnvironment DESKTOP_DIR "$DESKTOP"
+  !insertmacro MutsumiEnvironment PROGRAMS_DIR "$SMPROGRAMS"
+  !insertmacro MutsumiEnvironment DESKTOP_LINK "$newDesktopLink"
+  !insertmacro MutsumiEnvironment START_MENU_LINK "$newStartMenuLink"
+  !insertmacro MutsumiEnvironment OLD_DESKTOP_LINK "$oldDesktopLink"
+  !insertmacro MutsumiEnvironment OLD_START_MENU_LINK "$oldStartMenuLink"
+!macroend
+
 !macro MutsumiRunPolicy ACTION
   !insertmacro MutsumiExtractPolicy
   !insertmacro MutsumiResolveDataDir
@@ -129,15 +142,24 @@ Var MutsumiPowerShell
   ${Else}
     ReadRegStr $MutsumiOtherPath HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${EndIf}
+  !ifdef BUILD_UNINSTALLER
+    ${If} $MutsumiOuterDataPath != ""
+      StrCpy $MutsumiDataPath $MutsumiOuterDataPath
+      StrCpy $MutsumiOtherPath $MutsumiOuterUserPath
+    ${EndIf}
+  !endif
   !insertmacro MutsumiEnvironment INSTALL_PATH "$INSTDIR"
   !insertmacro MutsumiEnvironment DATA_PATH "$MutsumiDataPath"
   !insertmacro MutsumiEnvironment PREVIOUS_PATH "$MutsumiPreviousPath"
   !insertmacro MutsumiEnvironment PREVIOUS_VERSION "$MutsumiPreviousVersion"
   !insertmacro MutsumiEnvironment OTHER_PATH "$MutsumiOtherPath"
   !ifdef BUILD_UNINSTALLER
+    !insertmacro MutsumiEnvironment UNINSTALL "1"
+    !insertmacro MutsumiEnvironment UPGRADE "0"
     !insertmacro MutsumiEnvironment INSTALL_MODE "$installMode"
     !insertmacro MutsumiEnvironment REMOVE_DATA "$MutsumiRemoveData"
   !else
+    !insertmacro MutsumiEnvironment UNINSTALL "0"
     !insertmacro MutsumiEnvironment STAGE_PATH "$MutsumiStagePath"
     ${If} ${isUpdated}
       !insertmacro MutsumiEnvironment UPGRADE "1"
@@ -152,19 +174,27 @@ Var MutsumiPowerShell
   DetailPrint "$MutsumiDetails"
   ${IfNot} ${Silent}
     ${If} $MutsumiStatus == 20
-      ${If} ${isUpdated}
-        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeUpgradeDirectory)"
-      ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeDirectory)"
-      ${EndIf}
+      !ifdef BUILD_UNINSTALLER
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeUninstallDirectory)"
+      !else
+        ${If} ${isUpdated}
+          MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeUpgradeDirectory)"
+        ${Else}
+          MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeDirectory)"
+        ${EndIf}
+      !endif
     ${ElseIf} $MutsumiStatus == 21
       MessageBox MB_OK|MB_ICONSTOP "$(MutsumiQuitFromTray)"
     ${ElseIf} $MutsumiStatus == 22
-      ${If} ${isUpdated}
-        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUpgradeFileConflict)"
-      ${Else}
-        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiFileConflict)"
-      ${EndIf}
+      !ifdef BUILD_UNINSTALLER
+        MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeUninstallDirectory)"
+      !else
+        ${If} ${isUpdated}
+          MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUpgradeFileConflict)"
+        ${Else}
+          MessageBox MB_OK|MB_ICONSTOP "$(MutsumiFileConflict)"
+        ${EndIf}
+      !endif
     ${ElseIf} $MutsumiStatus == 24
       MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUpgradeRegistration)"
     ${Else}
@@ -450,7 +480,7 @@ Var MutsumiPowerShell
   UninstPage custom un.MutsumiDataShow un.MutsumiDataLeave
 
   Function un.MutsumiDataShow
-    ${If} $installMode == "all"
+    ${If} $MutsumiUninstallScope != "CurrentUser"
       Abort
     ${EndIf}
     !insertmacro MutsumiResolveDataDir

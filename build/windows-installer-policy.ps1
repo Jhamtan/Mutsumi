@@ -1,4 +1,4 @@
-param([ValidateSet('SelectUpgrade', 'ResolveInstall', 'Validate', 'Check', 'Close', 'Install', 'Uninstall')] [string] $Action)
+param([ValidateSet('SelectUpgrade', 'SelectUninstall', 'ResolveInstall', 'Validate', 'Check', 'Close', 'Install', 'Uninstall')] [string] $Action)
 
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
@@ -154,6 +154,21 @@ function Select-UpgradeScope([string] $UserPath, [string] $MachinePath, [string]
     $candidates[0]
 }
 
+function Select-UninstallScope([string] $Install, [string] $UserPath, [string] $MachinePath) {
+    $target = Resolve-LocalPath $Install
+    if (![IO.Directory]::Exists($target.Path)) { Stop-Policy 20 'The uninstaller directory does not exist.' }
+    $registrations = @{ all = $MachinePath; CurrentUser = $UserPath }
+    $candidates = @(
+        foreach ($mode in $registrations.Keys) {
+            if (!$registrations[$mode]) { continue }
+            if (Test-EqualPath $target.Physical (Resolve-LocalPath $registrations[$mode]).Physical) { $mode }
+        }
+    )
+    if ($candidates.Count -gt 1) { Stop-Policy 20 'Both install scopes register this uninstaller directory.' }
+    if ($candidates.Count) { return $candidates[0] }
+    'unregistered'
+}
+
 function Test-RegisteredPath($Target, [string] $Previous) {
     if (!$Previous) { return $false }
     try { Test-EqualPath $Target.Physical (Resolve-LocalPath $Previous).Physical }
@@ -174,7 +189,7 @@ function Get-InstallContext([string] $Install, [string] $Data, [string] $Previou
     if ($Upgrade -and (!$registered -or ![IO.Directory]::Exists($target.Path))) {
         Stop-Policy 24 'The selected installation is no longer registered at this directory.'
     }
-    @{ Target = $target; Data = $protected; Registered = $registered; Upgrade = $Upgrade }
+    @{ Target = $target; Data = $protected; Registered = $registered; Upgrade = $Upgrade; Previous = $Previous; Other = $Other }
 }
 
 function Get-OwnedPath([string] $Root, [string] $Relative) {
@@ -186,15 +201,18 @@ function Get-OwnedPath([string] $Root, [string] $Relative) {
     $resolved.Path
 }
 
+function Get-StreamDigest([IO.Stream] $Stream) {
+    $sha256 = [Security.Cryptography.SHA256]::Create()
+    try { [BitConverter]::ToString($sha256.ComputeHash($Stream)).Replace('-', '').ToLowerInvariant() }
+    finally { $sha256.Dispose() }
+}
+
 function Get-FileDigest([string] $Path) {
     # The updater can inherit a PowerShell Core module path. Hashing must not
     # depend on a version-specific command being discoverable in that environment.
     $stream = [IO.File]::OpenRead($Path)
-    try {
-        $sha256 = [Security.Cryptography.SHA256]::Create()
-        try { [BitConverter]::ToString($sha256.ComputeHash($stream)).Replace('-', '').ToLowerInvariant() }
-        finally { $sha256.Dispose() }
-    } finally { $stream.Dispose() }
+    try { Get-StreamDigest $stream }
+    finally { $stream.Dispose() }
 }
 
 function Get-TreeFiles([string] $Root) {
@@ -208,10 +226,19 @@ function Get-TreeFiles([string] $Root) {
     }
 }
 
-function Read-Ownership([string] $Root) {
+function Read-Ownership([string] $Root, [ref] $RecordHash) {
     $recordPath = Get-OwnedPath $Root $manifestName
     if (![IO.File]::Exists($recordPath)) { return $null }
-    $record = [IO.File]::ReadAllText($recordPath) | ConvertFrom-Json
+    $stream = [IO.File]::OpenRead($recordPath)
+    try {
+        if ($null -ne $RecordHash) {
+            $RecordHash.Value = Get-StreamDigest $stream
+            $stream.Position = 0
+        }
+        $reader = [IO.StreamReader]::new($stream)
+        try { $record = $reader.ReadToEnd() | ConvertFrom-Json }
+        finally { $reader.Dispose() }
+    } finally { $stream.Dispose() }
     if ($record.owner -cne $owner -or $record.format -ne 1) {
         Stop-Policy 22 'Installation ownership metadata is not recognized.'
     }
@@ -239,18 +266,28 @@ function Read-LegacyOwnership([string] $Path, [string] $Version) {
     $files
 }
 
-function Test-InstalledAnchor([string] $Root, [hashtable] $Files) {
-    foreach ($anchor in @('mutsumi.exe', 'resources\app.asar')) {
-        if (!$Files.ContainsKey($anchor)) { continue }
-        $path = Get-OwnedPath $Root $anchor
-        if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $Files[$anchor]) { return $true }
+function Test-OwnedFile([string] $Root, [string] $Relative, [hashtable] $Files) {
+    if (!$Files.ContainsKey($Relative)) { return $false }
+    $path = Get-OwnedPath $Root $Relative
+    [IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $Files[$Relative]
+}
+
+function Test-InstalledAnchor([string] $Root, [hashtable] $Files, [switch] $ForRemoval) {
+    $anchors = @('mutsumi.exe', 'resources\app.asar')
+    if ($ForRemoval) { $anchors += 'Uninstall mutsumi.exe' }
+    foreach ($anchor in $anchors) {
+        if (Test-OwnedFile $Root $anchor $Files) { return $true }
     }
     $false
 }
 
-function Find-InstallOwnership([string] $Root, [bool] $Registered, [string] $Version, [string] $Catalog) {
-    $files = Read-Ownership $Root
-    if ($null -ne $files -and (Test-InstalledAnchor $Root $files)) { return $files }
+function Find-InstallOwnership([string] $Root, [bool] $Registered, [string] $Version, [string] $Catalog,
+                               [switch] $ForRemoval) {
+    $recordHash = ''
+    $files = Read-Ownership $Root ([ref] $recordHash)
+    if ($null -ne $files -and (Test-InstalledAnchor $Root $files -ForRemoval:$ForRemoval)) {
+        return @{ Files = $files; RecordHash = $recordHash }
+    }
 
     # Without registration, require the legacy uninstaller marker as well as a
     # known payload hash. Never run the old uninstaller or trust its name alone.
@@ -258,7 +295,9 @@ function Find-InstallOwnership([string] $Root, [bool] $Registered, [string] $Ver
         elseif ([IO.File]::Exists([IO.Path]::Combine($Root, 'Uninstall mutsumi.exe'))) { '1.0.1'; '1.0.0' }
     foreach ($legacyVersion in $versions) {
         $files = Read-LegacyOwnership $Catalog $legacyVersion
-        if (Test-InstalledAnchor $Root $files) { return $files }
+        if (Test-InstalledAnchor $Root $files -ForRemoval:$ForRemoval) {
+            return @{ Files = $files; RecordHash = '' }
+        }
     }
     return $null
 }
@@ -275,8 +314,8 @@ function Assert-InstallDestination($Context, [string] $Version, [string] $Catalo
         }
         return @{}
     }
-    $files = Find-InstallOwnership $root $Context.Registered $Version $Catalog
-    if ($null -ne $files) { return $files }
+    $ownership = Find-InstallOwnership $root $Context.Registered $Version $Catalog
+    if ($null -ne $ownership) { return $ownership.Files }
     if (!$Context.Registered) { Stop-Policy 20 'The new installation directory is not empty.' }
     # A registered path alone cannot prove ownership of a shared directory.
     Stop-Policy 22 'The nonempty registered directory does not contain verified Mutsumi files.'
@@ -396,7 +435,7 @@ function Install-AppFiles($Context, [string] $Stage, [string] $Version, [string]
 
 function Remove-EmptyDirectory([string] $Path) {
     try { [IO.Directory]::Delete($Path, $false) }
-    catch [IO.IOException] { }
+    catch [IO.IOException], [UnauthorizedAccessException] { }
 }
 
 function Add-ParentDirectories([hashtable] $Dirs, [string] $Path, [string] $Root) {
@@ -407,25 +446,140 @@ function Add-ParentDirectories([hashtable] $Dirs, [string] $Path, [string] $Root
     }
 }
 
-function Get-UninstallPlan($Context) {
-    if (!$Context.Registered) { Stop-Policy 20 'This directory is not the registered installation.' }
-    $files = Read-Ownership $Context.Target.Path
-    if ($null -eq $files -or !$files.Count) { Stop-Policy 22 'The installation ownership record is missing.' }
-    $files
+function Assert-SafeRemovalRoot($Target) {
+    $windows = [Environment]::GetFolderPath([Environment+SpecialFolder]::Windows)
+    if (!$windows -or (Test-PathOverlap $Target.Physical ([MutsumiInstallerPaths]::PhysicalPath($windows)))) {
+        Stop-Policy 20 'The removal path overlaps the Windows system directory.'
+    }
+    foreach ($kind in 'ProgramFiles', 'ProgramFilesX86', 'CommonProgramFiles', 'CommonProgramFilesX86', 'CommonApplicationData') {
+        $folder = [Environment]::GetFolderPath([Environment+SpecialFolder] $kind)
+        if (!$folder) { continue }
+        $physical = [MutsumiInstallerPaths]::PhysicalPath($folder)
+        if ((Test-EqualPath $Target.Physical $physical) -or $physical.StartsWith($Target.Physical + '\', $ignoreCase)) {
+            Stop-Policy 20 'The removal path is a shared Windows application root or its parent.'
+        }
+    }
+
+    # With alternate elevation credentials, the configured data can be for the
+    # launching account. Protect the elevated account's local profile as well.
+    $appData = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
+    if ($appData -match '^[A-Za-z]:\\') {
+        $data = [IO.Path]::Combine($appData, 'mutsumi')
+        $physicalData = if ($null -ne (Get-PathAttributes $data)) { [MutsumiInstallerPaths]::PhysicalPath($data) }
+            else { [MutsumiInstallerPaths]::PhysicalPath($appData) + '\mutsumi' }
+        if (Test-PathOverlap $Target.Physical $physicalData) {
+            Stop-Policy 20 'The removal path overlaps application data for this account.'
+        }
+    }
 }
 
-function Remove-AppFiles($Context, $Files) {
-    $root = $Context.Target.Path
-    if ($null -eq $Files) { $Files = Get-UninstallPlan $Context }
-    $dirs = @{}
-    foreach ($relative in $files.Keys) {
-        $path = Get-OwnedPath $root $relative
-        if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $files[$relative]) { [IO.File]::Delete($path) }
-        Add-ParentDirectories $dirs $path $root
+function Get-UninstallPlan($Context, [string] $Version, [string] $Catalog) {
+    Assert-SafeRemovalRoot $Context.Target
+    if (!$Context.Registered -and $Context.Previous -and
+        (Test-PathOverlap $Context.Target.Physical (Resolve-LocalPath $Context.Previous).Physical)) {
+        Stop-Policy 20 'The removal path overlaps the active installation for this scope.'
     }
-    [IO.File]::Delete((Get-OwnedPath $root $manifestName))
+    $ownership = Find-InstallOwnership $Context.Target.Path $Context.Registered $Version $Catalog -ForRemoval
+    if ($null -eq $ownership) {
+        $failure = if ($Context.Registered) { 22 } else { 20 }
+        Stop-Policy $failure 'The directory does not contain a verified Mutsumi installation.'
+    }
+    $ownership
+}
+
+function Get-PreviousInstallPlan($Context, [string] $Version, [string] $Catalog) {
+    if ($Context.Upgrade -or $Context.Registered -or !$Context.Previous) { return $null }
+    try {
+        $previous = Get-InstallContext $Context.Previous $Context.Data.Path $Context.Previous $Context.Other
+        if (Test-PathOverlap $previous.Target.Physical $Context.Target.Physical) {
+            Stop-Policy 20 'The previous and new installation paths overlap.'
+        }
+        $ownership = Get-UninstallPlan $previous $Version $Catalog
+        @{ Context = $previous; Ownership = $ownership; Warning = '' }
+    } catch {
+        @{ Context = $null; Ownership = $null; Warning = 'Previous installation was not removed: ' + $_.Exception.Message }
+    }
+}
+
+function Remove-AppFiles($Context, $Plan) {
+    $root = $Context.Target.Path
+    if ($null -eq $Plan) { $Plan = Get-UninstallPlan $Context }
+    $recordPath = Get-OwnedPath $root $manifestName
+    if ($Plan.RecordHash -and (![IO.File]::Exists($recordPath) -or (Get-FileDigest $recordPath) -ne $Plan.RecordHash)) {
+        Stop-Policy 22 'Installation ownership metadata changed before removal.'
+    }
+    $dirs = @{}
+    $uninstaller = 'Uninstall mutsumi.exe'
+    $files = @($Plan.Files.Keys | Where-Object { $_ -ne $uninstaller } | Sort-Object)
+    # Leave the uninstaller and ownership record until the other owned files
+    # are gone so a partial cleanup can be retried from the original folder.
+    if ($Plan.Files.ContainsKey($uninstaller)) { $files += $uninstaller }
+    foreach ($relative in $files) {
+        $path = Get-OwnedPath $root $relative
+        if ([IO.File]::Exists($path) -and (Get-FileDigest $path) -eq $Plan.Files[$relative]) {
+            [IO.File]::Delete($path)
+            Add-ParentDirectories $dirs $path $root
+        }
+    }
+    if ($Plan.RecordHash -and [IO.File]::Exists($recordPath) -and (Get-FileDigest $recordPath) -eq $Plan.RecordHash) {
+        [IO.File]::Delete((Get-OwnedPath $root $manifestName))
+    }
     foreach ($path in ($dirs.Keys | Sort-Object Length -Descending)) { Remove-EmptyDirectory $path }
     Remove-EmptyDirectory $root
+}
+
+function Get-AppShortcutPlan($Context, [string] $DesktopRoot, [string[]] $DesktopLinks,
+                             [string] $ProgramsRoot, [string[]] $ProgramsLinks) {
+    try {
+        $exe = Get-OwnedPath $Context.Target.Path 'mutsumi.exe'
+        $expected = (Resolve-LocalPath $exe -AllowFile).Physical
+        $shell = New-Object -ComObject WScript.Shell
+    } catch { return }
+
+    $groups = @(
+        @{ Root = $DesktopRoot; Links = $DesktopLinks },
+        @{ Root = $ProgramsRoot; Links = $ProgramsLinks }
+    )
+    foreach ($group in $groups) {
+        if (!$group.Root) { continue }
+        try { $root = (Resolve-LocalPath $group.Root).Physical }
+        catch { continue }
+        foreach ($link in $group.Links) {
+            try {
+                if (!$link -or [IO.Path]::GetExtension($link) -ine '.lnk') { continue }
+                $resolved = Resolve-LocalPath $link -AllowFile
+                if (!$resolved.Physical.StartsWith($root + '\', $ignoreCase) -or ![IO.File]::Exists($resolved.Path)) {
+                    continue
+                }
+                $hash = Get-FileDigest $resolved.Path
+                # Open only existing links; never execute, resolve interactively, or save them.
+                $shortcut = $shell.CreateShortcut($resolved.Path)
+                $target = Resolve-LocalPath $shortcut.TargetPath -AllowFile
+                if (Test-EqualPath $target.Physical $expected) {
+                    @{ Path = $resolved.Path; Physical = $resolved.Physical; Hash = $hash }
+                }
+            } catch {
+                # A redirected or inaccessible profile must not block file cleanup.
+                continue
+            }
+        }
+    }
+}
+
+function Remove-InstalledCopy($Context, $Plan) {
+    $shortcuts = @(Get-AppShortcutPlan $Context `
+        $env:MUTSUMI_DESKTOP_DIR @($env:MUTSUMI_DESKTOP_LINK, $env:MUTSUMI_OLD_DESKTOP_LINK) `
+        $env:MUTSUMI_PROGRAMS_DIR @($env:MUTSUMI_START_MENU_LINK, $env:MUTSUMI_OLD_START_MENU_LINK))
+    Remove-AppFiles $Context $Plan
+    foreach ($link in $shortcuts) {
+        try {
+            $current = Resolve-LocalPath $link.Path -AllowFile
+            if ((Test-EqualPath $link.Physical $current.Physical) -and [IO.File]::Exists($current.Path) -and
+                (Get-FileDigest $current.Path) -eq $link.Hash) {
+                [IO.File]::Delete($current.Path)
+            }
+        } catch { continue }
+    }
 }
 
 function Remove-MutsumiData([string] $Root) {
@@ -506,6 +660,45 @@ function Test-AppRunning($Context, [switch] $Close) {
     $false
 }
 
+function Test-OwnedAppRunning($Context, [hashtable] $Files, [switch] $Close) {
+    if (!(Test-OwnedFile $Context.Target.Path 'mutsumi.exe' $Files)) { return $false }
+    Test-AppRunning $Context -Close:$Close
+}
+
+function Test-InstallProcesses($Context, [hashtable] $Files, $Previous, [switch] $Close) {
+    $running = Test-OwnedAppRunning $Context $Files -Close:$Close
+    if ($Previous -and $Previous.Context) {
+        $previousRunning = Test-OwnedAppRunning $Previous.Context $Previous.Ownership.Files -Close:$Close
+        $running = $running -or $previousRunning
+    }
+    $running
+}
+
+function Install-WithPreviousCleanup($Context, [string] $Stage, [string] $Version, [string] $Catalog) {
+    $files = Assert-InstallDestination $Context $Version $Catalog
+    $previous = Get-PreviousInstallPlan $Context $Version $Catalog
+    if (Test-InstallProcesses $Context $files $previous) { Stop-Policy 21 'An installation is still running.' }
+    Install-AppFiles $Context $Stage $Version $Catalog
+    if (!$previous) { return }
+    if ($previous.Warning) { return $previous.Warning }
+
+    try {
+        $current = Get-PreviousInstallPlan $Context $Version $Catalog
+        if ($current.Warning) { return $current.Warning }
+        if (!(Test-EqualPath $previous.Context.Target.Physical $current.Context.Target.Physical) -or
+            $previous.Ownership.RecordHash -ne $current.Ownership.RecordHash) {
+            Stop-Policy 22 'Previous installation ownership changed during installation.'
+        }
+        if (Test-OwnedAppRunning $current.Context $current.Ownership.Files) {
+            Stop-Policy 21 'The previous installation is running.'
+        }
+        Remove-InstalledCopy $current.Context $current.Ownership
+    } catch {
+        # A locked or changed old installation must not invalidate the new payload.
+        'Previous installation cleanup could not finish: ' + $_.Exception.Message
+    }
+}
+
 if ($Action) {
     try {
         # An elevated setup must neither import modules named by the launcher
@@ -520,6 +713,12 @@ if ($Action) {
             [Console]::Write($scope)
             exit 0
         }
+        if ($Action -eq 'SelectUninstall') {
+            $scope = Select-UninstallScope $env:MUTSUMI_INSTALL_PATH $env:MUTSUMI_USER_INSTALL_PATH `
+                $env:MUTSUMI_MACHINE_INSTALL_PATH
+            [Console]::Write($scope)
+            exit 0
+        }
         $catalog = [IO.Path]::Combine($PSScriptRoot, 'mutsumi-legacy-files.json')
         if ($Action -eq 'ResolveInstall') {
             $choice = Resolve-InstallDestination $env:MUTSUMI_INSTALL_PATH $env:MUTSUMI_DATA_PATH `
@@ -527,21 +726,36 @@ if ($Action) {
             [Console]::Write($choice)
             exit 0
         }
-        $upgrade = $Action -ne 'Uninstall' -and $env:MUTSUMI_UPGRADE -eq '1'
+        $uninstall = $Action -eq 'Uninstall' -or ($Action -in 'Check', 'Close' -and $env:MUTSUMI_UNINSTALL -eq '1')
+        $upgrade = !$uninstall -and $env:MUTSUMI_UPGRADE -eq '1'
         $context = Get-InstallContext $env:MUTSUMI_INSTALL_PATH $env:MUTSUMI_DATA_PATH `
             $env:MUTSUMI_PREVIOUS_PATH $env:MUTSUMI_OTHER_PATH $upgrade
+        $version = $env:MUTSUMI_PREVIOUS_VERSION
         switch ($Action) {
-            Validate { $null = Assert-InstallDestination $context $env:MUTSUMI_PREVIOUS_VERSION $catalog }
-            Check { if (Test-AppRunning $context) { exit 21 } }
-            Close { if (Test-AppRunning $context -Close) { exit 21 } }
+            Validate {
+                $null = Assert-InstallDestination $context $version $catalog
+                $null = Get-PreviousInstallPlan $context $version $catalog
+            }
+            { $_ -in 'Check', 'Close' } {
+                $close = $Action -eq 'Close'
+                if ($uninstall) {
+                    $plan = Get-UninstallPlan $context $version $catalog
+                    if (Test-OwnedAppRunning $context $plan.Files -Close:$close) { exit 21 }
+                } else {
+                    $files = Assert-InstallDestination $context $version $catalog
+                    $previous = Get-PreviousInstallPlan $context $version $catalog
+                    if (Test-InstallProcesses $context $files $previous -Close:$close) { exit 21 }
+                }
+            }
             Install {
-                if (Test-AppRunning $context) { exit 21 }
-                Install-AppFiles $context $env:MUTSUMI_STAGE_PATH $env:MUTSUMI_PREVIOUS_VERSION $catalog
+                $warning = Install-WithPreviousCleanup $context $env:MUTSUMI_STAGE_PATH $version $catalog
+                if ($warning) { [Console]::Write($warning) }
             }
             Uninstall {
-                if (Test-AppRunning $context) { exit 21 }
-                $plan = Get-UninstallPlan $context
-                if ($env:MUTSUMI_REMOVE_DATA -eq '1' -and $env:MUTSUMI_INSTALL_MODE -eq 'CurrentUser') {
+                $plan = Get-UninstallPlan $context $version $catalog
+                if (Test-OwnedAppRunning $context $plan.Files) { exit 21 }
+                if ($context.Registered -and $env:MUTSUMI_REMOVE_DATA -eq '1' -and
+                    $env:MUTSUMI_INSTALL_MODE -eq 'CurrentUser') {
                     $running = [Diagnostics.Process]::GetProcessesByName('mutsumi')
                     try {
                         if ($running.Length) { Stop-Policy 21 'Another instance may be using the shared data.' }
@@ -550,7 +764,9 @@ if ($Action) {
                     }
                     Remove-MutsumiData $context.Data.Path
                 }
-                Remove-AppFiles $context $plan
+                Remove-InstalledCopy $context $plan
+                if ($context.Registered) { [Console]::Write('registered') }
+                else { [Console]::Write('unregistered') }
             }
         }
         exit 0

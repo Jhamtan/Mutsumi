@@ -26,6 +26,124 @@ function New-Payload([string] $Stage, [string] $Label) {
     Write-Fixture $Stage 'Uninstall mutsumi.exe' "$Label uninstaller"
 }
 
+function New-FixtureShortcut($Shell, [string] $Path, [string] $Target) {
+    $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($Path))
+    $shortcut = $Shell.CreateShortcut($Path)
+    $shortcut.TargetPath = $Target
+    $shortcut.Save()
+}
+
+function Test-Relocation([string] $Root, [string] $Data, [string] $Catalog) {
+    $old = Join-Path $Root 'old shared installation'
+    $new = Join-Path $Root 'new shared installation'
+    $stage = Join-Path $Root 'prior-stage'
+    New-Payload $stage 'previous payload'
+    Write-Fixture $stage 'resources\modified.txt' 'owned payload file'
+    Install-AppFiles (Get-InstallContext $old $Data) $stage '' $Catalog
+    Write-Fixture $old 'resources\modified.txt' 'changed by user'
+    Write-Fixture $old 'personal.txt' 'old unrelated file'
+    $oldExe = Join-Path $old 'mutsumi.exe'
+    $newExe = Join-Path $new 'mutsumi.exe'
+    $context = Get-InstallContext $new $Data $old
+    $prior = Get-PreviousInstallPlan $context '1.0.4' $Catalog
+    Assert-That ($prior.Context.Target.Path -eq $old) 'Relocation must plan cleanup of the previous path for this scope.'
+    Assert-That ($null -eq (Get-PreviousInstallPlan (Get-InstallContext ($old + '\') $Data $old) '1.0.4' $Catalog)) 'Equivalent paths must not clean themselves up.'
+    $nested = Join-Path $old 'subdirectory'
+    $nestedMove = Get-PreviousInstallPlan (Get-InstallContext $nested $Data $old) '1.0.4' $Catalog
+    Assert-That ($nestedMove.Warning -match 'overlap') 'Nested relocation must not clean an enclosing prior installation.'
+    Assert-Rejected { Get-UninstallPlan (Get-InstallContext $old $Data $nested) '1.0.4' $Catalog } 20
+    Assert-Rejected { Get-UninstallPlan (Get-InstallContext $nested $Data $old) '1.0.4' $Catalog } 20
+    $dataOverlap = Get-PreviousInstallPlan (Get-InstallContext $new $Data $Data) '1.0.4' $Catalog
+    $otherOverlap = Get-PreviousInstallPlan (Get-InstallContext $new $Data $old $old) '1.0.4' $Catalog
+    Assert-That ($dataOverlap.Warning -match 'user data') 'Relocation must not clean a stale registration pointing to user data.'
+    Assert-That ($otherOverlap.Warning -match 'another scope') 'Relocation must not clean a directory registered in another scope.'
+
+    $desktop = Join-Path $Root 'Desktop'
+    $programs = Join-Path $Root 'Start Menu\Programs'
+    $oldLink = Join-Path $desktop 'old shortcut.lnk'
+    $activeLink = Join-Path $desktop 'active shortcut.lnk'
+    $oldMenu = Join-Path $programs 'Group\old shortcut.lnk'
+    $outsideLink = Join-Path $Root 'outside shortcut.lnk'
+    $shell = New-Object -ComObject WScript.Shell
+    New-FixtureShortcut $shell $oldLink $oldExe
+    New-FixtureShortcut $shell $activeLink $newExe
+    New-FixtureShortcut $shell $oldMenu $oldExe
+    New-FixtureShortcut $shell $outsideLink $oldExe
+    $env:MUTSUMI_DESKTOP_DIR = $desktop
+    $env:MUTSUMI_PROGRAMS_DIR = $programs
+    $env:MUTSUMI_DESKTOP_LINK = $activeLink
+    $env:MUTSUMI_OLD_DESKTOP_LINK = $oldLink
+    $env:MUTSUMI_START_MENU_LINK = $outsideLink
+    $env:MUTSUMI_OLD_START_MENU_LINK = $oldMenu
+
+    $partialStage = Join-Path $Root 'incomplete-relocation-stage'
+    Write-Fixture $partialStage 'mutsumi.exe' 'incomplete payload'
+    Assert-Rejected { Install-WithPreviousCleanup $context $partialStage '1.0.4' $Catalog } 23
+    Assert-That ([IO.File]::Exists($oldExe) -and [IO.File]::Exists($oldLink)) 'Failed relocation removed files or shortcuts from the old installation.'
+    $nextStage = Join-Path $Root 'relocation-stage'
+    New-Payload $nextStage 'relocated payload'
+    Assert-That ($null -eq (Install-WithPreviousCleanup $context $nextStage '1.0.4' $Catalog)) 'Verified relocation should not report a cleanup warning.'
+    Assert-That ([IO.File]::Exists($newExe) -and ![IO.File]::Exists($oldExe)) 'Relocation did not move the owned payload to the new folder.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $old 'resources\modified.txt')) -eq 'changed by user') 'Relocation removed a modified file.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $old 'personal.txt')) -eq 'old unrelated file') 'Relocation removed an unmanaged file.'
+    Assert-That (![IO.File]::Exists($oldLink) -and ![IO.File]::Exists($oldMenu)) 'Owned shortcuts to the old directory were not removed.'
+    Assert-That ([IO.File]::Exists($activeLink) -and [IO.File]::Exists($outsideLink)) 'An active or out-of-scope shortcut was removed.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $Data 'mutsumi.db')) -eq 'synthetic diaries') 'Relocation touched user data.'
+
+    $legacy = Join-Path $Root 'legacy move'
+    New-Payload $legacy 'legacy'
+    Write-Fixture $legacy 'personal.txt' 'unmanaged legacy file'
+    $legacyTarget = Join-Path $Root 'legacy new install'
+    $legacyStage = Join-Path $Root 'legacy relocation stage'
+    New-Payload $legacyStage 'relocated legacy payload'
+    $legacyContext = Get-InstallContext $legacyTarget $Data $legacy
+    Assert-That ($null -eq (Install-WithPreviousCleanup $legacyContext $legacyStage '1.0.0' $Catalog)) 'Verified legacy cleanup should not report a warning.'
+    Assert-That (![IO.File]::Exists((Join-Path $legacy 'mutsumi.exe')) -and [IO.File]::Exists((Join-Path $legacy 'personal.txt'))) 'Legacy cleanup did not respect the official hash inventory.'
+
+    $unverified = Join-Path $Root 'unverified old directory'
+    Write-Fixture $unverified 'Uninstall mutsumi.exe' 'unowned namesake'
+    $safeTarget = Join-Path $Root 'new install after stale registration'
+    $safeStage = Join-Path $Root 'stale registration stage'
+    New-Payload $safeStage 'fresh payload'
+    $warning = Install-WithPreviousCleanup (Get-InstallContext $safeTarget $Data $unverified) $safeStage '1.0.4' $Catalog
+    Assert-That ($warning -match 'not removed' -and [IO.File]::Exists((Join-Path $unverified 'Uninstall mutsumi.exe'))) 'An unverified prior path must be kept with a diagnostic.'
+    Assert-That ([IO.File]::Exists((Join-Path $safeTarget 'mutsumi.exe'))) 'An unverified prior path blocked the new installation.'
+
+    $orphan = Join-Path $Root 'partial orphan'
+    $orphanStage = Join-Path $Root 'orphan stage'
+    New-Payload $orphanStage 'orphan payload'
+    Install-AppFiles (Get-InstallContext $orphan $Data) $orphanStage '' $Catalog
+    $orphanExe = Join-Path $orphan 'mutsumi.exe'
+    [IO.File]::Delete($orphanExe)
+    [IO.File]::Delete((Join-Path $orphan 'resources\app.asar'))
+    Write-Fixture $orphan 'keep.txt' 'unrelated file'
+    New-FixtureShortcut $shell $oldLink $orphanExe
+    Assert-That ((Select-UninstallScope $orphan $new $legacyTarget) -eq 'unregistered') 'Scope selection must treat a verified copy with no matching registry path as an orphan.'
+    Assert-That ((Select-UninstallScope $new ($new + '\') $legacyTarget) -eq 'CurrentUser') 'Uninstall scope must match the launching directory in HKCU by physical path.'
+    Assert-That ((Select-UninstallScope $new $legacyTarget $new) -eq 'all') 'Uninstall scope must match the launching directory in HKLM by physical path.'
+    Assert-Rejected { Select-UninstallScope $new $new ($new + '\') } 20
+    $orphanContext = Get-InstallContext $orphan $Data $new $legacyTarget
+    $orphanPlan = Get-UninstallPlan $orphanContext '' $Catalog
+    Assert-That (!$orphanContext.Registered -and $orphanPlan.Files.ContainsKey('Uninstall mutsumi.exe')) 'An orphan with a matching uninstaller hash should be removable.'
+    Remove-InstalledCopy $orphanContext $orphanPlan
+    Assert-That (![IO.File]::Exists((Join-Path $orphan 'Uninstall mutsumi.exe')) -and [IO.File]::Exists((Join-Path $orphan 'keep.txt'))) 'Orphan uninstall removed the wrong files.'
+    Assert-That ([IO.File]::Exists($newExe) -and [IO.File]::Exists($activeLink) -and ![IO.File]::Exists($oldLink)) 'Orphan uninstall touched the active copy or did not remove its own shortcut.'
+
+    foreach ($kind in 'Windows', 'ProgramFiles', 'ProgramFilesX86', 'CommonProgramFiles', 'CommonProgramFilesX86', 'CommonApplicationData') {
+        $known = [Environment]::GetFolderPath([Environment+SpecialFolder] $kind)
+        if ($known) { Assert-Rejected { Get-UninstallPlan (Get-InstallContext $known $Data $known) '' $Catalog } 20 }
+    }
+    $windows = [Environment]::GetFolderPath([Environment+SpecialFolder]::Windows)
+    Assert-Rejected { Get-UninstallPlan (Get-InstallContext (Join-Path $windows 'mutsumi-safety-test') $Data) '' $Catalog } 20
+    $programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
+    Assert-SafeRemovalRoot (Resolve-LocalPath (Join-Path $programFiles 'mutsumi-safety-test'))
+    $realData = Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)) 'mutsumi'
+    if ($realData -match '^[A-Za-z]:\\') {
+        Assert-Rejected { Get-UninstallPlan (Get-InstallContext $realData $Data $realData) '' $Catalog } 20
+    }
+    Write-Output 'Relocation, orphan ownership, and shortcut fixtures passed.'
+}
+
 function Test-ProcessPaths([string] $Root, [string] $Data) {
     if (![Environment]::UserInteractive) { return }
     $ownRoot = Join-Path $Root 'process-own'
@@ -45,13 +163,18 @@ public static class InstallerProcessFixture {
 }
 '@
     [IO.File]::Copy($ownExe, $otherExe)
+    $entries = @(@{ path = 'mutsumi.exe'; hash = (Get-FileDigest $ownExe) })
+    $record = @{ owner = 'com.mutsumi.app'; format = 1; files = $entries } | ConvertTo-Json -Depth 4 -Compress
+    Write-Fixture $ownRoot '.mutsumi-install.json' $record
+    $move = Get-InstallContext (Join-Path $Root 'process-new') $Data $ownRoot
+    $previous = Get-PreviousInstallPlan $move '' ''
     $own = [Diagnostics.Process]::Start($ownExe)
     $other = [Diagnostics.Process]::Start($otherExe)
     try {
         Assert-That ($own.WaitForInputIdle(5000) -and $other.WaitForInputIdle(5000)) 'Expected both synthetic processes to be running.'
         $context = Get-InstallContext $ownRoot $Data
-        Assert-That (Test-AppRunning $context) 'The registered-executable path was not found.'
-        Assert-That (!(Test-AppRunning $context -Close)) 'The matching process did not close.'
+        Assert-That ((Test-AppRunning $context) -and (Test-InstallProcesses $move @{} $previous)) 'The verified previous executable path was not found.'
+        Assert-That (!(Test-InstallProcesses $move @{} $previous -Close)) 'The matching previous process did not close.'
         Assert-That ($own.HasExited -and !$other.HasExited) 'The namesake process was closed instead of the matching process.'
         Write-Output 'Only the synthetic process at the selected executable path was closed.'
     } finally {
@@ -187,6 +310,7 @@ try {
     Assert-That ([IO.File]::ReadAllText((Join-Path $legacy 'resources\user-content.txt')) -eq 'keep in install tree') 'Unmanaged file was removed.'
     Assert-That ([IO.File]::ReadAllText((Join-Path $legacy 'unmanaged.txt')) -eq 'personal file occupying a planned path') 'Unmanaged collision was overwritten.'
     Assert-That ([IO.File]::Exists((Join-Path $data 'mutsumi.db'))) 'Uninstall did not keep the database by default.'
+    Test-Relocation (Join-Path $testRoot 'relocations') $data $catalog
     Write-Fixture $data 'Session Data\Local Storage\leveldb\000001.log' 'synthetic session database'
     Write-Fixture $data 'Session Data\Local Storage\leveldb\keep.txt' 'unrelated nested content'
     Remove-MutsumiData $data

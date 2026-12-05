@@ -70,6 +70,27 @@ test(
   }
 )
 
+test('NSIS pins the uninstall origin and only removes matching registration', () => {
+  const uninstall = readBuild('uninstaller.nsh')
+  const section = readBuild('installSection.nsh')
+  assert.match(uninstall, /Function un\.onInit[\s\S]*?StrCpy \$MutsumiUninstallPath \$INSTDIR/)
+  assert.match(uninstall, /!insertmacro MutsumiExecPolicy SelectUninstall/)
+  assert.match(
+    uninstall,
+    /StrCpy \$INSTDIR \$MutsumiUninstallPath\s+!insertmacro customCheckAppRunning/
+  )
+  assert.match(
+    uninstall,
+    /!insertmacro MutsumiExposeShortcuts\s+!insertmacro MutsumiRunPolicy Uninstall/
+  )
+  assert.match(
+    uninstall,
+    /\$\{If\} \$MutsumiDetails == "registered"[\s\S]*?\$\{If\} \$0 == \$MutsumiPreviousPath\s+DeleteRegKey/
+  )
+  assert.doesNotMatch(uninstall, /Delete "\$(?:old|new)(?:Desktop|StartMenu)Link"/)
+  assert.match(section, /MutsumiRunPolicy Install[\s\S]*?registryAddInstallInfo/)
+})
+
 test('Windows packaging fails closed instead of using stock recursive removal', () => {
   const hooks = readBuild('installer.nsh')
   assert.match(hooks, /!macro customInstall\s*!error/)

@@ -34,13 +34,17 @@ File "/oname=${UNINSTALL_FILENAME}" "${UNINSTALLER_OUT_FILE}"
 StrCpy $INSTDIR $MutsumiTargetPath
 SetOutPath $TEMP
 
+!insertmacro setLinkVars
+!insertmacro MutsumiExposeShortcuts
 !insertmacro MutsumiRunPolicy Install
 ${If} $MutsumiStatus != 0
   !insertmacro MutsumiFail
 ${EndIf}
+${If} $MutsumiDetails != ""
+  DetailPrint "$MutsumiDetails"
+${EndIf}
 
 StrCpy $appExe "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-!insertmacro setLinkVars
 Var /GLOBAL keepShortcuts
 StrCpy $keepShortcuts "false"
 ${If} ${isUpdated}
