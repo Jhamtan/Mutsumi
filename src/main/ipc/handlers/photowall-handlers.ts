@@ -87,6 +87,7 @@ export function registerPhotoWallHandlers(): void {
         const { userId, assertActive } = captureSession(event)
         const usedBytes = await walls.getUsage(userId, assertActive)
         assertActive()
+        // Refuse a capacity below current usage; shrinking would strand already stored photos.
         if (data.totalMaxBytes < usedBytes)
           throw new AppError('Capacity is below current usage.', 'PHOTOWALL_CAPACITY_EXCEEDED')
         return { ...limits.set(userId, data, assertActive), usedBytes }

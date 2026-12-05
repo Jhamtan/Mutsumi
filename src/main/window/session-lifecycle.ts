@@ -17,6 +17,7 @@ export function bindWindowSessionEnd(window: BrowserWindow, platform = process.p
 }
 
 /** Register only platform-supported events. Never delay a system shutdown. */
+/** Subscribe only to events the platform actually emits; a shutdown handler must never delay the OS. */
 export function startSystemSessionMonitor(platform = process.platform): () => void {
   const hasNativeScreenLock = platform === 'win32' || platform === 'darwin'
   const hasNativeShutdown = platform === 'linux' || platform === 'darwin'

@@ -30,6 +30,7 @@ export function useEmailSuggest(
     '@live.com'
   ]
 
+  // Without "@" append every domain; with a partial domain keep only matching suffixes.
   const suggestions = computed(() => {
     const val = inputValueRef.value.trim()
     if (!val) return []
@@ -54,6 +55,7 @@ export function useEmailSuggest(
   })
 
   // Core logic: open the list automatically as the user types
+  // Reopen on each edit, but never while the value is empty or already a complete address.
   watch(inputValueRef, (newVal) => {
     // As long as there's a value, this is forced to true
     activeIndex.value = 0

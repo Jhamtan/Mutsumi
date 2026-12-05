@@ -13,6 +13,7 @@ import { useUserStore } from '@renderer/store/user'
 export function attachAuthenticationGuard(router: Router, pinia: Pinia): void {
   router.beforeEach(async (to) => {
     const userStore = useUserStore(pinia)
+    // Guest pages also probe the main session so a restored login skips the form.
     if (to.meta.requiresAuth || (to.meta.guestOnly && !userStore.isLoggedIn)) {
       const status = await userStore.synchronizeFromMain()
       // Do not let an old navigation interrupt a newer login or logout transition.

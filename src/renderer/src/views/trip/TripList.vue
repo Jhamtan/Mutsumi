@@ -48,6 +48,7 @@ function routeText(trip: ItinerarySummaryDTO): string {
   return `${from} → ${to}`
 }
 
+// Soft delete moves the trip to the abandoned list; the confirmation prevents accidental loss.
 async function confirmDelete(trip: ItinerarySummaryDTO) {
   const operation = operations.capture()
   if (!operation.isActive()) return

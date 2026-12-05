@@ -17,6 +17,7 @@ function resetMainScroll(): void {
   if (mainContent.value) mainContent.value.scrollTop = 0
 }
 
+/** Recovery entry point when the initial session probe failed; it never grants access itself. */
 async function retrySession(): Promise<void> {
   if (recoveringSession.value) return
   recoveringSession.value = true

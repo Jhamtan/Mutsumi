@@ -22,6 +22,7 @@ const subtitle = computed(() => {
 async function load(): Promise<void> {
   const operation = operations.capture()
   if (!operation.isActive()) return
+  // Reject a malformed route id locally instead of issuing an IPC call with NaN.
   const id = Number(props.itineraryId)
   if (!Number.isSafeInteger(id) || id <= 0) {
     failed.value = true

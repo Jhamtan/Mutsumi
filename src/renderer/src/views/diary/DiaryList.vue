@@ -47,6 +47,7 @@ const validPageSize = computed(
     pageSizeInput.value >= 1 &&
     pageSizeInput.value <= DIARY_PAGE_SIZE_MAX
 )
+// Monotonic request id: a response from an older page request must not overwrite a newer one.
 let requestSequence = 0
 let retryPage = 1
 let retryPageSize = DIARY_PAGE_SIZE_DEFAULT
@@ -55,6 +56,7 @@ async function load(targetPage = page.value, targetPageSize = pageSize.value) {
   const operation = operations.capture()
   if (!operation.isActive() || locking.value) return
   const request = ++requestSequence
+  // Current only while the page is still authorized and no newer request has started.
   const isCurrent = () => operation.isActive() && request === requestSequence
   const id = notebookId.value
   retryPage = targetPage

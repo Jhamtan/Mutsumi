@@ -50,6 +50,7 @@ const columns = ref(Math.max(1, props.places.length))
 const stationsPerRow = computed(() => Math.max(1, Math.min(columns.value, props.places.length)))
 let resizeObserver: ResizeObserver | undefined
 
+// Invalid or incomplete input renders no timeline instead of guessed times.
 const times = computed(() => {
   if (!props.startTime || props.places.length < 2 || props.legs.length !== props.places.length - 1)
     return []

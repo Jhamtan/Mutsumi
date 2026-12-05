@@ -20,6 +20,7 @@ const notFound = ref(false)
 const deleteVisible = ref(false)
 const deleting = ref(false)
 
+// Resolve `diary-image://` references to the decrypted data URLs returned with the diary.
 const contentHtml = computed(() => {
   if (!diary.value) return ''
   const imageMap = new Map(diary.value.images.map((image) => [image.reference, image.dataUrl]))

@@ -19,6 +19,7 @@ const settings = computed(() => i18nStore.t.settings)
 // Close-app behavior (minimize to tray / quit), loaded from the main process's persisted store.
 const closeAction = ref<CloseAction>('tray')
 const autoCheck = ref(true)
+// Track user edits so a late settings response cannot overwrite a choice made after mount.
 let autoCheckChanged = false
 let closeActionChanged = false
 

@@ -5,6 +5,7 @@ import { useUpdateStore } from '@renderer/store/update'
 const i18n = useI18nStore()
 const updates = useUpdateStore()
 const t = computed(() => i18n.t.settings)
+// Platform and state decide whether this is a progress notice, a ready-to-install prompt, or a manual download.
 const title = computed(() => {
   if (updates.dialog === 'progress') return t.value.updateProgressTitle
   return updates.needsManualDownload ? t.value.manualUpdateTitle : t.value.updateReadyTitle

@@ -970,6 +970,7 @@ export class DiaryBackupService {
     }
   }
 
+  /** Decrypt, hash-check and re-stage every entry before any database write. */
   private async validateEntries(
     sourceNotebookUuid: string,
     manifest: BackupManifest,
@@ -1077,6 +1078,7 @@ export class DiaryBackupService {
     return result
   }
 
+  /** Pick a free notebook name by appending an import suffix. */
   private async availableImportedName(
     userId: number,
     requested: string,

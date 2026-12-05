@@ -13,6 +13,7 @@ export async function loadPhotoWallPreview(
   const result: PhotoWallPhotoDTO[] = []
   const ids = new Set<number>()
   let cursor = 0
+  // The total is fixed for one capture: a changing total means the wall was edited mid-read.
   let expectedTotal: number | undefined
   const invalid = (): IpcResponse<PhotoWallPhotoDTO[]> => ({
     success: false,
@@ -41,6 +42,7 @@ export async function loadPhotoWallPreview(
       return invalid()
     if (expectedTotal !== undefined && expectedTotal !== data.total) return invalid()
     expectedTotal = data.total
+    // Cursor pages must be strictly increasing and duplicate-free, so a loop cannot repeat data.
     let previous = cursor
     for (const photo of data.items) {
       if (

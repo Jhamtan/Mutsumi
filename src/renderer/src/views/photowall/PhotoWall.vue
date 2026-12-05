@@ -54,6 +54,7 @@ const imageLimitMiB = ref(PHOTOWALL_IMAGE_MAX_BYTES / (1024 * 1024))
 const totalLimitMiB = ref(PHOTOWALL_TOTAL_MAX_BYTES / (1024 * 1024))
 const limitsLoaded = ref(false)
 const savingLimits = ref(false)
+// Discards responses from an older load after the user retries or the page reloads.
 let loadRevision = 0
 
 function formatMiB(bytes: number): string {
@@ -134,6 +135,7 @@ async function load() {
   }
 }
 
+/** Validate the requested MiB values against the hard bounds and current usage before persisting. */
 async function saveLimits(): Promise<void> {
   if (
     savingLimits.value ||

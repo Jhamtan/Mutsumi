@@ -45,6 +45,7 @@ function openImport() {
   importVisible.value = true
 }
 
+// Clear the password before awaiting so it is not kept in the reactive form during the IPC call.
 async function submitImport() {
   if (importing.value || submitting.value || !importVisible.value) return
   const operation = operations.capture()
@@ -104,6 +105,7 @@ onBeforeUnmount(() => {
   importPassword.value = ''
 })
 
+// Reloading also retries draft cleanup for notebooks deleted in a previous session.
 async function load() {
   const operation = operations.capture()
   const userId = userStore.captureSession().userId
@@ -216,6 +218,7 @@ async function submitUnlock() {
 
   const operation = operations.capture()
   if (!operation.isActive()) return
+  // Capture the target: the dialog may be closed while the unlock request is in flight.
   const target = unlockTarget.value
   // Unlock the notebook and enter its diary list.
   submitting.value = true

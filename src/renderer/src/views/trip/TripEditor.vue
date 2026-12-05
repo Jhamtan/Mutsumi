@@ -65,6 +65,7 @@ const placeDialogTitle = computed(() => {
   return isMiddle(index) ? t.value.editMiddle : t.value.editEnd
 })
 
+/** Serialized editable state; `dirty` compares the current form against the loaded baseline. */
 function snapshot() {
   return JSON.stringify({
     name: tripName.value,
@@ -175,6 +176,7 @@ function addMiddle() {
   addDialog.value = true
 }
 
+/** Insert a place after the chosen leg and split that leg into two, keeping the original mode. */
 function saveMiddle() {
   if (disabled.value || !addDialog.value) return
   if (places.value.length >= ITINERARY_MAX_PLACES) {
@@ -197,6 +199,7 @@ function saveMiddle() {
   addDialog.value = false
 }
 
+/** Remove a middle place and merge its two adjacent legs so the timeline stays connected. */
 function removeMiddle(index: number) {
   if (disabled.value || !Number.isInteger(index) || !isMiddle(index)) return
   const left = legs.value[index - 1]
@@ -251,6 +254,7 @@ async function back() {
   }
 }
 
+/** Block route changes while the form has unsaved edits; auth transitions are always allowed. */
 async function guardNavigation(to: { path: string; fullPath: string }) {
   const operation = operations.capture()
   // Session expiry or explicit sign-out must not be blocked by an edit confirmation.
@@ -320,6 +324,7 @@ async function load() {
   }
 }
 
+/** Mirrors the main-process rules so obvious mistakes are reported before the IPC round-trip. */
 function validate() {
   if (!validStart(startTime.value)) return t.value.invalidStartTime
   if (!validName(displayName.value)) return t.value.tripNameRequired

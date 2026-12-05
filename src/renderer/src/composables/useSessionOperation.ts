@@ -20,6 +20,7 @@ export function useSessionOperation(): { capture(): SessionOperation } {
   const user = useUserStore()
   const notebooks = useNotebookStore()
   const owner = user.captureSession()
+  // Bumped on every route change and on unmount; any captured revision becomes inactive.
   const pageRevision = ref(0)
   let mounted = true
   watch(
@@ -88,6 +89,7 @@ export function useSessionOperation(): { capture(): SessionOperation } {
 }
 
 /** A login redirect may only point to an existing protected in-app route. */
+/** Accept only in-app protected routes; protocol-relative, backslash, and guest routes fall back to /home. */
 export function getSafeLoginRedirect(router: Router, redirect: unknown): string {
   if (
     typeof redirect !== 'string' ||

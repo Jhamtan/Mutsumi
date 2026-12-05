@@ -99,6 +99,7 @@ export class PhotoWallService {
     )
   }
 
+  /** Total stored bytes across photos and the portrait, measured with hard limits so damaged data is reported, not hidden. */
   async getUsage(userId: number, guard?: () => void): Promise<number> {
     return this.read(
       userId,
@@ -777,6 +778,7 @@ export class PhotoWallService {
     return result
   }
 
+  /** Ensure the per-user wall row exists, creating it inside the caller's transaction. */
   private async requireWall(
     userId: number,
     guard: Guard,
@@ -802,6 +804,7 @@ export class PhotoWallService {
     return created
   }
 
+  /** Run a read inside a snapshot after ensuring the wall row exists. */
   private async read<T>(
     userId: number,
     operation: (wall: PhotoWall, transaction: Transaction) => Promise<T>,
@@ -822,6 +825,7 @@ export class PhotoWallService {
     return result
   }
 
+  /** Run a mutation in a write transaction after ensuring the wall row exists. */
   private async write<T>(
     userId: number,
     operation: (wall: PhotoWall, transaction: Transaction) => Promise<T>,

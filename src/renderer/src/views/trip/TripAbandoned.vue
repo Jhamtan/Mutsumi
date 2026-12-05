@@ -30,6 +30,7 @@ async function load() {
   }
 }
 
+/** Restore clears `deletedAt`, moving the trip back to the active list. */
 async function restore(trip: ItinerarySummaryDTO) {
   const operation = operations.capture()
   if (!operation.isActive()) return
@@ -48,6 +49,7 @@ async function restore(trip: ItinerarySummaryDTO) {
   }
 }
 
+/** Permanent delete also removes places and legs; there is no undo. */
 async function purge(trip: ItinerarySummaryDTO) {
   const operation = operations.capture()
   if (!operation.isActive()) return

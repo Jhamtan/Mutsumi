@@ -25,6 +25,7 @@ const userStore = useUserStore()
 const notebookStore = useNotebookStore()
 const themeStore = useThemeStore()
 const i18nStore = useI18nStore()
+// Freeze the page owner at setup: a later account switch must not adopt this editor or its draft.
 const ownerSession = userStore.captureSession()
 const ownerOperation = operations.capture()
 const ownerNotebook = props.notebookId
@@ -37,6 +38,7 @@ const isEdit = computed(() => savedDiaryId.value !== null)
 const diaryScope = ownerDiary
   ? `diary:${ownerNotebook}:${ownerDiary}`
   : `diary:new:${ownerNotebook}`
+// Draft keys are namespaced by account and page owner so two accounts never share cached text or images.
 const imageStorageKey = `user:${ownerSession.userId ?? 'anonymous'}:${diaryScope}`
 
 const occurredAt = ref<Date | null>(new Date())

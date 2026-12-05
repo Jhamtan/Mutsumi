@@ -41,6 +41,7 @@ const rules = computed<FormRules>(() => ({
   ]
 }))
 
+// Capture an operation per submit so a response for a previous form state is ignored.
 const handleRegister = async () => {
   if (!formRef.value || loading.value) return
 

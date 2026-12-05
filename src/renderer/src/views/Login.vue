@@ -151,6 +151,7 @@ const handleLogin = async () => {
       : rememberChoiceChanged.value
         ? { rememberAccount: false }
         : undefined
+    // Own this attempt: a response arriving after unmount or a newer login must not apply.
     attempt = userStore.beginAuthentication()
     ownedAttempt = attempt
     // Use the remembered password when available, otherwise the typed password.

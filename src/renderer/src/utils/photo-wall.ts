@@ -44,6 +44,7 @@ export function detectImageMime(bytes: Uint8Array): SupportedImageMime | undefin
   return undefined
 }
 
+/** Derive the decoded byte length from the base64 length without allocating the image. */
 export function dataUrlBytes(dataUrl: string): number {
   const comma = dataUrl.indexOf(',')
   if (comma < 0) return Number.POSITIVE_INFINITY

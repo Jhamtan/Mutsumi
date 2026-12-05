@@ -32,6 +32,7 @@ function repeatTo(imgs: WallImage[], min: number): WallImage[] {
   return out
 }
 
+// Repeat each column so it is taller than the viewport; the CSS animation scrolls -50% for a seamless loop.
 function buildColumns(srcs: string[], count: number): WallColumn[] {
   const shuffled = [...srcs].sort(() => Math.random() - 0.5)
   const cols: WallImage[][] = Array.from({ length: count }, () => [])
@@ -92,6 +93,7 @@ const exporting = ref(false)
 const exportDialogVisible = ref(false)
 const exportFilePath = ref('')
 
+// The main process writes the archive; this dialog only reports the chosen path.
 async function exportWallpaper() {
   if (exporting.value) return
   const operation = operations.capture()

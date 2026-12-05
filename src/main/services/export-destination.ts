@@ -14,6 +14,7 @@ export async function withExportDestination<T>(
   const parent = await realpath(dirname(outputPath))
   guard?.()
   const canonicalPath = join(parent, basename(outputPath))
+  // Resolve symlinks and compare case-insensitively on Windows so two spellings cannot race.
   const identity = process.platform === 'win32' ? canonicalPath.toLowerCase() : canonicalPath
   if (activeDestinations.has(identity)) {
     throw new AppError('An export to this destination is already in progress.', 'IPC_BUSY')

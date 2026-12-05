@@ -47,6 +47,7 @@ export const useUserStore = defineStore('user', () => {
     clearLegacyUser()
   }
 
+  /** Snapshot used to detect a stale async response after login, logout, or a new attempt. */
   function captureSession(): RendererSessionSnapshot {
     return { revision: sessionRevision.value, userId: currentUser.value?.id ?? null }
   }
@@ -99,6 +100,7 @@ export const useUserStore = defineStore('user', () => {
     logout()
   }
 
+  /** A new attempt opens a new epoch, so any in-flight login from an earlier attempt becomes stale. */
   function beginAuthentication(): number {
     logout()
     authenticationPending.value = true

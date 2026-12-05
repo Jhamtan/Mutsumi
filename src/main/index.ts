@@ -108,6 +108,7 @@ function createWindow(): void {
   bindWindow(mainWindow)
   bindWindowSessionEnd(mainWindow)
 
+  // The app needs no camera, microphone, or geolocation: deny every renderer permission request.
   mainWindow.webContents.session.setPermissionRequestHandler((_contents, _permission, callback) => {
     callback(false)
   })

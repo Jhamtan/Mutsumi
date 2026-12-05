@@ -138,6 +138,7 @@ export const useUpdateStore = defineStore('update', () => {
     return offer
   }
 
+  // A dismissed version stays hidden for automatic downloads but is still offered for manual updates.
   function showOffer(offer: UpdateOffer, wasActive: boolean): void {
     // The updater re-emits progress and ready events if the old version runs again.
     if (offer.version && offer.version === dismissedVersion && mode.value !== 'manual') {
@@ -161,6 +162,7 @@ export const useUpdateStore = defineStore('update', () => {
     installPending.value = false
   }
 
+  // Events can arrive out of order: a downloaded offer must not regress to an earlier progress event.
   function acceptStatus(next: UpdateStatusDTO): void {
     const previous = status.value
     if (next.state === 'available' || next.state === 'downloading' || next.state === 'downloaded') {
@@ -203,6 +205,7 @@ export const useUpdateStore = defineStore('update', () => {
     }
   }
 
+  // Subscribe before reading the snapshot so an event arriving during startup wins.
   function connect(): () => void {
     if (connection) return () => undefined
     const owner = Symbol()

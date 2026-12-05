@@ -1,7 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron'
 /** Expose only fixed business channels; Electron is the sole runtime dependency of the sandboxed preload. */
+// Only these fixed channels are reachable from the renderer; never expose a generic invoke/send.
 const api = {
   createUser: (data) => ipcRenderer.invoke('user:create', data),
+  // Forward only options the caller actually set, keeping the IPC payload minimal and schema-safe.
   login: (email, password, options?) =>
     ipcRenderer.invoke('user:login', {
       email,
@@ -71,6 +73,7 @@ const api = {
   resolveClose: (data) => ipcRenderer.invoke('window:resolve-close', data),
   resetWindowSize: () => ipcRenderer.invoke('window:reset-size'),
   // Subscribe to the main-process "window about to close" query and return an unsubscribe function.
+  // Subscriptions return an unsubscribe function so components can clean up on unmount.
   onCloseQuery: (callback) => {
     const listener = (_event, action): void => callback(action)
     ipcRenderer.on('app:close-query', listener)

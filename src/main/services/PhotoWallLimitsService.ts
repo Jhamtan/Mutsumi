@@ -14,10 +14,12 @@ export interface PhotoWallLimitsStore {
 export default class PhotoWallLimitsService {
   constructor(private store?: PhotoWallLimitsStore) {}
 
+  // Create the store lazily so constructing the service never touches the user directory (imports/tests).
   private storage(): PhotoWallLimitsStore {
     return (this.store ??= new Store({ name: 'photo-wall-limits' }))
   }
 
+  // Limits are per account: namespace the electron-store key by user id.
   private key(userId: number): string {
     if (!Number.isSafeInteger(userId) || userId <= 0)
       throw new AppError('Invalid user ID.', 'INVALID_INPUT')
@@ -35,6 +37,7 @@ export default class PhotoWallLimitsService {
       : { imageMaxBytes: PHOTOWALL_IMAGE_MAX_BYTES, totalMaxBytes: PHOTOWALL_TOTAL_MAX_BYTES }
   }
 
+  /** Persist atomically from the caller's perspective: restore the previous value if the write throws. */
   set(userId: number, limits: PhotoWallLimitsDTO, guard?: () => void): PhotoWallLimitsDTO {
     guard?.()
     const key = this.key(userId)
