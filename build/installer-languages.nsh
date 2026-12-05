@@ -4,10 +4,14 @@ LangString MutsumiTasksHint ${LANG_ENGLISH} "Review the destination and choose a
 LangString MutsumiTasksHint ${LANG_SIMPCHINESE} "确认安装位置，并选择要执行的附加任务。"
 LangString MutsumiDesktopShortcutText ${LANG_ENGLISH} "Create a desktop shortcut"
 LangString MutsumiDesktopShortcutText ${LANG_SIMPCHINESE} "创建桌面快捷方式"
-LangString MutsumiDirectoryHint ${LANG_ENGLISH} "Choose an empty folder or the registered Mutsumi installation. All-users installations must be under Program Files. Your diaries, photos and settings stay in $MutsumiDataPath."
-LangString MutsumiDirectoryHint ${LANG_SIMPCHINESE} "请选择空文件夹或已注册的 Mutsumi 安装目录。为所有用户安装时，目录必须位于 Program Files 下。日记、照片和设置仍保存在 $MutsumiDataPath。"
-LangString MutsumiUnsafeDirectory ${LANG_ENGLISH} "This location could not be verified as a safe installation folder. Choose an empty folder on a local drive, separate from any user data or other installation."
-LangString MutsumiUnsafeDirectory ${LANG_SIMPCHINESE} "无法确认此位置是安全的安装目录。请选择本地磁盘上的空文件夹，且不要与用户数据目录或其他安装目录重合。"
+!ifndef BUILD_UNINSTALLER
+  LangString MutsumiTargetDirectory ${LANG_ENGLISH} "Install to: $MutsumiResolvedPath"
+  LangString MutsumiTargetDirectory ${LANG_SIMPCHINESE} "安装到：$MutsumiResolvedPath"
+!endif
+LangString MutsumiDirectoryHint ${LANG_ENGLISH} "For a new installation, Setup uses a Mutsumi subfolder if the selected folder is not empty. Your diaries, photos and settings stay in $MutsumiDataPath."
+LangString MutsumiDirectoryHint ${LANG_SIMPCHINESE} "首次安装时，如果所选文件夹非空，安装程序将使用其下的 Mutsumi 子文件夹。日记、照片和设置仍保存在 $MutsumiDataPath。"
+LangString MutsumiUnsafeDirectory ${LANG_ENGLISH} "Setup could not verify the destination. Choose a local folder that is separate from user data and other installations, and whose Mutsumi subfolder is not occupied by other files."
+LangString MutsumiUnsafeDirectory ${LANG_SIMPCHINESE} "无法确认安装位置是否安全。请选择本地文件夹，避开用户数据和其他安装目录，并确保其中的 Mutsumi 子文件夹未被其他文件占用。"
 LangString MutsumiUnsafeUpgradeDirectory ${LANG_ENGLISH} "Setup could not verify the safety of the registered installation directory. The update was stopped. See the installation details."
 LangString MutsumiUnsafeUpgradeDirectory ${LANG_SIMPCHINESE} "无法确认原安装目录的安全性，已停止更新。请查看安装详情。"
 LangString MutsumiUpgradeRegistration ${LANG_ENGLISH} "Setup could not identify exactly one registered Mutsumi installation for this update. Open Mutsumi from the installation you want to update, or run the installer and select that same installation scope."

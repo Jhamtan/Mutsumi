@@ -4,6 +4,18 @@
 !include "${MUTSUMI_VENDOR_NSIS}\include\installer.nsh"
 
 !insertmacro MutsumiPinUpgrade
+${IfNot} ${isUpdated}
+  ${If} $MutsumiResolvedPath == ""
+    ; Silent setup has no directory or tasks page.
+    Call MutsumiUseDefaultMachineDirectory
+    Call MutsumiResolveInstallTarget
+    ${If} $MutsumiStatus != 0
+      !insertmacro MutsumiFail
+    ${EndIf}
+  ${EndIf}
+  StrCpy $INSTDIR $MutsumiResolvedPath
+${EndIf}
+; Recheck the chosen path before any payload is written, without appending again.
 !insertmacro MutsumiRunPolicy Validate
 ${If} $MutsumiStatus != 0
   !insertmacro MutsumiFail

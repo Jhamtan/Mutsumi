@@ -13,17 +13,23 @@ const systemPowerShell = () =>
 test('NSIS preserves registered update targets and restart scope', () => {
   const hooks = readBuild('installer.nsh')
   const section = readBuild('installSection.nsh')
-  const preInit = /!macro preInit[\s\S]*?!macroend/.exec(hooks)?.[0] ?? ''
-  assert.match(preInit, /\$\{AndIf\} \$\{Silent\}/)
-  assert.match(preInit, /\$\{AndIfNot\} \$\{isForceRun\}/)
-  assert.match(preInit, /SetErrorLevel 25\s+Quit/)
+  assert.doesNotMatch(hooks, /SetErrorLevel 25/)
   assert.match(hooks, /ReadRegStr \$MutsumiUserInstallPath HKCU/)
   assert.match(hooks, /ReadRegStr \$MutsumiMachineInstallPath HKLM/)
   assert.match(hooks, /!insertmacro MutsumiExecPolicy SelectUpgrade/)
   assert.match(hooks, /GetSystemWindowsDirectoryW/)
   assert.match(hooks, /UAC_AsUser_Call Function MutsumiLaunchUpdated/)
-  assert.match(section, /!insertmacro MutsumiPinUpgrade\s+!insertmacro MutsumiRunPolicy Validate/)
-  assert.match(section, /Call MutsumiRestartAfterUpdate\s+\$\{If\} \$MutsumiRestarted == 1/)
+  assert.match(hooks, /StrCpy \$INSTDIR "\$0\\Mutsumi"/)
+  assert.match(hooks, /!insertmacro MutsumiRunPolicy ResolveInstall/)
+  assert.match(section, /!insertmacro MutsumiPinUpgrade\s+\$\{IfNot\} \$\{isUpdated\}/)
+  assert.match(
+    section,
+    /StrCpy \$INSTDIR \$MutsumiResolvedPath\s+\$\{EndIf\}[\s\S]*!insertmacro MutsumiRunPolicy Validate/
+  )
+  assert.match(
+    section,
+    /\$\{If\} \$\{isUpdated\}\s+\$\{AndIf\} \$\{isForceRun\}\s+Call MutsumiRestartAfterUpdate/
+  )
 })
 
 test(

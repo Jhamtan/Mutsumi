@@ -12,12 +12,12 @@ Var MutsumiDataPath
 Var MutsumiPreviousPath
 Var MutsumiPreviousVersion
 Var MutsumiOtherPath
-Var MutsumiMachineRoot
 Var MutsumiPowerShell
 
 !ifndef BUILD_UNINSTALLER
   Var MutsumiStagePath
   Var MutsumiTargetPath
+  Var MutsumiResolvedPath
   Var MutsumiUpgradePath
   Var MutsumiUpgradeScope
   Var MutsumiUserInstallPath
@@ -124,12 +124,7 @@ Var MutsumiPowerShell
   !insertmacro MutsumiResolveDataDir
   ReadRegStr $MutsumiPreviousPath SHELL_CONTEXT "${INSTALL_REGISTRY_KEY}" InstallLocation
   ReadRegStr $MutsumiPreviousVersion SHELL_CONTEXT "${UNINSTALL_REGISTRY_KEY}" DisplayVersion
-  StrCpy $MutsumiMachineRoot ""
   ${If} $installMode == "all"
-    StrCpy $MutsumiMachineRoot "$PROGRAMFILES"
-    ${If} ${RunningX64}
-      StrCpy $MutsumiMachineRoot "$PROGRAMFILES64"
-    ${EndIf}
     ReadRegStr $MutsumiOtherPath HKCU "${INSTALL_REGISTRY_KEY}" InstallLocation
   ${Else}
     ReadRegStr $MutsumiOtherPath HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
@@ -139,8 +134,8 @@ Var MutsumiPowerShell
   !insertmacro MutsumiEnvironment PREVIOUS_PATH "$MutsumiPreviousPath"
   !insertmacro MutsumiEnvironment PREVIOUS_VERSION "$MutsumiPreviousVersion"
   !insertmacro MutsumiEnvironment OTHER_PATH "$MutsumiOtherPath"
-  !insertmacro MutsumiEnvironment MACHINE_ROOT "$MutsumiMachineRoot"
   !ifdef BUILD_UNINSTALLER
+    !insertmacro MutsumiEnvironment INSTALL_MODE "$installMode"
     !insertmacro MutsumiEnvironment REMOVE_DATA "$MutsumiRemoveData"
   !else
     !insertmacro MutsumiEnvironment STAGE_PATH "$MutsumiStagePath"
@@ -208,17 +203,6 @@ Var MutsumiPowerShell
 !macroend
 
 !ifndef BUILD_UNINSTALLER
-  !macro preInit
-    ${If} ${isUpdated}
-    ${AndIf} ${Silent}
-    ${AndIfNot} ${isForceRun}
-      ; Older builds installed silently on quit. An explicit updater request
-      ; asks to restart, so refuse only this legacy unconfirmed entry point.
-      SetErrorLevel 25
-      Quit
-    ${EndIf}
-  !macroend
-
   !macro MutsumiPinUpgrade
     ${If} ${isUpdated}
       ; The vendor mode/page macros can reapply the raw /D parameter after init.
@@ -373,9 +357,58 @@ Var MutsumiPowerShell
 
 !macro customPageAfterChangeDir
   ; Keep wizard navigation without the stock substring-based directory rewriting.
-  !insertmacro skipPageIfUpdated
+  !define MUI_PAGE_CUSTOMFUNCTION_PRE MutsumiDirectoryPre
   !insertmacro MUI_PAGE_DIRECTORY
   Page custom MutsumiTasksShow MutsumiTasksLeave
+
+  Function MutsumiUseDefaultMachineDirectory
+    ${If} $installMode == "all"
+      Push $0
+      ReadRegStr $0 HKLM "${INSTALL_REGISTRY_KEY}" InstallLocation
+      ${If} $0 == ""
+        StrCpy $0 "$PROGRAMFILES"
+        !ifdef APP_64
+          ${If} ${RunningX64}
+            StrCpy $0 "$PROGRAMFILES64"
+          ${EndIf}
+        !endif
+        ; Only change the casing of the vendor default, not a registry or custom path.
+        ${If} $INSTDIR == "$0\${APP_FILENAME}"
+          StrCpy $INSTDIR "$0\Mutsumi"
+        ${EndIf}
+      ${EndIf}
+      Pop $0
+    ${EndIf}
+  FunctionEnd
+
+  Function MutsumiResolveInstallTarget
+    StrCpy $MutsumiResolvedPath ""
+    !insertmacro MutsumiRunPolicy ResolveInstall
+    ${If} $MutsumiStatus == 0
+      ; Keep the path in Unicode NSIS variables; the policy only returns a decision.
+      ${If} $MutsumiDetails == "keep"
+        StrCpy $MutsumiResolvedPath "$INSTDIR"
+      ${ElseIf} $MutsumiDetails == "append"
+        ; ResolveInstall has already checked the child, which need not exist yet.
+        StrCpy $MutsumiResolvedPath "$INSTDIR"
+        StrCpy $0 "$INSTDIR" 1 -1
+        ${If} $0 == "\"
+          StrCpy $MutsumiResolvedPath "$INSTDIR" -1
+        ${EndIf}
+        StrCpy $MutsumiResolvedPath "$MutsumiResolvedPath\Mutsumi"
+      ${Else}
+        StrCpy $MutsumiStatus 23
+        StrCpy $MutsumiDetails "Unexpected installation directory decision: $MutsumiDetails"
+      ${EndIf}
+    ${EndIf}
+  FunctionEnd
+
+  Function MutsumiDirectoryPre
+    ${If} ${isUpdated}
+      Abort
+    ${EndIf}
+    Call MutsumiUseDefaultMachineDirectory
+  FunctionEnd
 
   Function MutsumiTasksShow
     ${If} ${isUpdated}
@@ -391,19 +424,23 @@ Var MutsumiPowerShell
     ${NSD_CreateCheckbox} 0 0 100% 12u "$(MutsumiDesktopShortcutText)"
     Pop $MutsumiDesktopCheckbox
     ${NSD_SetState} $MutsumiDesktopCheckbox $MutsumiDesktopShortcut
-    ${NSD_CreateLabel} 0 18u 100% 55u "$(MutsumiDirectoryHint)"
+    Call MutsumiResolveInstallTarget
+    ${If} $MutsumiStatus == 0
+      ${NSD_CreateLabel} 0 18u 100% 34u "$(MutsumiTargetDirectory)"
+      Pop $0
+    ${EndIf}
+    ${NSD_CreateLabel} 0 55u 100% 52u "$(MutsumiDirectoryHint)"
     Pop $0
     nsDialogs::Show
   FunctionEnd
 
   Function MutsumiTasksLeave
-    ${NSD_GetState} $MutsumiDesktopCheckbox $MutsumiDesktopShortcut
-    !insertmacro MutsumiRunPolicy Validate
     ${If} $MutsumiStatus != 0
-      DetailPrint "$MutsumiDetails"
-      MessageBox MB_OK|MB_ICONSTOP "$(MutsumiUnsafeDirectory)"
+      !insertmacro MutsumiReportPolicyFailure
       Abort
     ${EndIf}
+    ${NSD_GetState} $MutsumiDesktopCheckbox $MutsumiDesktopShortcut
+    StrCpy $INSTDIR $MutsumiResolvedPath
   FunctionEnd
 !macroend
 

@@ -48,7 +48,8 @@ nsis:
   oneClick: false
   perMachine: false
   allowElevation: true
-  # The NSIS include supplies its own directory page and validates it before any payload writes.
+  # Keep the custom directory page: the stock page rewrites custom folder names,
+  # including paths that can already be registered for in-place upgrades.
   allowToChangeInstallationDirectory: false
   installerLanguages:
     - en-US

@@ -77,7 +77,6 @@ try {
     Assert-Rejected { Get-InstallContext (Join-Path $data 'nested') $data } 20
     Assert-Rejected { Get-InstallContext (Split-Path $data) $data } 20
     $null = Get-InstallContext ($data + '-other') $data
-    Assert-Rejected { Get-InstallContext (Join-Path $testRoot 'outside-trusted') $data '' '' (Join-Path $testRoot 'trusted') } 20
     $null = New-Item -ItemType Junction -Path $junction -Target $data
     Assert-Rejected { Get-InstallContext (Join-Path $junction 'nested') $data } 20
     [IO.Directory]::Delete($junction, $false)
@@ -85,17 +84,36 @@ try {
     $shared = Join-Path $testRoot 'mutsumi-projects\shared'
     Write-Fixture $shared 'personal.txt' 'shared file'
     Assert-Rejected { Assert-InstallDestination (Get-InstallContext $shared $data) '' '' } 20
+    $child = Join-Path $shared 'Mutsumi'
+    $defaultChild = Join-Path $testRoot 'Program Files\Mutsumi'
+    $null = [IO.Directory]::CreateDirectory($defaultChild)
+    $emptyFolder = Join-Path $testRoot 'Custom Apps\Empty Folder'
+    $null = [IO.Directory]::CreateDirectory($emptyFolder)
+    Assert-That ((Resolve-InstallDestination $emptyFolder $data) -eq 'keep') 'An empty custom folder should be kept even without the app name.'
+    Assert-That ((Resolve-InstallDestination $defaultChild $data) -eq 'keep') 'An empty Mutsumi folder must not get a second app subfolder.'
+    Assert-That ((Resolve-InstallDestination $shared $data) -eq 'append') 'A nonempty parent must use a new Mutsumi child.'
+    Assert-That (![IO.Directory]::Exists($child)) 'The directory preview created the installation folder.'
+    $null = [IO.Directory]::CreateDirectory($child)
+    Assert-That ((Resolve-InstallDestination $shared $data) -eq 'append') 'An existing empty child should also be reused.'
+    Write-Fixture $child 'personal.txt' 'do not replace this'
+    Assert-Rejected { Resolve-InstallDestination $shared $data } 20
+    Assert-That ((Resolve-InstallDestination $child $data) -eq 'append') 'A nonempty folder named Mutsumi is not proof of an installation.'
+    Assert-Rejected { Resolve-InstallDestination (Split-Path $data) $data } 20
+    Assert-Rejected { Resolve-InstallDestination $shared $data '' $child } 20
     Assert-Rejected { Get-UninstallPlan (Get-InstallContext $shared $data) } 20
     Assert-Rejected { Get-UninstallPlan (Get-InstallContext $shared $data $shared) } 22
     Assert-That ([IO.File]::Exists((Join-Path $data 'mutsumi.db'))) 'A rejected uninstall changed application data.'
 
     $legacy = Join-Path $testRoot 'Historical User Programs\mutsumi'
-    $programFiles = Join-Path $testRoot 'Program Files'
-    $machine = Join-Path $programFiles 'Mutsumi Shared Install'
-    $null = [IO.Directory]::CreateDirectory($machine)
     New-Payload $legacy 'legacy'
     $userHint = '--updated --force-run "/D={0}"' -f $legacy
-    $machineHint = '--updated /S --force-run /D={0}' -f $machine
+    $machine = Join-Path $testRoot ('Custom Apps\Caf' + [char]0x00e9)
+    $machineStage = Join-Path $testRoot 'machine-stage'
+    New-Payload $machineStage 'machine first install'
+    Assert-That ((Resolve-InstallDestination $machine $data '' $legacy) -eq 'keep') 'A new custom all-users destination should be accepted.'
+    Install-AppFiles (Get-InstallContext $machine $data '' $legacy) $machineStage '' ''
+    Write-Fixture $machine 'personal.txt' 'keep next to machine files'
+    $machineHint = '--updated /S /D={0}' -f $machine
     Assert-That ((Select-UpgradeScope $legacy '' '--updated --force-run' '') -eq 'CurrentUser') 'An older updater must reuse the only per-user registration.'
     Assert-That ((Select-UpgradeScope '' $machine '--updated --force-run' '') -eq 'all') 'An older updater must reuse the only machine registration.'
     Assert-Rejected { Select-UpgradeScope $legacy $machine '--updated --force-run' '' } 24
@@ -106,9 +124,17 @@ try {
     Assert-Rejected { Select-UpgradeScope $legacy $machine ('--updated "/D={0}"' -f $shared) '' } 24
     Assert-Rejected { Select-UpgradeScope $legacy $machine '--updated "/D=C:\Unclosed quote' '' } 24
     Assert-Rejected { Select-UpgradeScope $legacy $legacy $userHint '' } 24
-    Assert-Rejected { Get-InstallContext $shared $data $legacy '' '' $true } 24
-    $emptyUpdate = Get-InstallContext $machine $data $machine $legacy $programFiles $true
+    Assert-Rejected { Get-InstallContext $shared $data $legacy '' $true } 24
+    $emptyUpdate = Get-InstallContext $defaultChild $data $defaultChild $legacy $true
     Assert-Rejected { Assert-InstallDestination $emptyUpdate '1.0.2' '' } 24
+    Assert-That ((Resolve-InstallDestination $machine $data $machine $legacy '1.0.3') -eq 'keep') 'An occupied registered directory should be reused without adding a subfolder.'
+    Assert-That ((Resolve-InstallDestination $machine $data '' $legacy) -eq 'keep') 'The ownership marker should recognize a prior install even without its registration.'
+    $machineUpdate = Join-Path $testRoot 'machine-update'
+    New-Payload $machineUpdate 'machine upgraded'
+    Install-AppFiles (Get-InstallContext $machine $data $machine $legacy $true) $machineUpdate '1.0.3' ''
+    Assert-That ([IO.File]::ReadAllText((Join-Path $machine 'mutsumi.exe')) -eq 'machine upgraded') 'The registered custom installation was not upgraded in place.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $machine 'personal.txt')) -eq 'keep next to machine files') 'An unrelated file in the install directory was changed.'
+    Assert-That ([IO.File]::ReadAllText((Join-Path $data 'mutsumi.db')) -eq 'synthetic diaries') 'The update changed user data.'
     Write-Fixture $testRoot 'hash-fixture.txt' 'abc'
     Assert-That ((Get-FileDigest (Join-Path $testRoot 'hash-fixture.txt')) -eq 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad') 'The standalone file digest must be SHA-256.'
     Write-Fixture $legacy 'resources\user-content.txt' 'keep in install tree'
@@ -117,8 +143,12 @@ try {
     $entries = @('mutsumi.exe', 'resources\app.asar', 'Uninstall mutsumi.exe') | ForEach-Object {
         @{ path = $_; hash = (Get-FileDigest (Join-Path $legacy $_)) }
     }
-    [IO.File]::WriteAllText($catalog, (@{ '1.0.0' = @($entries) } | ConvertTo-Json -Depth 4 -Compress))
-    $legacyContext = Get-InstallContext $legacy $data $legacy $machine '' $true
+    [IO.File]::WriteAllText($catalog, (@{ '1.0.0' = @($entries); '1.0.1' = @() } | ConvertTo-Json -Depth 4 -Compress))
+    Assert-That ((Resolve-InstallDestination $legacy $data '' $machine '' $catalog) -eq 'keep') 'Recognized legacy application files should not get a new subdirectory.'
+    $namesake = Join-Path $testRoot 'unrelated-folder'
+    Write-Fixture $namesake 'Uninstall mutsumi.exe' 'unrelated namesake'
+    Assert-That ((Resolve-InstallDestination $namesake $data '' $machine '' $catalog) -eq 'append') 'An uninstaller name alone must not make a shared folder reusable.'
+    $legacyContext = Get-InstallContext $legacy $data $legacy $machine $true
     $partial = Join-Path $testRoot 'partial-stage'
     Write-Fixture $partial 'mutsumi.exe' 'broken stage'
     Write-Fixture $partial 'resources\app.asar' 'broken stage'
