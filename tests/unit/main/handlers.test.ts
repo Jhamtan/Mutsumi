@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { registerIpcHandlers } from '../../../src/main/ipc/handlers'
+import type { MusicModule } from '../../../src/main/music'
 
 /**
  * Tests the IPC orchestrator: it delegates registration to every domain handler
@@ -13,7 +14,8 @@ const mocks = vi.hoisted(() => ({
   registerWindowHandlers: vi.fn(),
   registerItineraryHandlers: vi.fn(),
   registerPhotoWallHandlers: vi.fn(),
-  registerUpdateHandlers: vi.fn()
+  registerUpdateHandlers: vi.fn(),
+  registerMusicHandlers: vi.fn()
 }))
 
 vi.mock('../../../src/main/ipc/handlers/auth-handlers', () => ({
@@ -40,10 +42,15 @@ vi.mock('../../../src/main/ipc/handlers/photowall-handlers', () => ({
 vi.mock('../../../src/main/ipc/handlers/update-handlers', () => ({
   registerUpdateHandlers: mocks.registerUpdateHandlers
 }))
+vi.mock('../../../src/main/ipc/handlers/music-handlers', () => ({
+  registerMusicHandlers: mocks.registerMusicHandlers
+}))
 
+// The mocked registrar only needs a sentinel to check that the same module is forwarded.
+const music = {} as MusicModule
 beforeEach(() => {
   vi.resetAllMocks()
-  registerIpcHandlers()
+  registerIpcHandlers(music)
 })
 
 describe('registerIpcHandlers', () => {
@@ -56,5 +63,6 @@ describe('registerIpcHandlers', () => {
     expect(mocks.registerItineraryHandlers).toHaveBeenCalledTimes(1)
     expect(mocks.registerPhotoWallHandlers).toHaveBeenCalledTimes(1)
     expect(mocks.registerUpdateHandlers).toHaveBeenCalledTimes(1)
+    expect(mocks.registerMusicHandlers).toHaveBeenCalledExactlyOnceWith(music)
   })
 })

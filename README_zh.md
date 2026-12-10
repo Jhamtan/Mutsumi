@@ -6,12 +6,12 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-Mutsumi 是一款面向 Windows、macOS 与 Linux 的本地优先桌面日记应用。日记存放在
-受密码保护的日记本中，并以 AES-256-GCM 加密，磁盘上不会留下明文。它同时提供行程
-规划与照片墙，照片墙还能导出为 Wallpaper Engine 网页壁纸。
+Mutsumi 是一款面向 Windows、macOS 与 Linux 的本地优先桌面日记应用。已保存的日记正文和图片
+存放在受密码保护的日记本中，并以 AES-256-GCM 加密。应用同时提供行程规划与照片墙，
+照片墙还能导出为 Wallpaper Engine 网页壁纸。
 
-应用完全离线运行：没有账号服务器、没有同步、也没有遥测，唯一的网络请求是向 GitHub
-Releases 发起的可选更新检查。
+写日记、导入和播放本地音乐都可以离线完成。应用没有账号服务器、同步或遥测；可选的 GitHub
+更新和访问哔哩哔哩公开音频的请求会使用网络。
 
 ## 功能特性
 
@@ -65,6 +65,12 @@ Releases 发起的可选更新检查。
 
 上传照片以及可选的人物前景抠图，分页预览滚动的墙面，并导出为 Wallpaper Engine
 网页壁纸压缩包。
+
+### 音乐播放器后端
+
+目前还没有播放器界面。渲染进程可通过 `window.api.music` 导入本地音频、管理歌单和收藏，
+并恢复当前账号的队列和播放进度，重启后不会自动播放。接口也支持搜索哔哩哔哩公开视频、
+试听选定的分 P，并将其音频保存到歌单。接口用法和播放测试见[音乐后端指南](./docs/music-backend.md)。
 
 ### 日记备份
 
@@ -227,9 +233,10 @@ Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库
 
 ## 数据、存储与容量限制
 
-- **位置**：以下内容全部位于 `app.getPath('userData')`（Windows 下为
-  `%APPDATA%\mutsumi`）。该目录按用户划分，与安装时选择的目录无关；自定义安装目录或
-  按机器安装都不会改变或丢失已有数据。
+- **位置**：安装版默认写入 `app.getPath('userData')`（Windows 下为 `%APPDATA%\mutsumi`）。
+  该目录按操作系统用户划分，与安装时选择的目录无关。
+- **音乐文件**：导入的曲目和临时试听缓存默认位于 `userData/music`，可移动或复制到其他本地磁盘，
+  数据库位置不变。这些文件不使用日记本密码加密，也不包含在日记备份中。
 - **数据库**：本地 SQLite 文件，位于 `userData/mutsumi.db`（开发时为项目目录）。表
   结构通过 `sync()` 创建，Mutsumi 不会对它执行 `alter` 或 `force` 迁移。
 - **偏好设置**：`electron-store` 的 JSON 文件（`window-state.json`、
@@ -261,6 +268,7 @@ src/
     ipc/           经过校验的 IPC 桥（security、validator、schemas、handlers）
     database/      Sequelize 模型、仓储与事务
     services/      日记、日记本、行程、照片墙、备份等业务逻辑
+    music/         本地曲库、播放、哔哩哔哩音频与存储迁移
     crypto/        日记本 AES-256-GCM 加解密
     window/        导航策略、托盘与关闭行为
   preload/         固定的 context-bridge API（window.api / window.electron）

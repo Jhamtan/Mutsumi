@@ -1,7 +1,46 @@
 import { contextBridge, ipcRenderer } from 'electron'
+
+// A type query shares the contract without adding a runtime dependency to the sandbox.
+type MusicApi = import('../common/music').MusicApi
+
+function subscribeMusic<T>(channel: string, callback: (data: T) => void): () => void {
+  // Forward only the DTO; the Electron event would expose its sender and IPC internals.
+  const listener = (_event: Electron.IpcRendererEvent, data: T): void => callback(data)
+  ipcRenderer.on(channel, listener)
+  return () => {
+    ipcRenderer.removeListener(channel, listener)
+  }
+}
+
+const musicApi: MusicApi = {
+  getStorage: () => ipcRenderer.invoke('music:storage:get'),
+  chooseStorage: () => ipcRenderer.invoke('music:storage:choose'),
+  migrateStorage: (input) => ipcRenderer.invoke('music:storage:migrate', input),
+  onStorageProgress: (callback) => subscribeMusic('music:storage:progress', callback),
+  listTracks: (input) => ipcRenderer.invoke('music:tracks:list', input),
+  importTracks: (input) => ipcRenderer.invoke('music:tracks:import', input),
+  listPlaylists: () => ipcRenderer.invoke('music:playlist:list'),
+  createPlaylist: (input) => ipcRenderer.invoke('music:playlist:create', input),
+  renamePlaylist: (input) => ipcRenderer.invoke('music:playlist:rename', input),
+  deletePlaylist: (input) => ipcRenderer.invoke('music:playlist:delete', input),
+  addToPlaylist: (input) => ipcRenderer.invoke('music:playlist:add', input),
+  removeFromPlaylist: (input) => ipcRenderer.invoke('music:playlist:remove', input),
+  reorderPlaylist: (input) => ipcRenderer.invoke('music:playlist:reorder', input),
+  getPlayback: () => ipcRenderer.invoke('music:playback:get'),
+  controlPlayback: (input) => ipcRenderer.invoke('music:playback:control', input),
+  onPlaybackChanged: (callback) => subscribeMusic('music:playback:changed', callback),
+  listHistory: (input) => ipcRenderer.invoke('music:history:list', input),
+  resolveBilibili: (input) => ipcRenderer.invoke('music:bilibili:resolve', input),
+  searchBilibili: (input) => ipcRenderer.invoke('music:bilibili:search', input),
+  previewBilibili: (input) => ipcRenderer.invoke('music:bilibili:preview', input),
+  confirmBilibili: (input) => ipcRenderer.invoke('music:bilibili:confirm', input),
+  openBilibiliSource: (input) => ipcRenderer.invoke('music:bilibili:open-source', input)
+}
+
 /** Expose only fixed business channels; Electron is the sole runtime dependency of the sandboxed preload. */
 // Only these fixed channels are reachable from the renderer; never expose a generic invoke/send.
 const api = {
+  music: musicApi,
   createUser: (data) => ipcRenderer.invoke('user:create', data),
   // Forward only options the caller actually set, keeping the IPC payload minimal and schema-safe.
   login: (email, password, options?) =>

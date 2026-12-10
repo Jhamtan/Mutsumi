@@ -5,6 +5,8 @@ import { app, dialog } from 'electron'
 import { describe, expect, it, vi } from 'vitest'
 import { initDatabase } from '../../../src/main/database/db'
 import { registerIpcHandlers } from '../../../src/main/ipc/handlers'
+import { initializeMusic } from '../../../src/main/music'
+import type { MusicModule } from '../../../src/main/music'
 
 vi.mock('electron', () => ({
   app: { exit: vi.fn(), isPackaged: true, getPath: vi.fn() },
@@ -19,6 +21,7 @@ vi.mock('../../../src/main/logger', () => ({
   setupLogger: vi.fn()
 }))
 vi.mock('../../../src/main/ipc/handlers', () => ({ registerIpcHandlers: vi.fn() }))
+vi.mock('../../../src/main/music', () => ({ initializeMusic: vi.fn() }))
 
 import { AppInitializer } from '../../../src/main/init'
 
@@ -39,6 +42,8 @@ describe('AppInitializer', () => {
     const dataDir = join(scratch, 'data')
     try {
       vi.mocked(app.getPath).mockReturnValue(dataDir)
+      const music = {} as MusicModule
+      vi.mocked(initializeMusic).mockResolvedValueOnce(music)
       vi.mocked(initDatabase).mockImplementationOnce(async () => {
         expect(existsSync(join(dataDir, 'logs'))).toBe(true)
       })
@@ -46,8 +51,10 @@ describe('AppInitializer', () => {
       await AppInitializer.getInstance().initialize()
 
       expect(app.getPath).toHaveBeenCalledWith('userData')
-      expect(initDatabase).toHaveBeenCalledOnce()
-      expect(registerIpcHandlers).toHaveBeenCalledOnce()
+      // Do not let the renderer call music IPC before its schema and protocol are ready.
+      expect(initDatabase).toHaveBeenCalledBefore(vi.mocked(initializeMusic))
+      expect(initializeMusic).toHaveBeenCalledBefore(vi.mocked(registerIpcHandlers))
+      expect(registerIpcHandlers).toHaveBeenCalledExactlyOnceWith(music)
       expect(dialog.showErrorBox).not.toHaveBeenCalled()
     } finally {
       rmSync(scratch, { recursive: true, force: true })

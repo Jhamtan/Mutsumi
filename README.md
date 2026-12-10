@@ -6,13 +6,14 @@
 [![License: GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](./LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 
-A local-first desktop journal for Windows, macOS and Linux. Diaries live in
-password-protected notebooks and are encrypted with AES-256-GCM, so nothing is
-stored as plaintext on disk. Mutsumi also keeps trip itineraries and a photo wall
-that can be exported as a Wallpaper Engine web wallpaper.
+A local-first desktop journal for Windows, macOS and Linux. Saved diary entries
+and their images are encrypted with AES-256-GCM in password-protected notebooks.
+Mutsumi also keeps trip itineraries and a photo wall that can be exported as a
+Wallpaper Engine web wallpaper.
 
-Everything runs offline: there is no account server, no sync and no telemetry.
-The only network traffic is the optional update check against GitHub Releases.
+Journaling, local music imports and playback work offline. There is no account
+server, sync or telemetry. Optional GitHub updates and requests for public
+Bilibili audio use the network.
 
 ## Features
 
@@ -75,6 +76,14 @@ confirmation and never deletes a saved entry.
 
 Upload photos plus an optional foreground character cutout, preview a scrolling
 wall with paged thumbnails, and export a Wallpaper Engine web wallpaper archive.
+
+### Music player backend
+
+There is no player screen yet. The `window.api.music` API lets the renderer
+import local audio, manage playlists and favorites, and restore each account's
+queue and playback position without autoplay. It can also search public
+Bilibili videos, preview a selected part, and save its audio to a playlist.
+See the [music backend guide](./docs/music-backend.md) for the API and playback tests.
 
 ### Diary backup
 
@@ -258,10 +267,13 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
 
 ## Data, storage and limits
 
-- **Location** — everything below lives in `app.getPath('userData')`
-  (`%APPDATA%\mutsumi` on Windows). It is per-user and independent of the
-  directory picked in the installer, so a custom or per-machine install never
-  moves or drops existing data.
+- **Location** — installed builds default to `app.getPath('userData')`
+  (`%APPDATA%\mutsumi` on Windows). The profile is per OS user and independent
+  of the installation directory.
+- **Music files** — imported tracks and temporary previews default to
+  `userData/music` and can be moved or copied to another local drive without
+  moving the database. They are not encrypted by the notebook password or
+  included in diary backups.
 - **Database** — a local SQLite file at `userData/mutsumi.db` (the project
   directory during development). The schema is created with `sync()`; Mutsumi
   never runs `alter` or `force` migrations on it.
@@ -300,6 +312,7 @@ src/
     ipc/           validated IPC bridge (security, validator, schemas, handlers)
     database/      Sequelize models, repositories, transactions
     services/      diary, notebook, itinerary, photo wall, backup logic
+    music/         local library, playback, Bilibili audio and storage migration
     crypto/        notebook AES-256-GCM cryptography
     window/        navigation policy, tray and close behaviour
   preload/         fixed context-bridge API (window.api / window.electron)

@@ -16,6 +16,7 @@ import { ItineraryLeg } from './models/itinerary-leg.model'
 import { PhotoWall } from './models/photowall.model'
 import { PhotoWallImage } from './models/photowall-image.model'
 import { databaseErrorDetails } from './errors'
+import { musicModels } from './models/music.model'
 
 /** Shared SQLite Sequelize instance used by every repository. */
 export const sequelize = new Sequelize({
@@ -35,7 +36,9 @@ export const sequelize = new Sequelize({
     ItineraryPlace,
     ItineraryLeg,
     PhotoWall,
-    PhotoWallImage
+    PhotoWallImage,
+    // The music tables reference existing accounts without altering the user schema.
+    ...musicModels
   ],
   // SQL may contain sensitive data; diagnostics log only allowlisted error types and codes
   logging: false

@@ -17,6 +17,7 @@ import {
 import { getWindowState, saveWindowState } from './window/window-state'
 import { bindWindowSessionEnd, startSystemSessionMonitor } from './window/session-lifecycle'
 import { initUpdater } from './updater'
+import { registerMusicScheme } from './music'
 
 /**
  * Electron main-process entry point: acquires the single-instance lock, configures
@@ -47,6 +48,8 @@ function configureUserDataDirectory(): void {
 }
 
 configureUserDataDirectory()
+// Electron must know the streaming scheme before it becomes ready.
+registerMusicScheme()
 
 // Acquire the lock before Chromium initializes caches or the database. If a prior
 // development instance is still alive, the new process exits instead of becoming

@@ -52,6 +52,7 @@
     "electron-updater": "^6.8.11",
     "markdownlint": "^0.42.0",
     "marked": "^18.1.1",
+    "music-metadata": "^13.2.2",
     "reflect-metadata": "^0.2.2",
     "sequelize": "^6.37.8",
     "sequelize-typescript": "^2.1.6",

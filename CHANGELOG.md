@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Add a music player backend for importing local audio without changing the
+  originals. Each account keeps its own playlists, favorites, and listening
+  history. The queue and position are restored on restart without autoplay.
+  This change does not add a player screen.
+- Support searching public Bilibili videos and previewing a selected part
+  before saving its audio to a playlist with a link back to the source.
+- Allow moving or copying managed audio to another local drive. Files are
+  verified before the library switches locations; a disconnected library is
+  reported as unavailable rather than replaced with an empty one.
+
 ## [1.0.5] - 2026-12-05
 
 This patch fixes moving and removing Windows installations. The standalone

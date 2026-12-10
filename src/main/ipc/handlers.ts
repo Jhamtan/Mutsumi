@@ -11,12 +11,14 @@ import { registerWindowHandlers } from './handlers/window-handlers'
 import { registerItineraryHandlers } from './handlers/itinerary-handlers'
 import { registerPhotoWallHandlers } from './handlers/photowall-handlers'
 import { registerUpdateHandlers } from './handlers/update-handlers'
+import { registerMusicHandlers } from './handlers/music-handlers'
+import type { MusicModule } from '../music'
 
 /**
  * Registers every IPC handler on the Electron main process.
- * Call once during app startup.
+ * Call once with the initialized music services so handlers share the active storage and leases.
  */
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers(music: MusicModule): void {
   registerAuthHandlers()
   registerNotebookHandlers()
   registerDiaryHandlers()
@@ -25,4 +27,5 @@ export function registerIpcHandlers(): void {
   registerItineraryHandlers()
   registerPhotoWallHandlers()
   registerUpdateHandlers()
+  registerMusicHandlers(music)
 }

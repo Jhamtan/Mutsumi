@@ -6,6 +6,7 @@ import { setupLogger } from './logger'
 import logger from './logger'
 import { PathHelper } from './libs/path'
 import { registerIpcHandlers } from './ipc/handlers'
+import { initializeMusic } from './music'
 
 /**
  * Bootstraps runtime dependencies in order (logging, directories, database, IPC)
@@ -48,10 +49,12 @@ export class AppInitializer {
 
       logger.info('Connecting to database...')
       await initDatabase()
+      // Resolve the saved music root and install its protocol handler before exposing music IPC.
+      const music = await initializeMusic(sequelize)
 
       // Register IPC: load all ipcMain.handle/on logic (load per-module)
       logger.info('Registering IPC handlers...')
-      registerIpcHandlers()
+      registerIpcHandlers(music)
 
       logger.info('✅ Application initialized successfully.')
     } catch (error) {

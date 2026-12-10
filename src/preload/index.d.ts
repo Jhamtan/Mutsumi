@@ -44,9 +44,12 @@ import {
   UpdateSettingsDTO,
   UpdateStatusDTO
 } from '@common/types'
+import type { MusicApi } from '@common/music'
 
 declare global {
   interface IAppApi {
+    /** Music requests use the IPC response envelope; event subscriptions return a cleanup function. */
+    music: MusicApi
     // Key point: return values must be wrapped in Promise<IpcResponse<T>>.
     // Create user: returns a single UserDTO
     createUser: (data: CreateUserDTO) => Promise<IpcResponse<UserDTO>>

@@ -57,6 +57,7 @@ Module._load = function (name, ...rest) {
   if (name === './handlers/backup-handlers') return { registerBackupHandlers: () => undefined }
   if (name === './handlers/itinerary-handlers') return { registerItineraryHandlers: () => undefined }
   if (name === './handlers/photowall-handlers') return { registerPhotoWallHandlers: () => undefined }
+  if (name === './handlers/music-handlers') return { registerMusicHandlers: () => undefined }
   return load.call(this, name, ...rest)
 }
 require.extensions['.ts'] = (module, filename) => {
@@ -68,7 +69,7 @@ require.extensions['.ts'] = (module, filename) => {
 const { registerIpcHandlers } = require('../src/main/ipc/handlers.ts')
 const { trustIpcSender, requireSession } = require('../src/main/ipc/security.ts')
 const { AppError } = require('../src/main/errors.ts')
-registerIpcHandlers()
+registerIpcHandlers({})
 Module._load = load
 delete require.extensions['.ts']
 const input = { name: 'Test', email: 'test@example.com', password: 'test-password' }
