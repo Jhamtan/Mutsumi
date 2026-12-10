@@ -10,6 +10,7 @@ import type {
   MusicMigrationMode,
   MusicMigrationProgress,
   MusicMigrationResult,
+  MusicRemoveResult,
   MusicStorageDTO
 } from '../../common/music'
 import { MusicTrack } from '../database/models/music.model'
@@ -23,6 +24,7 @@ import { MusicLibrary, trackDto } from './library'
 import { MusicMedia } from './media'
 import type { ResolvedAudio } from './media'
 import { MusicStorage, verifiedMusicPath, verifyMusicArea } from './storage'
+import { musicLstat, sameMusicFileState } from './storage-paths'
 
 export interface MusicContext {
   owner: object
@@ -134,6 +136,55 @@ export class MusicFiles {
         failed: result.failed
       })
       return { ...result, root }
+    })
+  }
+
+  async removeTracks(context: MusicContext, trackIds: number[]): Promise<MusicRemoveResult> {
+    const { userId, guard } = context
+    return this.mutate(guard, async () => {
+      const tracks = await this.library.ownedTracks(userId, trackIds)
+      if (tracks.length !== trackIds.length)
+        throw new AppError('A track was not found.', 'MUSIC_TRACK_NOT_FOUND')
+      const root = await this.library.root()
+      const available = await this.storage.validateRoot(root).then(
+        () => true,
+        () => false
+      )
+      const paths = new Set(tracks.map(({ filePath }) => filePath))
+      const originals = new Map<string, Awaited<ReturnType<typeof musicLstat>>>()
+      for (const path of paths) {
+        guard()
+        if (!available) break
+        try {
+          const managed = await verifiedMusicPath(root, path, 'tracks')
+          originals.set(path, await musicLstat(managed))
+        } catch (error) {
+          if (error instanceof AppError && error.code === 'MUSIC_FILE_MISSING')
+            originals.set(path, null)
+        }
+      }
+      // Filesystem cleanup follows SQL commit. A failed or uncertain commit never removes bytes.
+      const removed = await this.library.removeTracks(userId, trackIds, guard)
+      let filesRetained = 0
+      for (const path of paths) {
+        try {
+          guard()
+          if (await MusicTrack.count({ where: { filePath: path } })) continue
+          const original = originals.get(path)
+          if (original === null) continue
+          if (!original) throw new Error('Unverified track path')
+          const managed = await verifiedMusicPath(root, path, 'tracks')
+          const current = await musicLstat(managed)
+          if (!current) continue
+          if (!sameMusicFileState(original, current)) throw new Error('Track path changed')
+          guard()
+          await unlink(managed)
+        } catch {
+          filesRetained++
+        }
+      }
+      logger.info('[Music] Tracks removed from the library.', { removed, filesRetained })
+      return { removed, filesRetained }
     })
   }
 

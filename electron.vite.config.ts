@@ -48,6 +48,7 @@ export default defineConfig({
           'checkbox',
           'date-picker',
           'dialog',
+          'drawer',
           'form',
           'form-item',
           'input',

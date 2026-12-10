@@ -90,6 +90,44 @@ const routes: RouteRecordRaw[] = [
         path: 'settings',
         name: 'Settings',
         component: () => import('../views/Settings.vue')
+      },
+      {
+        path: 'mortis',
+        meta: { workspace: 'mortis' },
+        children: [
+          { path: '', redirect: { name: 'MortisDiscover' } },
+          {
+            path: 'discover',
+            name: 'MortisDiscover',
+            component: () => import('../views/mortis/Discover.vue')
+          },
+          {
+            path: 'library',
+            name: 'MortisLibrary',
+            component: () => import('../views/mortis/Library.vue')
+          },
+          {
+            path: 'playlists',
+            name: 'MortisPlaylists',
+            component: () => import('../views/mortis/Playlists.vue')
+          },
+          {
+            path: 'playlists/:playlistId',
+            name: 'MortisPlaylist',
+            component: () => import('../views/mortis/PlaylistDetail.vue'),
+            props: true
+          },
+          {
+            path: 'history',
+            name: 'MortisHistory',
+            component: () => import('../views/mortis/History.vue')
+          },
+          {
+            path: 'settings',
+            name: 'MortisSettings',
+            component: () => import('../views/Settings.vue')
+          }
+        ]
       }
     ]
   },

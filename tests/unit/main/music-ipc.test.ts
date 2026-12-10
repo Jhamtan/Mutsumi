@@ -155,6 +155,27 @@ describe('music IPC boundary and preload', () => {
     expect(mocks.migrateStorage).toHaveBeenCalledTimes(1)
   })
 
+  it('rebuilds a candidate source URL without allowing a renderer-supplied URL', async () => {
+    const { event } = createIpcEvent()
+    const candidate = { bvid: 'bV1GJ411x7h7', page: 3 }
+    await expect(call('bilibili:open-source', event, candidate)).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_REQUIRED'
+    })
+    setSession(event, 9)
+    await expect(
+      call('bilibili:open-source', event, { ...candidate, url: 'https://example.com/' })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    expect(mocks.openExternal).not.toHaveBeenCalled()
+    mocks.openExternal.mockResolvedValue(undefined)
+    await expect(call('bilibili:open-source', event, candidate)).resolves.toMatchObject({
+      success: true
+    })
+    expect(mocks.openExternal).toHaveBeenCalledExactlyOnceWith(
+      'https://www.bilibili.com/video/BV1GJ411x7h7?p=3'
+    )
+  })
+
   it('validates duration ranges and opens only a persisted canonical video URL', async () => {
     const { event } = createIpcEvent()
     setSession(event, 9)

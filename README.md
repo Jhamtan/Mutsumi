@@ -8,8 +8,8 @@
 
 A local-first desktop journal for Windows, macOS and Linux. Saved diary entries
 and their images are encrypted with AES-256-GCM in password-protected notebooks.
-Mutsumi also keeps trip itineraries and a photo wall that can be exported as a
-Wallpaper Engine web wallpaper.
+Mutsumi also includes trip planning, a photo wall with Wallpaper Engine export,
+and the Mortis music workspace.
 
 Journaling, local music imports and playback work offline. There is no account
 server, sync or telemetry. Optional GitHub updates and requests for public
@@ -77,13 +77,23 @@ confirmation and never deletes a saved entry.
 Upload photos plus an optional foreground character cutout, preview a scrolling
 wall with paged thumbnails, and export a Wallpaper Engine web wallpaper archive.
 
-### Music player backend
+### Mortis music player
 
-There is no player screen yet. The `window.api.music` API lets the renderer
-import local audio, manage playlists and favorites, and restore each account's
-queue and playback position without autoplay. It can also search public
-Bilibili videos, preview a selected part, and save its audio to a playlist.
-See the [music backend guide](./docs/music-backend.md) for the API and playback tests.
+Choose **Switch to Mortis** on Home, or switch between Mortis and Mutsumi in
+**Settings**. The player stays available in either workspace while a queue
+exists. Restarting restores the saved queue and position without autoplay.
+
+- Import audio files or scan a folder without changing the originals. Search
+  your library, play or remove selected tracks, manage playlists and favorites,
+  and replay or clear recent plays.
+- Find public Bilibili audio by keyword, BV ID or video link, collection, or
+  favorites folder. Filter by duration, preview a selected part before saving
+  it to a playlist, and open the source video from the app.
+- In **Mortis → Settings → Music file storage**, view the current directory or
+  move or copy the managed music and preview cache to another local drive.
+
+Mortis is [unreleased](./CHANGELOG.md#unreleased). Build this branch to try it;
+see the [music guide](./docs/music-backend.md) for storage details and playback tests.
 
 ### Diary backup
 

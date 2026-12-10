@@ -83,6 +83,20 @@ Use one `HTMLAudioElement`; no renderer filesystem access is required.
   unavailable streams return explicit errors. There is no full-video fallback,
   and the backend does not share login cookies or implement lyrics.
 
+## Mortis workspace
+
+Open **Switch to Mortis** on Home or switch workspaces in Settings. The bottom
+player stays visible across workspaces while a queue exists. A Bilibili preview
+uses the same player but leaves the saved queue and history unchanged. Under
+Mortis Settings, select a folder and choose Move or Copy before starting a
+migration. Removing a library track never changes its original import file.
+
+After building, `npm exec electron -- tests/mortis-window.smoke.cjs` exercises
+workspace routing, sidebar collapse, and the scrollable library at 900×670 and
+1920×1080. Set `MORTIS_SMOKE_OUTPUT` to an empty directory to capture discovery
+and both library viewports. The fixture supplies synthetic track data without making
+network requests.
+
 ## Verification
 
 Create the ignored `outputs/security-test-tmp` directory as release CI does, then

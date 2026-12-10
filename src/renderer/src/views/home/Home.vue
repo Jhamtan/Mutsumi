@@ -2,6 +2,7 @@
 import { useI18nStore } from '@renderer/store/i18n'
 import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
+import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'
 import avatarUrl from '@renderer/assets/0.jpg'
 
 const i18nStore = useI18nStore()
@@ -11,8 +12,7 @@ const userStore = useUserStore()
 const user = computed(() => userStore.currentUser)
 const greeting = computed(() => i18nStore.t.home.greeting.replace('{name}', user.value?.name ?? ''))
 
-// Quick entries reuse the navigation labels and the page subtitles, so the
-// layout stays full without introducing new copy to translate.
+// Keep the workspace switch in the same shortcut grid as the existing navigation entries.
 const shortcuts = computed(() => [
   {
     path: navigationStore.tripsPath,
@@ -41,6 +41,13 @@ const shortcuts = computed(() => [
     label: i18nStore.t.nav.settings,
     hint: i18nStore.t.settings.appearance,
     tone: 'accent'
+  },
+  {
+    path: '/mortis',
+    icon: 'i-ep-headset',
+    label: mortisWorkspace[i18nStore.locale].switchFromHome,
+    hint: mortisWorkspace[i18nStore.locale].homeHint,
+    tone: 'brand'
   }
 ])
 </script>
@@ -98,7 +105,7 @@ const shortcuts = computed(() => [
       <h2 class="mb-2.5 px-1.5 text-[12px] font-semibold text-ink-soft">
         {{ i18nStore.t.home.shortcuts }}
       </h2>
-      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
         <router-link
           v-for="item in shortcuts"
           :key="item.path"

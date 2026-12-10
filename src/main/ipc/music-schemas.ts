@@ -12,12 +12,17 @@ const bvid = z.string().regex(/^BV[0-9A-Za-z]{10}$/i)
 const page = z.int().positive().max(1_000)
 const duration = z.int().min(0).max(31_536_000)
 
-export const MusicPageSchema = z
-  .strictObject({
-    limit: z.int().min(1).max(200).optional(),
-    offset: z.int().nonnegative().optional()
-  })
+const pagination = z.strictObject({
+  limit: z.int().min(1).max(200).optional(),
+  offset: z.int().nonnegative().optional()
+})
+export const MusicPageSchema = pagination.default({})
+export const MusicTrackPageSchema = pagination
+  .extend({ query: z.string().trim().max(120).optional() })
   .default({})
+export const MusicTrackIdsSchema = z.strictObject({
+  trackIds: trackIds.min(1).refine((ids) => new Set(ids).size === ids.length)
+})
 export const MusicImportSchema = z.strictObject({ kind: z.enum(['files', 'folder']) })
 export const MusicStorageSchema = z.strictObject({
   parent: z.string().min(1).max(2_048).nullable(),

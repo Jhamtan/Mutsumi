@@ -9,15 +9,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- Add a music player backend for importing local audio without changing the
-  originals. Each account keeps its own playlists, favorites, and listening
-  history. The queue and position are restored on restart without autoplay.
-  This change does not add a player screen.
-- Support searching public Bilibili videos and previewing a selected part
-  before saving its audio to a playlist with a link back to the source.
-- Allow moving or copying managed audio to another local drive. Files are
-  verified before the library switches locations; a disconnected library is
-  reported as unavailable rather than replaced with an empty one.
+- Open the Mortis music workspace from Home or switch between workspaces in
+  Settings. Playback continues across both workspaces, and restarting restores
+  the saved queue and position without autoplay.
+- Import audio files or scan a folder without changing the originals. Search
+  the library, create playlists and reorder their tracks, and replay or clear
+  recent plays.
+- Find public Bilibili audio by keyword, BV or link, collection, or favorites
+  folder, with optional duration filters. Choose a part to preview before
+  saving it to a playlist, and open the source video from the app.
+- Move or copy managed audio and preview files to another local drive from
+  Mortis Settings. The app verifies copies before switching the active
+  directory and reports progress and any cleanup issues.
 
 ## [1.0.5] - 2026-12-05
 

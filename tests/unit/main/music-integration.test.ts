@@ -139,6 +139,69 @@ describe('music backend on isolated SQLite and disk storage', () => {
     expect(first.imported[0]).not.toHaveProperty('filePath')
   })
 
+  it('searches and removes only owned tracks, pruning playback without autoplay', async () => {
+    const {
+      imported: [first, second]
+    } = await files.importLocal(account, [a, b], false)
+    const {
+      imported: [foreign]
+    } = await files.importLocal(other, [a], false)
+    expect(await library.listTracks(account.userId, { query: 'FIRST' })).toMatchObject({
+      items: [{ id: first.id }]
+    })
+    expect((await library.listTracks(account.userId, { query: '%' })).items).toEqual([])
+    expect(
+      (await library.getTracks(account.userId, [second.id, foreign.id, first.id])).map(
+        ({ id }) => id
+      )
+    ).toEqual([second.id, first.id])
+    await expect(files.removeTracks(account, [first.id, foreign.id])).rejects.toMatchObject({
+      code: 'MUSIC_TRACK_NOT_FOUND'
+    })
+    expect(await library.getTracks(account.userId, [first.id, second.id])).toHaveLength(2)
+    const { filePath } = await files.resolveTrack(account.userId, first.id)
+    const [favorites] = await library.listPlaylists(account.userId, guard)
+    await library.write(guard, (transaction) =>
+      library.editPlaylist(account.userId, favorites.id, [first.id, second.id], 'add', transaction)
+    )
+    const playing = await playback.control(account, { action: 'play', playlistId: favorites.id })
+    await playback.control(account, { action: 'started', revision: playing.state.revision })
+    expect(await files.removeTracks(account, [first.id])).toEqual({ removed: 1, filesRetained: 0 })
+    expect(await playback.get(account)).toMatchObject({
+      isPlaying: false,
+      state: { trackId: null, queueTrackIds: [second.id], revision: playing.state.revision + 1 }
+    })
+    expect(await library.listPlaylists(account.userId, guard)).toMatchObject([
+      { trackIds: [second.id] }
+    ])
+    expect((await library.listHistory(account.userId, {})).items).toEqual([])
+    await expect(access(filePath)).rejects.toMatchObject({ code: 'ENOENT' })
+    expect(await readFile(a)).toEqual(wave(5))
+    expect(await library.getTracks(other.userId, [foreign.id])).toHaveLength(1)
+  })
+
+  it('clears recent plays without removing tracks or another account’s history', async () => {
+    const {
+      imported: [first]
+    } = await files.importLocal(account, [a], false)
+    const {
+      imported: [second]
+    } = await files.importLocal(other, [b], false)
+    for (const [actor, trackId] of [
+      [account, first.id],
+      [other, second.id]
+    ] as const) {
+      const playing = await playback.control(actor, { action: 'play', trackId })
+      await playback.control(actor, { action: 'started', revision: playing.state.revision })
+    }
+    await library.clearHistory(account.userId, guard)
+    expect((await library.listHistory(account.userId, {})).items).toEqual([])
+    expect((await library.listHistory(other.userId, {})).items).toMatchObject([
+      { track: { id: second.id }, playCount: 1 }
+    ])
+    expect(await library.getTracks(account.userId, [first.id])).toHaveLength(1)
+  })
+
   it('rejects compressed WAVE codecs and non-MP4 AAC mislabeled as M4A', async () => {
     const compressed = join(work, 'compressed.wav')
     const mislabeled = join(work, 'mislabeled.m4a')
@@ -350,6 +413,9 @@ describe('music backend on isolated SQLite and disk storage', () => {
       source: 'bilibili',
       codec: 'mp4a.40.2'
     })
+    expect(
+      (await library.listTracks(account.userId, { query: bvid.toLowerCase() })).items
+    ).toMatchObject([{ id: result.id }])
     expect((await files.confirm(account, preview.previewId, favorite.id)).id).toBe(result.id)
     expect(await library.listPlaylists(account.userId, guard)).toMatchObject([
       { id: favorite.id, trackIds: [result.id] }

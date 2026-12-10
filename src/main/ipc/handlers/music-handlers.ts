@@ -16,6 +16,8 @@ import {
   MusicImportSchema,
   MusicPageSchema,
   MusicStorageSchema,
+  MusicTrackIdsSchema,
+  MusicTrackPageSchema,
   PlaybackControlSchema,
   PlaylistCreateSchema,
   PlaylistIdSchema,
@@ -95,9 +97,23 @@ export function registerMusicHandlers({ library, files, playback, bilibili }: Mu
     })
   })
 
-  handle('music:tracks:list', MusicPageSchema, (page, { userId }) =>
+  handle('music:tracks:list', MusicTrackPageSchema, (page, { userId }) =>
     library.listTracks(userId, page)
   )
+  handle('music:tracks:get', MusicTrackIdsSchema, ({ trackIds }, { userId }) =>
+    library.getTracks(userId, trackIds)
+  )
+  handle('music:tracks:remove', MusicTrackIdsSchema, async ({ trackIds }, context, event) => {
+    const removed = await files.removeTracks(context, trackIds)
+    try {
+      const status = await playback.get(context)
+      context.guard()
+      event.sender.send('music:playback:changed', status)
+    } catch {
+      // A failed refresh cannot undo the already committed removal.
+    }
+    return removed
+  })
   handle('music:tracks:import', MusicImportSchema, async ({ kind }, context, event) => {
     const selected = await choose(
       event,
@@ -152,6 +168,10 @@ export function registerMusicHandlers({ library, files, playback, bilibili }: Mu
     library.listHistory(userId, page)
   )
 
+  handle('music:history:clear', noArgs, (_value, { userId, guard }) =>
+    library.clearHistory(userId, guard)
+  )
+
   const remoteLookup = { bucket: 'music:bilibili:lookup', maxRequests: 30, windowMs: 60_000 }
   handle(
     'music:bilibili:resolve',
@@ -177,20 +197,31 @@ export function registerMusicHandlers({ library, files, playback, bilibili }: Mu
     async ({ previewId, playlistId }, context) =>
       trackDto(await files.confirm(context, previewId, playlistId))
   )
-  handle('music:bilibili:open-source', TrackIdSchema, async ({ trackId }, { userId, guard }) => {
-    const track = await library.requireTrack(userId, trackId)
-    if (
-      track.source !== 'bilibili' ||
-      !track.bvid ||
-      !track.page ||
-      track.sourceUrl !== bilibiliSourceUrl(track.bvid, track.page)
-    ) {
-      throw new AppError('This track has no Bilibili source page.', 'MUSIC_NO_SOURCE')
+  handle(
+    'music:bilibili:open-source',
+    z.union([TrackIdSchema, BilibiliPreviewSchema]),
+    async (source, { userId, guard }) => {
+      let url: string
+      if ('trackId' in source) {
+        const track = await library.requireTrack(userId, source.trackId)
+        if (
+          track.source !== 'bilibili' ||
+          !track.bvid ||
+          !track.page ||
+          track.sourceUrl !== bilibiliSourceUrl(track.bvid, track.page)
+        ) {
+          throw new AppError('This track has no Bilibili source page.', 'MUSIC_NO_SOURCE')
+        }
+        url = track.sourceUrl
+      } else {
+        // Discovery rows need not be in the library, but never supply a browser URL themselves.
+        url = bilibiliSourceUrl(source.bvid, source.page)
+      }
+      guard()
+      await shell.openExternal(url).catch(() => {
+        throw new AppError('Unable to open the source page.', 'MUSIC_OPEN_SOURCE_FAILED')
+      })
+      return null
     }
-    guard()
-    await shell.openExternal(track.sourceUrl).catch(() => {
-      throw new AppError('Unable to open the source page.', 'MUSIC_OPEN_SOURCE_FAILED')
-    })
-    return null
-  })
+  )
 }

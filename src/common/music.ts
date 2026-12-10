@@ -30,6 +30,15 @@ export interface MusicPageInput {
   offset?: number
 }
 
+export interface MusicTrackPageInput extends MusicPageInput {
+  query?: string
+}
+
+export interface MusicRemoveResult {
+  removed: number
+  filesRetained: number
+}
+
 export interface MusicPageDTO<T> {
   items: T[]
   nextOffset: number | null
@@ -165,7 +174,9 @@ export interface MusicApi {
     mode: MusicMigrationMode
   }) => Reply<MusicMigrationResult>
   onStorageProgress: Subscription<MusicMigrationProgress>
-  listTracks: (input?: MusicPageInput) => Reply<MusicPageDTO<MusicTrackDTO>>
+  listTracks: (input?: MusicTrackPageInput) => Reply<MusicPageDTO<MusicTrackDTO>>
+  getTracks: (input: { trackIds: number[] }) => Reply<MusicTrackDTO[]>
+  removeTracks: (input: { trackIds: number[] }) => Reply<MusicRemoveResult>
   importTracks: (input: { kind: 'files' | 'folder' }) => Reply<MusicImportResult>
   listPlaylists: () => Reply<MusicPlaylistDTO[]>
   createPlaylist: (input: { name: string }) => Reply<MusicPlaylistDTO>
@@ -178,9 +189,10 @@ export interface MusicApi {
   controlPlayback: (input: PlaybackControlInput) => Reply<PlaybackSnapshotDTO>
   onPlaybackChanged: Subscription<PlaybackSnapshotDTO>
   listHistory: (input?: MusicPageInput) => Reply<MusicPageDTO<MusicHistoryDTO>>
+  clearHistory: () => Reply<null>
   resolveBilibili: (input: BilibiliResolveInput) => Reply<BilibiliPageDTO>
   searchBilibili: (input: BilibiliSearchInput) => Reply<BilibiliPageDTO>
   previewBilibili: (input: BilibiliPreviewInput) => Reply<BilibiliPreviewDTO>
   confirmBilibili: (input: { previewId: string; playlistId: number }) => Reply<MusicTrackDTO>
-  openBilibiliSource: (input: { trackId: number }) => Reply<null>
+  openBilibiliSource: (input: { trackId: number } | BilibiliPreviewInput) => Reply<null>
 }

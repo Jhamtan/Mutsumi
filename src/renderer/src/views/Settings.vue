@@ -6,7 +6,11 @@ import { useUserStore } from '@renderer/store/user'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatDate } from '@renderer/utils/date'
 import type { CloseAction } from '@common/types'
+import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'
+import MusicStorageSettings from '@renderer/components/mortis/MusicStorageSettings.vue'
 
+const route = useRoute()
+const router = useRouter()
 const i18nStore = useI18nStore()
 const themeStore = useThemeStore()
 const updates = useUpdateStore()
@@ -15,6 +19,12 @@ const operations = useSessionOperation()
 
 const user = computed(() => userStore.currentUser)
 const settings = computed(() => i18nStore.t.settings)
+const mortis = computed(() => mortisWorkspace[i18nStore.locale])
+const isMortis = computed(() => route.meta.workspace === 'mortis')
+
+function switchWorkspace(): void {
+  void router.push(isMortis.value ? '/settings' : '/mortis/settings')
+}
 
 // Close-app behavior (minimize to tray / quit), loaded from the main process's persisted store.
 const closeAction = ref<CloseAction>('tray')
@@ -108,6 +118,30 @@ async function handleResetWindowSize(): Promise<void> {
 
 <template>
   <div class="page-container">
+    <section class="setting-group" aria-labelledby="workspace-mode-title">
+      <h2 id="workspace-mode-title" class="setting-group-title">{{ mortis.mode }}</h2>
+      <div class="setting-list rounded-xl">
+        <div class="setting-row flex-wrap">
+          <span class="setting-icon bg-accent-tint text-accent-ink" aria-hidden="true"
+            ><span class="i-ep-headset"
+          /></span>
+          <div class="min-w-0 flex-1">
+            <p class="setting-title">{{ isMortis ? 'Mortis' : 'Mutsumi' }}</p>
+            <p class="setting-desc">{{ mortis.modeHint }}</p>
+          </div>
+          <button
+            type="button"
+            class="btn-secondary btn-compact ml-auto"
+            data-testid="switch-workspace"
+            @click="switchWorkspace"
+          >
+            {{ isMortis ? mortis.switchToMutsumi : mortis.switchToMortis }}
+          </button>
+        </div>
+      </div>
+    </section>
+    <MusicStorageSettings v-if="isMortis" />
+
     <!-- Account -->
     <section class="setting-group">
       <h2 class="setting-group-title">{{ settings.account }}</h2>

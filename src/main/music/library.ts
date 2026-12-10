@@ -1,4 +1,4 @@
-import { Op } from 'sequelize'
+import { Op, col, fn, where } from 'sequelize'
 import type { Transaction } from 'sequelize'
 import type { Sequelize } from 'sequelize-typescript'
 import type {
@@ -6,9 +6,11 @@ import type {
   MusicPageDTO,
   MusicPageInput,
   MusicPlaylistDTO,
-  MusicTrackDTO
+  MusicTrackDTO,
+  MusicTrackPageInput
 } from '../../common/music'
 import {
+  MusicPlaybackState,
   MusicPlayHistory,
   MusicPlaylist,
   MusicPlaylistTrack,
@@ -147,15 +149,70 @@ export class MusicLibrary {
 
   async listTracks(
     userId: number,
-    { limit = 100, offset = 0 }: MusicPageInput
+    { limit = 100, offset = 0, query }: MusicTrackPageInput
   ): Promise<MusicPageDTO<MusicTrackDTO>> {
+    const term = query?.trim().toLowerCase()
+    // A literal substring avoids interpreting a user's percent or underscore as a wildcard.
+    const matches = term
+      ? {
+          [Op.or]: ['title', 'artist', 'album', 'bvid'].map((field) =>
+            where(fn('instr', fn('lower', col(field)), term), Op.gt, 0)
+          )
+        }
+      : {}
     const tracks = await MusicTrack.findAll({
-      where: { userId },
+      where: { userId, ...matches },
       order: [['id', 'DESC']],
       limit: limit + 1,
       offset
     })
     return pageResult(tracks, limit, offset, trackDto)
+  }
+
+  ownedTracks(
+    userId: number,
+    trackIds: number[],
+    transaction?: Transaction
+  ): Promise<MusicTrack[]> {
+    return MusicTrack.findAll({ where: { userId, id: { [Op.in]: trackIds } }, transaction })
+  }
+
+  async getTracks(userId: number, trackIds: number[]): Promise<MusicTrackDTO[]> {
+    const rows = new Map(
+      (await this.ownedTracks(userId, trackIds)).map((track) => [track.id, track])
+    )
+    return trackIds.flatMap((id) => {
+      const row = rows.get(id)
+      return row ? [trackDto(row)] : []
+    })
+  }
+
+  async removeTracks(userId: number, trackIds: number[], guard: OperationGuard): Promise<number> {
+    return this.write(guard, async (transaction) => {
+      await this.assertTrackIds(userId, trackIds, transaction)
+      const state = await MusicPlaybackState.findByPk(userId, { transaction })
+      if (state) {
+        const requested = new Set(trackIds)
+        const remaining = state.queueTrackIds.filter((id) => !requested.has(id))
+        const removedCurrent = state.trackId !== null && requested.has(state.trackId)
+        if (removedCurrent || remaining.length !== state.queueTrackIds.length) {
+          // A removed current track invalidates stale media reports; do not autoplay its replacement.
+          await state.update(
+            {
+              queueTrackIds: remaining,
+              playlistId: remaining.length ? state.playlistId : null,
+              ...(removedCurrent && {
+                trackId: null,
+                positionSeconds: 0,
+                revision: state.revision + 1
+              })
+            },
+            { transaction }
+          )
+        }
+      }
+      return MusicTrack.destroy({ where: { userId, id: { [Op.in]: trackIds } }, transaction })
+    })
   }
 
   async requireTrack(userId: number, id: number, transaction?: Transaction): Promise<MusicTrack> {
@@ -335,6 +392,13 @@ export class MusicLibrary {
       { userId, trackId, lastPlayedAt: new Date(), playCount: (previous?.playCount ?? 0) + 1 },
       { transaction }
     )
+  }
+
+  async clearHistory(userId: number, guard: OperationGuard): Promise<null> {
+    return this.write(guard, async (transaction) => {
+      await MusicPlayHistory.destroy({ where: { userId }, transaction })
+      return null
+    })
   }
 
   async listHistory(

@@ -7,5 +7,7 @@ declare module 'vue-router' {
     requiresAuth?: boolean
     // Only guests can access; redirect to /home when signed in
     guestOnly?: boolean
+    // A component-less parent switches workspace navigation without remounting the shell.
+    workspace?: 'mortis'
   }
 }
