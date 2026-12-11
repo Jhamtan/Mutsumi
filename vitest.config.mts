@@ -43,7 +43,8 @@ export default defineConfig({
         'src/common/password.ts',
         'src/main/ipc/{schemas,validator,security,handlers}.ts',
         'src/renderer/src/composables/useEmailSuggest.ts',
-        'src/renderer/src/store/{user,i18n}.ts',
+        'src/renderer/src/store/user.ts',
+        'src/renderer/src/i18n/{auth,diary,index,notebook,photo-wall,settings,shell,trip}.ts',
         'src/renderer/src/components/{EmailInput,MarkdownEditor}.vue',
         'src/renderer/src/utils/{draft-storage,draft-image-storage,markdown,markdown-format,markdown-help}.ts'
       ],

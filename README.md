@@ -329,7 +329,8 @@ src/
   renderer/src/    Vue renderer
     views/         auth, home, notebook, diary, trip, photowall, settings
     components/    shared UI (EmailInput, MarkdownEditor, CloseDialog)
-    store/         Pinia stores (user, i18n, notebook, theme, navigation)
+    store/         Pinia stores (user, notebook, theme, navigation)
+    i18n/          locale store and Chinese/English messages grouped by feature
     composables/   useEmailSuggest, useSessionOperation
     utils/         markdown, drafts, dates, photo wall helpers
   common/          DTOs, limits and validation constants shared by all processes

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { DIARY_PAGE_SIZE_DEFAULT, DIARY_PAGE_SIZE_MAX, type DiarySummaryDTO } from '@common/diary'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useNotebookStore } from '@renderer/store/notebook'
 import { useUserStore } from '@renderer/store/user'
 import { isValidNotebookPassword } from '@common/notebook-password'

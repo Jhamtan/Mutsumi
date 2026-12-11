@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { MusicPlaylistDTO } from '@common/music'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { mortisPages } from '@renderer/i18n/mortis-pages'
 import { playlistLabel } from './page-state'
 

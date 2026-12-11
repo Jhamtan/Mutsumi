@@ -5,7 +5,7 @@ import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import type { SessionOperation } from '@renderer/composables/useSessionOperation'
 import { mortisError, mortisPages } from '@renderer/i18n/mortis-pages'
 import type { MortisPagesCopy } from '@renderer/i18n/mortis-pages'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
 
 export type NoticeKind = 'info' | 'success' | 'error' | 'warning'

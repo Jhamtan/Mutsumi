@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import appIcon from '../../../../resources/icon.png'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
 import { useMusicStore } from '@renderer/store/music'

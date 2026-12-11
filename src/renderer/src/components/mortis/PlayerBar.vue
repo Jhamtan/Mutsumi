@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { mortisPlayerMessages } from '@renderer/i18n/mortis-player'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useMusicStore } from '@renderer/store/music'
 import { useUserStore } from '@renderer/store/user'
 

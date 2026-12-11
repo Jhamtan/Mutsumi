@@ -12,7 +12,7 @@ import type {
   MusicTrackDTO
 } from '@common/music'
 import type { IpcResponse, UserDTO } from '@common/types'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
 import Discover from '@renderer/views/mortis/Discover.vue'
 import Library from '@renderer/views/mortis/Library.vue'

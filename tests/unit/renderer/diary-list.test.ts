@@ -8,7 +8,7 @@ import type { DiarySummaryDTO, IpcResponse, UserDTO } from '../../../src/common/
 import type { DiaryPageDTO, NotebookSummaryDTO } from '../../../src/common/diary'
 import { useNotebookStore } from '../../../src/renderer/src/store/notebook'
 import { useUserStore } from '../../../src/renderer/src/store/user'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 
 /**
  * Tests the diary list view: card rendering with title/preview, empty state,

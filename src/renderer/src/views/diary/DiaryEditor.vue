@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { DiaryImageDTO } from '@common/types'
 import MarkdownEditor from '@renderer/components/MarkdownEditor.vue'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { collectDraftImages } from '@renderer/utils/draft-image-storage'
 import { clearDraft, loadDraft, saveDraft } from '@renderer/utils/draft-storage'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

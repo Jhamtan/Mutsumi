@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 
 /**
  * Tests the i18n store: default locale, reactive dictionary switching, and

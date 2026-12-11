@@ -6,7 +6,7 @@ import { defineComponent, h } from 'vue'
 import { createMemoryHistory, createRouter } from 'vue-router'
 import type { PhotoWallUsageDTO, PhotoWallPhotoDTO, UserDTO } from '../../../src/common/types'
 import { useUserStore } from '../../../src/renderer/src/store/user'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 import {
   compressPhoto,
   hashImageDataUrl,

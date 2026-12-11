@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { NotebookSummaryDTO } from '@common/types'
 import { isValidNotebookPassword } from '@common/notebook-password'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useNotebookStore } from '@renderer/store/notebook'
 import { useUserStore } from '@renderer/store/user'
 import { formatDateTime } from '@renderer/utils/date'

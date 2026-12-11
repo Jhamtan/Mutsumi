@@ -8,7 +8,7 @@ import TripDetail from '../../../src/renderer/src/views/trip/TripDetail.vue'
 import TripList from '../../../src/renderer/src/views/trip/TripList.vue'
 import TripDiagram from '../../../src/renderer/src/components/TripDiagram.vue'
 import { useUserStore } from '../../../src/renderer/src/store/user'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 import appRoutes from '../../../src/renderer/src/config/routes'
 
 const departure = new Date(2026, 10, 25, 12, 0)

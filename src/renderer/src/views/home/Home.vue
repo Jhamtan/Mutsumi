@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
 import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'

@@ -10,7 +10,7 @@ import {
   PHOTOWALL_TOTAL_MAX_BYTES,
   PHOTOWALL_TOTAL_HARD_MAX_BYTES
 } from '@common/photowall'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import {
   compressPhoto,

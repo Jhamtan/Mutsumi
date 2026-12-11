@@ -11,7 +11,7 @@ import type {
 } from '../../../src/common/music'
 import type { IpcResponse } from '../../../src/common/types'
 import { useMusicStore } from '../../../src/renderer/src/store/music'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 import { useUserStore } from '../../../src/renderer/src/store/user'
 import PlayerBar from '../../../src/renderer/src/components/mortis/PlayerBar.vue'
 

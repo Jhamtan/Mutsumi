@@ -284,7 +284,8 @@ src/
   renderer/src/    Vue 渲染进程
     views/         登录、主页、日记本、日记、行程、照片墙、设置页面
     components/    公共组件（EmailInput、MarkdownEditor、CloseDialog）
-    store/         Pinia 状态（user、i18n、notebook、theme、navigation）
+    store/         Pinia 状态（user、notebook、theme、navigation）
+    i18n/          语言状态与按功能分组的中英文文案
     composables/   useEmailSuggest、useSessionOperation
     utils/         markdown、草稿、日期、照片墙工具
   common/          各进程共享的 DTO、限制与校验常量

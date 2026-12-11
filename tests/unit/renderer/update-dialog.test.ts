@@ -1,5 +1,5 @@
 import type { IpcResponse, UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'

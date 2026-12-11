@@ -10,7 +10,7 @@ import {
   type SessionOperation
 } from '@renderer/composables/useSessionOperation'
 import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 
 const locale = useI18nStore()
 const operations = useSessionOperation()

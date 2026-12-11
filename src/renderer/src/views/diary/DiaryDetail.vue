@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DiaryDTO } from '@common/types'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { formatDateTime } from '@renderer/utils/date'
 import { renderMarkdown } from '@renderer/utils/markdown'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

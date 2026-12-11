@@ -13,7 +13,7 @@ import type {
   UserDTO
 } from '../../../src/common/types'
 import { useUserStore } from '../../../src/renderer/src/store/user'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 import Login from '../../../src/renderer/src/views/Login.vue'
 
 interface LoginModel {

@@ -1,5 +1,5 @@
 import type { UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
 
 type UpdateMode = NonNullable<UpdateInfoDTO['updateMode']> | 'apply'

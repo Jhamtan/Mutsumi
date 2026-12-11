@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { FormInstance, FormRules } from 'element-plus'
 import type { LoginOptionsDTO, RememberedAccountInfoDTO } from '@common/types'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
 import { getSafeLoginRedirect } from '@renderer/composables/useSessionOperation'
 

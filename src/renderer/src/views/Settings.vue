@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { useThemeStore, type ThemeMode } from '@renderer/store/theme'
 import { useUpdateStore } from '@renderer/store/update'
 import { useUserStore } from '@renderer/store/user'

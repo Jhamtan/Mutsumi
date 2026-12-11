@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { mortisPages } from '@renderer/i18n/mortis-pages'
-import { useI18nStore } from '@renderer/store/i18n'
+import { useI18nStore } from '@renderer/i18n'
 import { audioDuration } from './page-state'
 
 const props = defineProps<{

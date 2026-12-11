@@ -11,7 +11,7 @@ import TripDiagram from '../../../src/renderer/src/components/TripDiagram.vue'
 import type { IpcResponse, ItineraryDTO, UserDTO } from '../../../src/common/types'
 import { TRANSPORT_MODES } from '../../../src/common/itinerary'
 import { useUserStore } from '../../../src/renderer/src/store/user'
-import { useI18nStore } from '../../../src/renderer/src/store/i18n'
+import { useI18nStore } from '../../../src/renderer/src/i18n'
 
 const ElFormStub = defineComponent({
   props: { disabled: Boolean },
