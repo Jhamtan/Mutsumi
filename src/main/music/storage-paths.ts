@@ -1,3 +1,11 @@
+/**
+ * Path and filesystem primitives for the managed music storage.
+ *
+ * A root is only trusted when it carries an ownership marker that binds the namespace to
+ * this profile and this exact location, so the application never adopts a folder that
+ * merely happens to share its name. Directories are walked component by component without
+ * following links, and network or pseudo filesystems are rejected as a music location.
+ */
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { constants, type BigIntStats } from 'node:fs'

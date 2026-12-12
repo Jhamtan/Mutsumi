@@ -1,3 +1,12 @@
+/**
+ * IPC registration for the music workspace.
+ *
+ * Each channel validates its payload, captures the caller's session and passes only a
+ * `MusicContext` (user, operation guard and owning window) into the services; the renderer
+ * can never choose an identity, a filesystem path or a media URL. Native folder selections
+ * are remembered per window so a migration can only target a directory the same session
+ * actually picked.
+ */
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent, OpenDialogOptions, WebContents } from 'electron'
 import { z } from 'zod'

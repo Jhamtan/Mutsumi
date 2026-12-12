@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Renders a Mortis page notice; errors are announced as alerts, the rest as status text. */
 import type { NoticeKind } from './page-state'
 
 defineProps<{ notice: { kind: NoticeKind; message: string } | null }>()

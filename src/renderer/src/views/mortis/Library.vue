@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/**
+ * Mortis library page: paged search over stored tracks, local import, selection-driven
+ * playback, playlist insertion and removal.
+ *
+ * Selection is capped so a queue or playlist request stays within the backend limit, and
+ * removal refreshes playlists and the live queue as well, because deleting a track also
+ * drops it from saved playlists and stops it if it is playing.
+ */
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import type { MusicImportResult, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
@@ -56,6 +64,12 @@ function search() {
   void load()
 }
 
+/**
+ * Applies a checkbox toggle without trusting the browser's default.
+ *
+ * The checked state is refused when the cap is reached, so the visual state and the
+ * selection set can never disagree.
+ */
 function select(trackId: number, event: Event) {
   if (!capture().isActive() || action.value) return
   const checkbox = event.target as HTMLInputElement

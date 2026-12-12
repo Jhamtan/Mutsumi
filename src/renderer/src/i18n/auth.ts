@@ -1,3 +1,4 @@
+/** Renderer copy for the login and registration pages. */
 const en = {
   auth: {
     eyebrow: 'ROOM TO BREATHE',

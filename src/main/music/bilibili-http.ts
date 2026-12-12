@@ -1,3 +1,11 @@
+/**
+ * HTTP plumbing shared by the Bilibili client.
+ *
+ * Maps upstream statuses and API codes onto stable `BILIBILI_*` error codes without leaking
+ * upstream text, transient query strings or local paths. `BilibiliRequest` owns the deadline,
+ * the network idle timeout and the abort reason, and re-checks the session guard while a
+ * fetch or a body read is waiting, so a revoked session cannot keep downloading.
+ */
 import { AppError } from '../errors'
 
 const messages = {

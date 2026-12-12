@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/**
+ * Authenticated shell: navigation, workspace switching (diary/photo wall vs. Mortis music)
+ * and the persistent player bar.
+ *
+ * The shell survives route and workspace changes, so the music store is connected here once
+ * and disposed with the layout; that keeps the audio engine alive while navigating between
+ * pages instead of restarting playback on every mount.
+ */
 import appIcon from '../../../../resources/icon.png'
 import { useI18nStore } from '@renderer/i18n'
 import { useNavigationStore } from '@renderer/store/navigation'

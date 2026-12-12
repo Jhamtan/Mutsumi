@@ -1,4 +1,13 @@
 <script setup lang="ts">
+/**
+ * Mortis discovery page: search Bilibili, resolve videos, collections, favorites or links,
+ * preview one part and save it into a playlist.
+ *
+ * List and search rows only identify a video, not a part, so a multi-part upload is
+ * resolved into its parts before anything is previewed. Duration filters are applied again
+ * locally on upstream results, and pagination follows the upstream page rather than the
+ * filtered row count so later pages stay reachable.
+ */
 import { computed, ref, shallowRef } from 'vue'
 import type {
   BilibiliCandidateDTO,
@@ -72,7 +81,8 @@ function setMode(value: Mode) {
   clearLookup()
 }
 
-function candidateKey(candidate: BilibiliCandidateDTO) {
+/** A list row and a resolved part of the same video must stay distinct entries. */
+function candidateKey(candidate: BilibiliCandidateDTO): string {
   return `${candidate.bvid}:${candidate.page ?? 'video'}`
 }
 
@@ -88,6 +98,12 @@ function fitsDuration(
   )
 }
 
+/**
+ * Whether the track a candidate would play is still the live, unexpired preview.
+ *
+ * Saving and choosing a destination both re-check this, because a preview can expire or be
+ * replaced by another one between the click and the request.
+ */
 function matchingPreview(candidate: BilibiliCandidateDTO): BilibiliPreviewDTO | null {
   const preview = music.preview
   if (candidate.page === null || !preview || !(Date.parse(preview.expiresAt) > Date.now()))

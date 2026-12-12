@@ -1,3 +1,4 @@
+/** Renderer copy for notebooks, their password prompts and backup import. */
 const en = {
   notebook: {
     title: 'My notebooks',

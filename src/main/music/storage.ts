@@ -1,3 +1,12 @@
+/**
+ * Managed music storage root and relocation between roots.
+ *
+ * Implements the migration protocol: verify the source, copy and verify every file, hand
+ * the new paths to the database commit, and only then clean up the originals in `move`
+ * mode. Each step is guarded so an interrupted migration leaves either the original or a
+ * verified copy in place, and a disconnected root is reported as unavailable rather than
+ * silently recreated.
+ */
 import { constants } from 'node:fs'
 import fs from 'node:fs/promises'
 import { basename, dirname, isAbsolute, join, parse, resolve } from 'node:path'

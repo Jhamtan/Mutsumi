@@ -1,3 +1,10 @@
+/**
+ * Library persistence: tracks, playlists, history and the active storage root.
+ *
+ * Every mutating call runs inside one transaction with the caller's operation guard
+ * registered on it, so a session that ends mid-flight cannot commit. Reads use a
+ * snapshot so a paged list stays consistent with the rows it was built from.
+ */
 import { Op, col, fn, where } from 'sequelize'
 import type { Transaction } from 'sequelize'
 import type { Sequelize } from 'sequelize-typescript'
@@ -72,6 +79,12 @@ export function trackDto(track: MusicTrack): MusicTrackDTO {
   }
 }
 
+/**
+ * Shapes a page of rows into the paged DTO.
+ *
+ * Callers fetch `limit + 1` rows so a full page can report whether another page exists
+ * without a second count query.
+ */
 function pageResult<Row, Dto>(
   rows: Row[],
   limit: number,

@@ -1,3 +1,4 @@
+/** Renderer copy for the settings page: account, appearance, updates and window behavior. */
 const en = {
   account: 'Account',
   accountHint: 'Account details stored on this device',

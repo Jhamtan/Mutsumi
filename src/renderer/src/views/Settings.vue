@@ -22,6 +22,7 @@ const settings = computed(() => i18nStore.t.settings)
 const mortis = computed(() => mortisWorkspace[i18nStore.locale])
 const isMortis = computed(() => route.meta.workspace === 'mortis')
 
+/** Moves between the diary and music settings, which share this view and its close behavior. */
 function switchWorkspace(): void {
   void router.push(isMortis.value ? '/settings' : '/mortis/settings')
 }

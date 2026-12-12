@@ -1,3 +1,11 @@
+/**
+ * Selection, download and validation of Bilibili audio representations.
+ *
+ * Only independent DASH AAC tracks are eligible; muxed, Dolby, FLAC and preview streams are
+ * rejected so the stored file is audio-only. The body is validated while it streams: the MP4
+ * box structure is walked as it arrives, so a valid `ftyp` prefix cannot hide a video track
+ * or a truncated tail, and the destination file is only accepted after the full body passes.
+ */
 import { createHash } from 'node:crypto'
 import type { BigIntStats } from 'node:fs'
 import { lstat, open, unlink, type FileHandle } from 'node:fs/promises'

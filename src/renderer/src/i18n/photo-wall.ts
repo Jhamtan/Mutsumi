@@ -1,3 +1,4 @@
+/** Renderer copy for the photo wall, including wallpaper export instructions. */
 const en = {
   title: 'Photo wall',
   subtitle: 'Upload photos to build a wall that keeps scrolling upward.',

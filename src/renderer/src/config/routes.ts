@@ -2,6 +2,9 @@
  * Route table for the renderer. Auth pages live under the AuthLayout shell;
  * signed-in pages live under the WorkspaceLayout shell. Leaf routes are added
  * as each feature is migrated, keeping the table free of unreachable entries.
+ *
+ * Both workspaces reuse the same layout and share the Settings view, which selects its
+ * storage and workspace sections from the `workspace` meta flag.
  */
 import type { RouteRecordRaw } from 'vue-router'
 
@@ -92,6 +95,8 @@ const routes: RouteRecordRaw[] = [
         component: () => import('../views/Settings.vue')
       },
       {
+        // A component-less parent only tags the workspace; the shell is reused and the
+        // path-less redirect keeps `/mortis` resolving to discovery.
         path: 'mortis',
         meta: { workspace: 'mortis' },
         children: [

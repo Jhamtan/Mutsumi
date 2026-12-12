@@ -1,3 +1,10 @@
+/**
+ * Translations for the Mortis pages (discover, library, playlists, history).
+ *
+ * Error copy is reached through `mortisError`, which maps a stable backend code to a
+ * localized sentence; unknown codes fall back to the caller's generic message so raw
+ * backend text (paths, upstream responses) is never shown.
+ */
 const en = {
   common: {
     loading: 'Loading…',

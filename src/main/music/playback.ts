@@ -1,3 +1,12 @@
+/**
+ * Playback state machine.
+ *
+ * The persisted row holds the queue, current track, position, volume and mode. Live
+ * playback (whether audio is actually running, and which media lease belongs to it) is
+ * kept in memory per window, because it dies with the session that owns it. Every
+ * renderer report carries the revision it was reacting to, so a late `progress` or
+ * `ended` event cannot move a newer track or a resumed position.
+ */
 import { randomInt } from 'node:crypto'
 import type {
   MusicMediaDTO,
@@ -39,6 +48,12 @@ function toState(row: MusicPlaybackState | null): PlaybackStateDTO {
   return { playlistId, queueTrackIds, trackId, positionSeconds, volume, mode, revision }
 }
 
+/**
+ * Resolves the next track for a transport action or a natural end.
+ *
+ * Repeat-one applies only to `ended`, so an explicit next/previous still moves; shuffle
+ * picks from the queue without ever returning the current track when another exists.
+ */
 export function adjacentTrack(
   state: PlaybackStateDTO,
   direction: 'previous' | 'next' | 'ended'
@@ -50,6 +65,7 @@ export function adjacentTrack(
   if (mode === 'shuffle') {
     if (queue.length === 1) return queue[0]
     if (i < 0) return queue[randomInt(queue.length)]
+    // Pick among the other entries and shift past the current index to avoid a self-repeat.
     const random = randomInt(queue.length - 1)
     return queue[random >= i ? random + 1 : random]
   }

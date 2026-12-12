@@ -1,3 +1,10 @@
+/**
+ * i18n store: assembles the per-feature translation modules and exposes the active locale.
+ *
+ * Feature modules keep their own copy so a change to one area does not touch a 900-line
+ * dictionary. Messages are static objects, not reactive state, which keeps `t` a plain
+ * lookup and lets callers hold a function reference instead of a locale-bound string.
+ */
 import { authMessages } from './auth'
 import { diaryMessages } from './diary'
 import { notebookMessages } from './notebook'

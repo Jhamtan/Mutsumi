@@ -1,4 +1,10 @@
-/** Bound renderer input here; handlers and services still enforce session and resource ownership. */
+/**
+ * Zod schemas for every music IPC channel.
+ *
+ * These bound the shape and size of renderer input only; handlers and services still
+ * enforce the session and resource ownership. Strict objects reject unknown keys so a
+ * future field cannot be smuggled in by an older renderer build.
+ */
 import { z } from 'zod'
 import { PLAYBACK_MODES } from '../../common/music'
 import { MUSIC_QUEUE_LIMIT } from '../music/library'

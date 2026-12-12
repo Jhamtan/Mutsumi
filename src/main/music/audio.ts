@@ -1,3 +1,11 @@
+/**
+ * Local audio handling: format sniffing, tag reading and copy staging.
+ *
+ * The extension only selects an expected format; the container and codec reported by the
+ * parser decide whether the file is accepted, and video-carrying containers are rejected.
+ * Staging copies bytes into the managed storage under an exclusive random name and hashes
+ * them in the same pass, so a later commit can reference verified content.
+ */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants } from 'node:fs'
 import { lstat, open, opendir, unlink } from 'node:fs/promises'

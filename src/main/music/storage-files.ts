@@ -1,3 +1,11 @@
+/**
+ * Verified file operations inside a managed music area.
+ *
+ * Every operation walks the directory from the root again, refuses symlinks, hard links and
+ * non-regular files, and compares device/inode/birthtime before acting, so a file swapped
+ * between two checks is rejected instead of trusted. Relocation copies into an exclusive
+ * name, re-reads the destination and compares SHA-256 digests before reporting success.
+ */
 import { createHash, randomUUID } from 'node:crypto'
 import { constants, type BigIntStats } from 'node:fs'
 import fs, { type FileHandle } from 'node:fs/promises'

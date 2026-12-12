@@ -1,3 +1,11 @@
+/**
+ * Music module composition root.
+ *
+ * Wires the storage, library, media, Bilibili and playback services together, registers
+ * the privileged audio scheme before `app.ready`, and exposes the services that the IPC
+ * layer shares. The wiring order matters: the media protocol handler can only resolve a
+ * root after the storage settings have been read.
+ */
 import { app, protocol } from 'electron'
 import { dirname } from 'node:path'
 import type { Sequelize } from 'sequelize-typescript'

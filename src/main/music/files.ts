@@ -1,3 +1,11 @@
+/**
+ * File-level music operations: import, removal, storage migration and Bilibili previews.
+ *
+ * Files are staged into the managed storage with an exclusive random name, verified, and
+ * only then referenced by a database row; SQLite is committed before any source bytes are
+ * deleted, so a failed commit never loses the only copy. Mutations are serialized because
+ * an import, a preview promotion and a root migration must all see the same root.
+ */
 import { randomUUID } from 'node:crypto'
 import { opendir, unlink } from 'node:fs/promises'
 import { basename, join } from 'node:path'

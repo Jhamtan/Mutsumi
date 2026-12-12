@@ -1,3 +1,9 @@
+/**
+ * Translations for the workspace shell and the storage settings shared by both workspaces.
+ *
+ * Migration phase names are keyed by the backend's `phase` identifier, so a new phase must
+ * be added here as well as in the shared contract.
+ */
 const en = {
   mainNav: 'Workspace navigation',
   sessionUnavailable: 'Cannot confirm the session. Please retry.',

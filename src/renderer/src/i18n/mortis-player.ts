@@ -1,3 +1,9 @@
+/**
+ * Translations for the persistent player bar.
+ *
+ * Player state is shared across both workspaces, so its copy lives apart from the page
+ * translations and is keyed by the same backend state and mode identifiers.
+ */
 const en = {
   player: 'Music player',
   noTrack: 'Nothing selected',

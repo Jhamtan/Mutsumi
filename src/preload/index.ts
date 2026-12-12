@@ -1,3 +1,11 @@
+/**
+ * Preload bridge: publishes the typed `window.api` surface into the sandboxed renderer.
+ *
+ * Every entry is a fixed channel; no generic invoke/send is exposed, so the renderer can
+ * only call channels that exist here. Music requests reuse the `IpcResponse` envelope, and
+ * music subscriptions return an unsubscribe function so a page can stop listening without
+ * touching `ipcRenderer` itself.
+ */
 import { contextBridge, ipcRenderer } from 'electron'
 
 // A type query shares the contract without adding a runtime dependency to the sandbox.

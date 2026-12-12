@@ -1,3 +1,11 @@
+/**
+ * Shared state helpers for the Mortis pages.
+ *
+ * Pages follow the same pattern: a session-scoped operation guard, a request revision that
+ * discards older replies, a single busy action key, and notices stored as functions so the
+ * text is translated at render time rather than at request time. Grouping it here keeps the
+ * views free of duplicated loading, error and confirmation plumbing.
+ */
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import type { MusicPageDTO, MusicPlaylistDTO, MusicTrackDTO } from '@common/music'
 import type { IpcResponse } from '@common/types'

@@ -1,3 +1,11 @@
+/**
+ * Parsing and normalization of Bilibili identifiers, links and upstream fields.
+ *
+ * Upstream JSON is untrusted: every value is narrowed to a safe integer, a bounded string or
+ * a canonical URL before it reaches a service. Links are only accepted from the video, space
+ * and short-link hosts, and the returned selector is normalized so the same video always
+ * maps to the same stored source URL.
+ */
 import type { BilibiliCandidateDTO } from '../../common/music'
 import { bilibiliError, bilibiliHttpsUrl, bilibiliObject } from './bilibili-http'
 

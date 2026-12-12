@@ -1,3 +1,11 @@
+/**
+ * Media leases for audio playback.
+ *
+ * The renderer cannot read the filesystem, so every track is exposed as an opaque
+ * `mutsumi-audio://media/<id>` URL whose resolver is supplied by the main process. A lease
+ * carries the session guard that minted it, so logging out invalidates URLs that are
+ * already opened, not only later requests.
+ */
 import { randomBytes } from 'node:crypto'
 import { pipeline, Readable, Transform } from 'node:stream'
 import type { MusicMediaDTO } from '../../common/music'
@@ -22,6 +30,13 @@ interface Lease {
   idleUntil: number
 }
 
+/**
+ * Parses the `Range` header of a media request.
+ *
+ * Returns a full-length range when the header is absent, `null` when the header is
+ * unsatisfiable (the caller answers 416), and never trusts a client-supplied offset beyond
+ * the real file size. `bytes=-N` means the last N bytes, not a start offset.
+ */
 export function byteRange(
   header: string | null,
   size: number

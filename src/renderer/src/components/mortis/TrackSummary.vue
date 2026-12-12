@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * One track row: origin badge, title, secondary metadata and duration.
+ *
+ * The origin is passed explicitly where the row is not a narrowed `MusicTrackDTO`, so a
+ * preview candidate and a stored track can share the same presentation.
+ */
 import { computed } from 'vue'
 import { mortisPages } from '@renderer/i18n/mortis-pages'
 import { useI18nStore } from '@renderer/i18n'

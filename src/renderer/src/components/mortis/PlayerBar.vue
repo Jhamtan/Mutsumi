@@ -1,4 +1,12 @@
 <script setup lang="ts">
+/**
+ * Persistent player bar, shared by both workspaces while a queue or preview exists.
+ *
+ * It renders the library queue or a transient Bilibili preview from the music store and
+ * only translates backend error codes into user-facing copy; every transport action is
+ * delegated to the store, which owns the audio element. A preview card replaces the saved
+ * track without changing the persisted queue or history.
+ */
 import { computed, ref, watch } from 'vue'
 import { mortisPlayerMessages } from '@renderer/i18n/mortis-player'
 import { useI18nStore } from '@renderer/i18n'
@@ -12,6 +20,12 @@ const copy = computed(() => mortisPlayerMessages[i18n.locale])
 const queueOpen = ref(false)
 const failedCover = ref<string | null>(null)
 const previewing = computed(() => !!music.preview || music.previewPending)
+/**
+ * Resolves the card to display together with its localized copy.
+ *
+ * `card` prefers an active preview, so a preview always shows its own title and source even
+ * while the persisted queue still holds a different track.
+ */
 const card = computed(() => music.preview?.candidate ?? music.currentTrack)
 const title = computed(() => card.value?.title ?? copy.value.noTrack)
 const artist = computed(() =>

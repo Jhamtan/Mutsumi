@@ -1,4 +1,14 @@
 <script setup lang="ts">
+/**
+ * Storage section of the Mortis settings: shows the active root, picks a new folder and
+ * starts a move or copy migration.
+ *
+ * The folder is chosen through the main process first and only that exact selection may be
+ * migrated, so a typed path cannot be used here. Progress events are accepted only while
+ * this component's own migration is still active, and the root shown afterwards is read
+ * back from the backend because a successful IPC reply can still describe a partial
+ * migration.
+ */
 import type {
   MusicMigrationMode,
   MusicMigrationProgress,

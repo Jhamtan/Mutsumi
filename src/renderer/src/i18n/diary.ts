@@ -1,3 +1,4 @@
+/** Renderer copy for diary lists, the editor and the editor toolbar. */
 const en = {
   back: 'Back to notebooks',
   listTitle: 'Diaries',

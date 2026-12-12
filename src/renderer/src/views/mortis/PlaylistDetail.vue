@@ -1,4 +1,11 @@
 <script setup lang="ts">
+/**
+ * Mortis playlist detail: ordered tracks plus rename, reorder, removal and deletion.
+ *
+ * The playlist is loaded from the interactive list endpoint so membership and names come
+ * from one source. Only custom playlists can be edited; reordering always submits the full
+ * membership in the new order, which is what the backend validates against.
+ */
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { MusicPlaylistDTO, MusicTrackDTO } from '@common/music'

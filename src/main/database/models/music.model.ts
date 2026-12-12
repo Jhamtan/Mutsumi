@@ -1,3 +1,11 @@
+/**
+ * Sequelize models for the music library: tracks, playlists, playlist membership,
+ * play history, per-user playback state and the application-level storage root.
+ *
+ * All user-owned rows carry `userId` so the services can scope every query to the
+ * logged-in account; playback state is one row per user, while the storage setting is
+ * one row for the whole isolated database because a folder cannot be per-account.
+ */
 import { BelongsTo, Column, DataType, ForeignKey, Model, Table } from 'sequelize-typescript'
 import type { CreationOptional, InferAttributes, InferCreationAttributes } from 'sequelize'
 import type { PlaybackMode } from '../../../common/music'

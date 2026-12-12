@@ -1,3 +1,13 @@
+/**
+ * Music store: owns the single `HTMLAudioElement`, the queue snapshot and the Bilibili
+ * preview that temporarily replaces playback.
+ *
+ * The main process holds the persisted state; this store only mirrors it and reports actual
+ * media events back. Everything is bound to a session snapshot, so replies and events from a
+ * previous login are dropped instead of rendered. Local mutations are serialized through one
+ * promise tail to keep a later command from being overwritten by an earlier reply, and the
+ * media callbacks stay bound to the attachment they were installed for.
+ */
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { PLAYBACK_MODES } from '@common/music'
@@ -80,6 +90,10 @@ export const useMusicStore = defineStore('music', () => {
   const timelineDraft = ref<number | null>(null)
   const volume = ref(1)
 
+  // `enabled` follows the mounted shell, `epoch` marks a session lifetime, and `intent`
+  // marks the newest user command. Comparing all three keeps a late reply from an older
+  // command or a previous login from taking effect. `volumeDirty` stops a server snapshot
+  // from snapping the slider back while the user is still dragging it.
   let enabled = false
   let epoch = 0
   let session: Session | undefined
@@ -180,6 +194,7 @@ export const useMusicStore = defineStore('music', () => {
     return result
   }
 
+  /** Caches track metadata for the current queue, trimming the oldest rows beyond the cap. */
   function rememberTracks(tracks: MusicTrackDTO[]): void {
     if (!activeSession() || !tracks.length) return
     const next = new Map(library.value)
@@ -458,6 +473,13 @@ export const useMusicStore = defineStore('music', () => {
     )
   }
 
+  /**
+   * Applies a snapshot unless a newer revision is already shown.
+   *
+   * `render` decides whether the media element follows it. A track change always
+   * repositions, but a same-track snapshot only seeks when the caller asked for it, so a
+   * progress echo cannot yank the playhead away from the listener.
+   */
   function accept(
     scope: Session,
     value: PlaybackSnapshotDTO,

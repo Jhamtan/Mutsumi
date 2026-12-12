@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * Mortis history page: recently played tracks with play counts, replay and a confirmed clear.
+ *
+ * Entries are paged and their track metadata is shared with the player through the music
+ * store, so replaying a row does not need another lookup.
+ */
 import { computed, onMounted } from 'vue'
 import type { MusicHistoryDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'

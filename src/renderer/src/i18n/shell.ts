@@ -1,3 +1,4 @@
+/** Renderer copy shared by the shell: language switch, navigation labels and the home page. */
 const en = {
   common: {
     switchLanguage: 'Switch to Chinese'

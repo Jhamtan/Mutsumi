@@ -1,3 +1,4 @@
+/** Renderer copy for itineraries: lists, editors, leg merging and abandon actions. */
 const en = {
   title: 'Itineraries',
   subtitle: 'Plan every leg of a trip, from start to finish.',

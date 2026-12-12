@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * Playlist picker used when adding library tracks or saving a Bilibili preview.
+ *
+ * The host owns the busy state and the actual request; this component only reports the
+ * chosen playlist, so an expired preview is rejected by the caller and not here.
+ */
 import { computed, ref } from 'vue'
 import type { MusicPlaylistDTO } from '@common/music'
 import { useI18nStore } from '@renderer/i18n'

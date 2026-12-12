@@ -1,3 +1,11 @@
+/**
+ * Public Bilibili client: link resolution, keyword search and audio download.
+ *
+ * Every request is signed and scoped to a `BilibiliRequest` that carries the caller's
+ * session guard, so logging out aborts an in-flight download or metadata lookup. Downloads
+ * re-resolve the requested part instead of trusting a CDN URL supplied by the caller, and
+ * only independent DASH AAC audio representations are accepted.
+ */
 import { createHash } from 'node:crypto'
 import { extname } from 'node:path'
 import type {

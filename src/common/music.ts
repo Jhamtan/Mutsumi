@@ -1,3 +1,10 @@
+/**
+ * Shared music contract between the main process, the preload bridge and the renderer.
+ *
+ * Everything here is plain data that survives structured cloning: the renderer never
+ * receives a filesystem path, and playback uses short-lived media URLs instead. Error
+ * codes are stable identifiers so the UI can localize them without reading backend copy.
+ */
 import type { IpcResponse } from './types'
 
 export const PLAYBACK_MODES = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'] as const

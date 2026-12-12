@@ -1,4 +1,10 @@
 <script setup lang="ts">
+/**
+ * Mortis playlists overview: lists saved playlists, creates new ones and starts playback.
+ *
+ * "Play all" loads the tracks by the playlist's stored order and passes the playlist ID, so
+ * the backend snapshots that order as the queue instead of the caller's array order.
+ */
 import { computed, onMounted, ref, shallowRef } from 'vue'
 import type { MusicPlaylistDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
