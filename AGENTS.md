@@ -16,6 +16,15 @@
 - 新增主题 token、快捷方式（shortcuts）、预设时，改 `uno.config.*`，不要散落在组件内部。
 - 不擅自引入新的 CSS 框架或 UI 组件库。
 
+## Shell 约定
+
+- 除非明确需要使用 PowerShell 工具，命令一律在 Git Bash（bash 5）中执行；不要把 `powershell` / `pwsh` 内联进 bash 命令。
+- 禁止依赖 PowerShell 行为的写法：`&&` 在 PowerShell 5.1 会解析失败，`curl` 是 `Invoke-WebRequest` 的别名，双引号内的 `$` 会被展开。
+- 逻辑超过一层管道时改用 Node（`node -e` 或 `scripts/*.mjs`），不依赖本机不存在的 `jq` / `rg`。
+- `npm scripts` 只写「CLI + `&&`」，不写 `$VAR`、`VAR=1` 前缀、嵌套引号、`rm -rf` 或依赖 shell 展开的 glob，保证三端一致。
+- 跨平台脚本首行用 `#!/usr/bin/env bash`，不要写 `#!/bin/sh`；macOS 自带的 `/bin/bash` 是 3.2，缺少 `mapfile`、关联数组等特性，复杂脚本优先 `.mjs`。
+- Python 统一用 `python -m pip`，不要直接调用 `pip`，避免解释器与包管理器版本错位。
+
 ## 开发流程
 
 - 修改前先阅读相关文件，遵循现有目录结构、命名与代码风格。
