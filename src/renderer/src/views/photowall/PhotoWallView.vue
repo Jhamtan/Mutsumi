@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Fullscreen photo wall playback view with generated columns and wallpaper export. */
 import type { PhotoWallPhotoDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

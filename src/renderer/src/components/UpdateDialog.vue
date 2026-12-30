@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Global auto-update dialog: download progress, ready-to-install prompt and manual download
+ * or install actions, driven by the update store.
+ */
 import { useI18nStore } from '@renderer/i18n'
 import { useUpdateStore } from '@renderer/store/update'
 

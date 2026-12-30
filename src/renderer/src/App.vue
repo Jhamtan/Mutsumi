@@ -1,8 +1,10 @@
 <script setup lang="ts">
+/**
+ * Root application shell: mounts the router view plus the global close and update dialogs.
+ * It also keeps the window-level session revocation and update subscriptions connected.
+ */
 import { useUpdateStore } from '@renderer/store/update'
 import { useUserStore } from '@renderer/store/user'
-import CloseDialog from './components/CloseDialog.vue'
-import UpdateDialog from './components/UpdateDialog.vue'
 
 const updates = useUpdateStore()
 const userStore = useUserStore()

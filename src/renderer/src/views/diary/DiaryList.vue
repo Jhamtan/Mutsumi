@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Diary list for one notebook: paged entries, notebook lock/rename/delete actions and diary
+ * backup export.
+ */
 import { DIARY_PAGE_SIZE_DEFAULT, DIARY_PAGE_SIZE_MAX, type DiarySummaryDTO } from '@common/diary'
 import { useI18nStore } from '@renderer/i18n'
 import { useNotebookStore } from '@renderer/store/notebook'

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Photo wall editor: photo and portrait uploads, image limits, rounding, deletion and a
+ * preview entry with usage feedback.
+ */
 import type { PhotoWallPhotoDTO, PhotoWallStateDTO, PhotoWallUsageDTO } from '@common/types'
 import {
   PHOTOWALL_BATCH_MAX_BYTES,

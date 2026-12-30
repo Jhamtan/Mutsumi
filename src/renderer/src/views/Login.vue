@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Sign-in page with email/password validation, optional remembered-account password fill and
+ * a safe redirect back to the requested protected route.
+ */
 import type { FormInstance, FormRules } from 'element-plus'
 import type { LoginOptionsDTO, RememberedAccountInfoDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'

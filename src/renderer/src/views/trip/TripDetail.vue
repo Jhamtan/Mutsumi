@@ -1,6 +1,6 @@
 <script setup lang="ts">
+/** Trip detail page showing the itinerary diagram with navigation to the editor. */
 import type { ItineraryDTO } from '@common/itinerary'
-import TripDiagram from '@renderer/components/TripDiagram.vue'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatTripDate } from '@renderer/utils/itinerary'

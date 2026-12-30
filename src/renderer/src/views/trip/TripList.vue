@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Trip overview listing saved itineraries with creation, opening and confirmed deletion. */
 import type { ItinerarySummaryDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

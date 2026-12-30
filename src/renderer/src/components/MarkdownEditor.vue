@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Markdown editor with source and split-preview modes, a formatting toolbar, image insertion
+ * and debounced draft persistence controlled by the host.
+ */
 import {
   commonMarkdownSyntaxExamples,
   defaultMarkdownEditorLabels,

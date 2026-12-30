@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { useI18nStore } from '@renderer/i18n'
-import type { CloseAction } from '@common/types'
-
 /**
  * Global close dialog: shown when the user clicks the window "X" and the close
  * behavior has not been remembered. Lets the user choose to minimize to tray
  * or quit, optionally remembering the choice for next time.
  */
+import { useI18nStore } from '@renderer/i18n'
+import type { CloseAction } from '@common/types'
+
 const i18nStore = useI18nStore()
 
 const visible = ref(false)

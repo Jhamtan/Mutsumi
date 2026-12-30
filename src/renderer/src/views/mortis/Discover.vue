@@ -8,7 +8,6 @@
  * locally on upstream results, and pagination follows the upstream page rather than the
  * filtered row count so later pages stay reachable.
  */
-import { computed, ref, shallowRef } from 'vue'
 import type {
   BilibiliCandidateDTO,
   BilibiliPreviewDTO,
@@ -19,10 +18,6 @@ import type {
 import { normalizeTitlePair } from '@common/music-normalize'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
-import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
-import PlaylistDestination from '@renderer/components/mortis/PlaylistDestination.vue'
-import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
-import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { latestMortisRequest, useMortisContent } from '@renderer/components/mortis/page-state'
 
 const modes = ['search', 'video', 'collection', 'favorite'] as const

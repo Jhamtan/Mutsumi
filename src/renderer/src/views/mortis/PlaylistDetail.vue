@@ -6,14 +6,9 @@
  * from one source. Only custom playlists can be edited; reordering always submits the full
  * membership in the new order, which is what the backend validates against.
  */
-import { computed, ref, shallowRef, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import type { MusicMetadataDraft, MusicPlaylistDTO, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
-import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
-import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
-import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import {
   latestMortisRequest,
   orderedPlaylistTracks,

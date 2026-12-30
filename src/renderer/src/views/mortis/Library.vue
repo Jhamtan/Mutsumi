@@ -7,14 +7,9 @@
  * removal refreshes playlists and the live queue as well, because deleting a track also
  * drops it from saved playlists and stops it if it is playing.
  */
-import { computed, onMounted, ref, shallowRef } from 'vue'
 import type { MusicImportResult, MusicMetadataDraft, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
-import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
-import PlaylistDestination from '@renderer/components/mortis/PlaylistDestination.vue'
-import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
-import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { useMortisContent, useMortisList } from '@renderer/components/mortis/page-state'
 
 const pageSize = 50

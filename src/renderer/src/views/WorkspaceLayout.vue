@@ -13,7 +13,6 @@ import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'
 import { useMusicStore } from '@renderer/store/music'
 import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'
-import PlayerBar from '@renderer/components/mortis/PlayerBar.vue'
 
 const route = useRoute()
 const router = useRouter()

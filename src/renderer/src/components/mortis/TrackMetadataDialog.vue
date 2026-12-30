@@ -6,7 +6,6 @@
  * title and the uncertainty hint. Quick-fill buttons copy one title field into the other;
  * both names are still validated together because either side may be the original song.
  */
-import { computed, nextTick, ref, watch } from 'vue'
 import type { MusicMetadataDraft, MusicMetadataFields } from '@common/music'
 import { useI18nStore } from '@renderer/i18n'
 import { mortisPages } from '@renderer/i18n/mortis-pages'

@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Settings page shared by both workspaces: workspace switch, language and theme, close
+ * behavior, window reset, auto-update preferences and Mortis music storage.
+ */
 import { useI18nStore } from '@renderer/i18n'
 import { useThemeStore, type ThemeMode } from '@renderer/store/theme'
 import { useUpdateStore } from '@renderer/store/update'
@@ -7,7 +11,6 @@ import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatDate } from '@renderer/utils/date'
 import type { CloseAction } from '@common/types'
 import { mortisWorkspace } from '@renderer/i18n/mortis-workspace'
-import MusicStorageSettings from '@renderer/components/mortis/MusicStorageSettings.vue'
 
 const route = useRoute()
 const router = useRouter()

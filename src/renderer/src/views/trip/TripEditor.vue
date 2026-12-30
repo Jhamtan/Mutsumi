@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Trip create/edit form for the trip name, start time, ordered places and transport legs,
+ * with unsaved-change guards and the shared itinerary diagram preview.
+ */
 import type { TransportMode } from '@common/types'
 import {
   ITINERARY_MAX_DURATION_MINUTES,
@@ -8,7 +12,6 @@ import {
   ITINERARY_NAME_MAX_LENGTH,
   TRANSPORT_MODES
 } from '@common/itinerary'
-import TripDiagram from '@renderer/components/TripDiagram.vue'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'
 import { formatTripDate } from '@renderer/utils/itinerary'

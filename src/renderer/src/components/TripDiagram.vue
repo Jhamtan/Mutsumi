@@ -1,4 +1,8 @@
 <script setup lang="ts">
+/**
+ * Snake-layout itinerary diagram that renders places and transport legs and emits edit
+ * requests for inline editing when enabled.
+ */
 import type { TransportMode, TransportRole } from '@common/itinerary'
 import { useI18nStore } from '@renderer/i18n'
 import {

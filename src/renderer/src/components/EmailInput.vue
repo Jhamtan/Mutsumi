@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Email input with a filtered suggestion list, keyboard navigation and type-ahead selection. */
 import { useEmailSuggest } from '../composables/useEmailSuggest'
 
 const props = defineProps<{ modelValue: string }>()

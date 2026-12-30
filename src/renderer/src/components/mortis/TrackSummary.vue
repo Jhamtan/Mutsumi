@@ -5,7 +5,6 @@
  * The origin is passed explicitly where the row is not a narrowed `MusicTrackDTO`, so a
  * preview candidate and a stored track can share the same presentation.
  */
-import { computed } from 'vue'
 import type { MusicMetadataSource } from '@common/music'
 import { displayMusicTitle, secondaryMusicTitle } from '@common/music-normalize'
 import { mortisPages } from '@renderer/i18n/mortis-pages'

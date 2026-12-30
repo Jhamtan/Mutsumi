@@ -1,6 +1,9 @@
 <script setup lang="ts">
+/**
+ * Diary create/edit page with Markdown editing, draft restoration and image handling scoped
+ * to the signed-in account and current notebook.
+ */
 import type { DiaryImageDTO } from '@common/types'
-import MarkdownEditor from '@renderer/components/MarkdownEditor.vue'
 import { useI18nStore } from '@renderer/i18n'
 import { collectDraftImages } from '@renderer/utils/draft-image-storage'
 import { clearDraft, loadDraft, saveDraft } from '@renderer/utils/draft-storage'

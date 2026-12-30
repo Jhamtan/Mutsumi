@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Home dashboard with the greeting, feature shortcuts and the Mortis workspace switch. */
 import { useI18nStore } from '@renderer/i18n'
 import { useNavigationStore } from '@renderer/store/navigation'
 import { useUserStore } from '@renderer/store/user'

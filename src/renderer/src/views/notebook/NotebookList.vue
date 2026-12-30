@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Notebook overview with password reminders, backup import, creation and unlocking. */
 import type { NotebookSummaryDTO } from '@common/types'
 import { isValidNotebookPassword } from '@common/notebook-password'
 import { useI18nStore } from '@renderer/i18n'

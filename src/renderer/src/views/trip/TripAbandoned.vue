@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Abandoned trip list with restore and permanent purge actions. */
 import type { ItinerarySummaryDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

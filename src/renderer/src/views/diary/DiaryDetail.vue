@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Read-only diary view with rendered Markdown, edit navigation and confirmed deletion. */
 import type { DiaryDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'
 import { formatDateTime } from '@renderer/utils/date'

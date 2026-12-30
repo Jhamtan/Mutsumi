@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Shared split layout for the sign-in and registration pages, including the language toggle. */
 import { useI18nStore } from '@renderer/i18n'
 
 const i18nStore = useI18nStore()

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+/** Account registration form with client-side validation; successful registration returns to login. */
 import type { FormInstance, FormRules } from 'element-plus'
 import { useI18nStore } from '@renderer/i18n'
 import { useSessionOperation } from '@renderer/composables/useSessionOperation'

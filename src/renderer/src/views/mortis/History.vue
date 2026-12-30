@@ -5,13 +5,9 @@
  * Entries are paged and their track metadata is shared with the player through the music
  * store, so replaying a row does not need another lookup.
  */
-import { computed, onMounted, ref } from 'vue'
 import type { MusicHistoryDTO, MusicMetadataDraft, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
-import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
-import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
-import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { useMortisContent, useMortisList } from '@renderer/components/mortis/page-state'
 
 const music = useMusicStore()
