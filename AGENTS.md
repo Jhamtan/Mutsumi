@@ -16,6 +16,14 @@
 - 新增主题 token、快捷方式（shortcuts）、预设时，改 `uno.config.*`，不要散落在组件内部。
 - 不擅自引入新的 CSS 框架或 UI 组件库。
 
+## Vue 组件（renderer）
+
+- **自动导入优先与校验**：编写或修改 `.vue` 文件前，先核对 `electron.vite.config.ts` 中的 `AutoImport` / `Components` 配置与自动生成的 `src/renderer/src/typings/auto-imports.d.ts`、`components.d.ts`。当前 `AutoImport` 覆盖 `vue`、`vue-router`、`pinia` 与 `ElMessage` / `ElMessageBox`，`Components` 自动注册 `src/renderer/src/components/` 下的组件及 Element Plus 组件。禁止盲目手写已被自动导入的冗余 `import`（如 `computed`、`ref`、`watch`、`useRouter` 或已注册的组件）。
+- **何时保留显式导入**：只在插件未覆盖、需要类型导入（例如 `import type { FormRules } from 'element-plus'`）、命名冲突或显式别名、本地模块/状态仓库/组合式函数、第三方 API 时保留手动 `import`。不要为了"看起来完整"重复导入；删除后若出现冲突或解析失败，再以显式导入修复。
+- **生成的声明与测试环境**：不要手改生成的 `auto-imports.d.ts`、`components.d.ts`；配置变化后通过开发服务器或构建让插件重新生成并一并提交。渲染层测试配置 `vitest.config.mts` 应与本地组件自动注册保持一致（Element Plus 组件在测试中仍由用例显式 stub），调整自动导入/组件注册相关配置时同步核对测试环境。
+- **脚本头部注释**：新建或修改 `.vue` 文件时，`<script>` / `<script setup>` 标签头部必须保留简洁、准确的英文功能注释，说明组件职责与关键取舍，不要写空洞或复述代码的注释；组件职责变化时同步更新。
+- **提交前自检**：检查是否有未使用导入或与自动导入重复的导入；至少运行 `npm run typecheck`、`npm run lint` 与 `npm run build`，涉及渲染层交互时再运行相关渲染层测试（例如 `node scripts/run-vitest.mjs run --project renderer`），确认没有因清理导入出现的未定义引用或模板组件解析失败。
+
 ## Shell 约定
 
 - 除非明确需要使用 PowerShell 工具，命令一律在 Git Bash（bash 5）中执行；不要把 `powershell` / `pwsh` 内联进 bash 命令。
