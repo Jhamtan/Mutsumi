@@ -8,7 +8,7 @@
  */
 import { BelongsTo, Column, DataType, ForeignKey, Model, Table } from 'sequelize-typescript'
 import type { CreationOptional, InferAttributes, InferCreationAttributes } from 'sequelize'
-import type { PlaybackMode } from '../../../common/music'
+import type { MusicMetadataSource, PlaybackMode } from '../../../common/music'
 import { User } from './user.model'
 import { bilibiliSourceUrl } from '../../music/bilibili-input'
 
@@ -49,8 +49,20 @@ export class MusicTrack extends Model<
   @Column({ type: DataType.STRING, allowNull: false })
   declare title: string
 
+  @Column(DataType.TEXT)
+  declare rawTitle: string | null
+
+  @Column(DataType.TEXT)
+  declare originalTitle: string | null
+
+  @Column(DataType.TEXT)
+  declare translatedTitle: string | null
+
   @Column(DataType.STRING)
   declare artist: string | null
+
+  @Column({ type: DataType.ENUM('auto', 'manual', 'fallback') })
+  declare metadataSource: MusicMetadataSource | null
 
   @Column(DataType.STRING)
   declare album: string | null

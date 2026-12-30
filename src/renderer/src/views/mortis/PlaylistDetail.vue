@@ -8,11 +8,12 @@
  */
 import { computed, ref, shallowRef, watch } from 'vue'
 import { useRouter } from 'vue-router'
-import type { MusicPlaylistDTO, MusicTrackDTO } from '@common/music'
+import type { MusicMetadataDraft, MusicPlaylistDTO, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
 import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
 import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
+import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import {
   latestMortisRequest,
   orderedPlaylistTracks,
@@ -31,6 +32,8 @@ const missing = ref(false)
 const loadError = shallowRef<{ code?: string; fallback: PageMessage } | null>(null)
 const editingName = ref(false)
 const name = ref('')
+const editingTrack = ref<MusicTrackDTO | null>(null)
+const metadataError = ref<string | null>(null)
 const { copy, capture, action, notice, notify, failure, run, confirm, reset } = useMortisContent(
   () => {
     requests.clear()
@@ -41,6 +44,8 @@ const { copy, capture, action, notice, notify, failure, run, confirm, reset } = 
     loadError.value = null
     editingName.value = false
     name.value = ''
+    editingTrack.value = null
+    metadataError.value = null
   }
 )
 const requests = latestMortisRequest(capture)
@@ -256,6 +261,53 @@ function removeTrack(trackId: number) {
   )
 }
 
+function openSource(track: MusicTrackDTO) {
+  void run(
+    'source',
+    (text) => text.common.openSourceError,
+    async (operation) => {
+      const response = await operation.call(() =>
+        window.api.music.openBilibiliSource({ trackId: track.id })
+      )
+      if (response && !response.success)
+        failure(response.code, (text) => text.common.openSourceError)
+    }
+  )
+}
+
+function editMetadata(track: MusicTrackDTO) {
+  metadataError.value = null
+  editingTrack.value = track
+}
+
+function saveMetadata(input: MusicMetadataDraft) {
+  const track = editingTrack.value
+  if (!track) return
+  void run(
+    'metadata',
+    (text) => text.common.metadataSaveError,
+    async (operation) => {
+      const response = await operation.call(() =>
+        window.api.music.updateMetadata({ trackId: track.id, ...input })
+      )
+      if (!operation.isActive() || !response) return
+      if (!response.success || !response.data) {
+        metadataError.value = mortisError(
+          copy.value,
+          response.code,
+          copy.value.common.metadataSaveError
+        )
+        return
+      }
+      const updated = response.data
+      tracks.value = tracks.value.map((track) => (track.id === updated.id ? updated : track))
+      music.rememberTracks([updated])
+      editingTrack.value = null
+      notify('success', (text) => text.common.metadataSaved)
+    }
+  )
+}
+
 watch(
   () => props.playlistId,
   () => {
@@ -377,7 +429,7 @@ watch(
           <span class="w-6 text-right text-xs tabular-nums text-ink-muted" aria-hidden="true">{{
             index + 1
           }}</span>
-          <TrackSummary :item="track" class="min-w-42" />
+          <TrackSummary :item="track" class="min-w-42" @open-source="openSource(track)" />
           <div class="flex flex-wrap items-center gap-2">
             <button
               type="button"
@@ -387,6 +439,17 @@ watch(
               @click="play(track.id)"
             >
               {{ copy.common.play }}
+            </button>
+            <button
+              type="button"
+              data-testid="mortis-playlist-edit-metadata"
+              class="locale-button !px-2"
+              :aria-label="copy.common.trackAction(copy.common.metadataEdit, track.title)"
+              :title="copy.common.metadataEdit"
+              :disabled="Boolean(action)"
+              @click="editMetadata(track)"
+            >
+              <span class="i-ep-edit" aria-hidden="true" />
             </button>
             <button
               type="button"
@@ -428,5 +491,12 @@ watch(
         {{ copy.common.loading }}
       </p>
     </section>
+    <TrackMetadataDialog
+      :track="editingTrack"
+      :busy="action === 'metadata'"
+      :error="metadataError"
+      @save="saveMetadata"
+      @close="editingTrack = null"
+    />
   </div>
 </template>

@@ -14,6 +14,7 @@ import type {
   BilibiliResolveInput,
   BilibiliSearchInput
 } from '../../common/music'
+import { normalizeBilibiliMetadata } from '../../common/music-normalize'
 import { fetchBilibiliAudio, selectBilibiliAudio, writeBilibiliAudio } from './bilibili-audio'
 import {
   BILIBILI_METADATA_TIMEOUT_MS,
@@ -368,7 +369,7 @@ export class BilibiliClient {
     }
     const title = bilibiliText(data.title)
     if (!title) throw bilibiliError('BILIBILI_UNAVAILABLE')
-    const artist = bilibiliText(bilibiliObject(data.owner)?.name)
+    const uploader = bilibiliText(bilibiliObject(data.owner)?.name)
     const album = bilibiliText(bilibiliObject(data.ugc_season)?.title)
     const coverUrl = bilibiliCover(data.pic)
     const partCount = bilibiliInteger(data.videos) ?? 1
@@ -385,14 +386,20 @@ export class BilibiliClient {
       const cid = bilibiliInteger(part?.cid)
       if (!page || !cid || pages.has(page)) throw bilibiliError('BILIBILI_UNAVAILABLE')
       pages.add(page)
+      const rawTitle = multipart ? (bilibiliText(part?.part) ?? title) : title
+      const metadata = normalizeBilibiliMetadata(rawTitle, uploader)
       parts.push({
         bvid,
         cid,
         page,
-        artist,
+        title: metadata.originalTitle,
+        rawTitle: metadata.rawTitle,
+        originalTitle: metadata.originalTitle,
+        translatedTitle: metadata.translatedTitle,
+        artist: metadata.artist,
+        metadataSource: metadata.metadataSource,
         album,
         coverUrl,
-        title: multipart ? (bilibiliText(part?.part) ?? title) : title,
         durationSeconds: bilibiliDuration(part?.duration ?? (multipart ? null : data.duration)),
         sourceUrl: bilibiliSourceUrl(bvid, page)
       })

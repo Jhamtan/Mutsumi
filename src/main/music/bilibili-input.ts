@@ -7,6 +7,7 @@
  * maps to the same stored source URL.
  */
 import type { BilibiliCandidateDTO } from '../../common/music'
+import { normalizeBilibiliMetadata } from '../../common/music-normalize'
 import { bilibiliError, bilibiliHttpsUrl, bilibiliObject } from './bilibili-http'
 
 const VIDEO_HOSTS = new Set(['www.bilibili.com', 'bilibili.com', 'm.bilibili.com'])
@@ -224,14 +225,20 @@ export function bilibiliListingCandidate(
   const text = source === 'search' ? bilibiliSearchText : bilibiliText
   const title = text(data.title)
   if (!bvid || !title) return null
+  const uploader = text(
+    data.author ?? bilibiliObject(data.upper)?.name ?? bilibiliObject(data.owner)?.name
+  )
+  const metadata = normalizeBilibiliMetadata(title, uploader)
   return {
     bvid,
     cid: null,
     page: null,
-    title,
-    artist: text(
-      data.author ?? bilibiliObject(data.upper)?.name ?? bilibiliObject(data.owner)?.name
-    ),
+    title: metadata.originalTitle,
+    rawTitle: metadata.rawTitle,
+    originalTitle: metadata.originalTitle,
+    translatedTitle: metadata.translatedTitle,
+    artist: metadata.artist,
+    metadataSource: metadata.metadataSource,
     album,
     durationSeconds: bilibiliDuration(data.duration),
     coverUrl: bilibiliCover(data.pic ?? data.cover),

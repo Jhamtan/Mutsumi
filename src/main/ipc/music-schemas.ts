@@ -29,6 +29,18 @@ export const MusicTrackPageSchema = pagination
 export const MusicTrackIdsSchema = z.strictObject({
   trackIds: trackIds.min(1).refine((ids) => new Set(ids).size === ids.length)
 })
+const metadataTitle = z.string().trim().max(500)
+const metadataFields = {
+  originalTitle: metadataTitle,
+  translatedTitle: metadataTitle,
+  artist: z.string().trim().max(200).nullable()
+}
+const metadataDraft = z
+  .strictObject(metadataFields)
+  .refine(({ originalTitle, translatedTitle }) => originalTitle.length + translatedTitle.length > 0)
+export const MusicMetadataUpdateSchema = z
+  .strictObject({ trackId: id, ...metadataFields })
+  .refine(({ originalTitle, translatedTitle }) => originalTitle.length + translatedTitle.length > 0)
 export const MusicImportSchema = z.strictObject({ kind: z.enum(['files', 'folder']) })
 export const MusicStorageSchema = z.strictObject({
   parent: z.string().min(1).max(2_048).nullable(),
@@ -76,4 +88,8 @@ export const BilibiliSearchSchema = z
       minSeconds === undefined || maxSeconds === undefined || minSeconds <= maxSeconds
   )
 export const BilibiliPreviewSchema = z.strictObject({ bvid, page: page.optional() })
-export const BilibiliConfirmSchema = z.strictObject({ previewId: z.uuid(), playlistId: id })
+export const BilibiliConfirmSchema = z.strictObject({
+  previewId: z.uuid(),
+  playlistId: id,
+  metadata: metadataDraft.optional()
+})

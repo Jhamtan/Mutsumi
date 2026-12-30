@@ -11,10 +11,13 @@
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { defineStore } from 'pinia'
 import { PLAYBACK_MODES } from '@common/music'
+import { normalizeTitlePair } from '@common/music-normalize'
 import type {
   BilibiliCandidateDTO,
   BilibiliPreviewDTO,
   MusicApi,
+  MusicMetadataDraft,
+  MusicMetadataUpdateInput,
   MusicPlaylistDTO,
   MusicTrackDTO,
   PlaybackControlInput,
@@ -72,6 +75,28 @@ type Progress = Extract<PlaybackControlInput, { action: 'progress' }>
 
 function finiteDuration(value: number | null | undefined): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0
+}
+
+function withCandidateMetadata(
+  preview: BilibiliPreviewDTO,
+  metadata: MusicMetadataDraft
+): BilibiliPreviewDTO {
+  const titles = normalizeTitlePair(
+    metadata.originalTitle,
+    metadata.translatedTitle,
+    preview.candidate.originalTitle ?? preview.candidate.title
+  )
+  return {
+    ...preview,
+    candidate: {
+      ...preview.candidate,
+      title: titles.originalTitle,
+      originalTitle: titles.originalTitle,
+      translatedTitle: titles.translatedTitle,
+      artist: metadata.artist,
+      metadataSource: 'manual'
+    }
+  }
 }
 
 export const useMusicStore = defineStore('music', () => {
@@ -674,7 +699,8 @@ export const useMusicStore = defineStore('music', () => {
 
   async function playPreview(
     candidate: BilibiliCandidateDTO,
-    isCurrent: Current = alwaysCurrent
+    isCurrent: Current = alwaysCurrent,
+    metadata?: MusicMetadataDraft
   ): Promise<BilibiliPreviewDTO | null> {
     const scope = activeSession()
     if (!scope || !isCurrent()) return null
@@ -707,7 +733,7 @@ export const useMusicStore = defineStore('music', () => {
         playbackError.value = 'MUSIC_PREVIEW_EXPIRED'
         return null
       }
-      const item = result.data
+      const item = metadata ? withCandidateMetadata(result.data, metadata) : result.data
       preview.value = item
       previewPending.value = false
       attach(scope, 'preview', item.previewId, item.media.url, 0, 0, true, false)
@@ -979,6 +1005,19 @@ export const useMusicStore = defineStore('music', () => {
     return !!result?.success
   }
 
+  /** Saves manual metadata for a library row and updates every cached copy used by the player. */
+  async function updateMetadata(input: MusicMetadataUpdateInput): Promise<MusicTrackDTO | null> {
+    const scope = activeSession()
+    if (!scope || typeof scope.api.updateMetadata !== 'function') return null
+    const result = await serial<MusicTrackDTO | null>(scope, null, async () => {
+      const response = await scope.api.updateMetadata(input)
+      if (!isLive(scope) || !response.success || !response.data) return null
+      rememberTracks([response.data])
+      return response.data
+    })
+    return result
+  }
+
   return {
     state,
     hasQueue,
@@ -1012,6 +1051,7 @@ export const useMusicStore = defineStore('music', () => {
     setVolume,
     toggleMute,
     toggleFavorite,
-    openSource
+    openSource,
+    updateMetadata
   }
 })

@@ -5,17 +5,24 @@
  * Entries are paged and their track metadata is shared with the player through the music
  * store, so replaying a row does not need another lookup.
  */
-import { computed, onMounted } from 'vue'
-import type { MusicHistoryDTO } from '@common/music'
+import { computed, onMounted, ref } from 'vue'
+import type { MusicHistoryDTO, MusicMetadataDraft, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
 import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
 import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
+import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { useMortisContent, useMortisList } from '@renderer/components/mortis/page-state'
 
 const music = useMusicStore()
+const editingTrack = ref<MusicTrackDTO | null>(null)
+const metadataError = ref<string | null>(null)
 const { capture, copy, i18n, action, notice, notify, failure, run, confirm } = useMortisContent(
-  () => list.reset()
+  () => {
+    list.reset()
+    editingTrack.value = null
+    metadataError.value = null
+  }
 )
 const list = useMortisList<MusicHistoryDTO>(
   capture,
@@ -76,6 +83,55 @@ function clearHistory() {
   )
 }
 
+function openSource(track: MusicTrackDTO) {
+  void run(
+    'source',
+    (text) => text.common.openSourceError,
+    async (operation) => {
+      const response = await operation.call(() =>
+        window.api.music.openBilibiliSource({ trackId: track.id })
+      )
+      if (response && !response.success)
+        failure(response.code, (text) => text.common.openSourceError)
+    }
+  )
+}
+
+function editMetadata(track: MusicTrackDTO) {
+  metadataError.value = null
+  editingTrack.value = track
+}
+
+function saveMetadata(input: MusicMetadataDraft) {
+  const track = editingTrack.value
+  if (!track) return
+  void run(
+    'metadata',
+    (text) => text.common.metadataSaveError,
+    async (operation) => {
+      const response = await operation.call(() =>
+        window.api.music.updateMetadata({ trackId: track.id, ...input })
+      )
+      if (!operation.isActive() || !response) return
+      if (!response.success || !response.data) {
+        metadataError.value = mortisError(
+          copy.value,
+          response.code,
+          copy.value.common.metadataSaveError
+        )
+        return
+      }
+      const updated = response.data
+      rows.value = rows.value.map((entry) =>
+        entry.track.id === updated.id ? { ...entry, track: updated } : entry
+      )
+      music.rememberTracks([updated])
+      editingTrack.value = null
+      notify('success', (text) => text.common.metadataSaved)
+    }
+  )
+}
+
 onMounted(() => {
   void load()
 })
@@ -118,7 +174,11 @@ onMounted(() => {
           :key="entry.track.id"
           class="flex flex-wrap items-center gap-3 border-0 border-b border-solid border-line px-3 py-3 last:border-0 sm:px-4"
         >
-          <TrackSummary :item="entry.track" class="min-w-45" />
+          <TrackSummary
+            :item="entry.track"
+            class="min-w-45"
+            @open-source="openSource(entry.track)"
+          />
           <div class="flex min-w-32 flex-col text-xs text-ink-muted">
             <time :datetime="entry.lastPlayedAt">{{ lastPlayed(entry.lastPlayedAt) }}</time>
             <span>{{ copy.history.plays(entry.playCount) }}</span>
@@ -132,6 +192,16 @@ onMounted(() => {
             @click="replay(entry)"
           >
             {{ copy.history.replay }}
+          </button>
+          <button
+            type="button"
+            data-testid="mortis-history-edit-metadata"
+            class="locale-button"
+            :aria-label="copy.common.trackAction(copy.common.metadataEdit, entry.track.title)"
+            :disabled="Boolean(action)"
+            @click="editMetadata(entry.track)"
+          >
+            <span class="i-ep-edit" aria-hidden="true" />
           </button>
         </li>
       </ul>
@@ -148,5 +218,12 @@ onMounted(() => {
         {{ copy.common.loadMore }}
       </button>
     </section>
+    <TrackMetadataDialog
+      :track="editingTrack"
+      :busy="action === 'metadata'"
+      :error="metadataError"
+      @save="saveMetadata"
+      @close="editingTrack = null"
+    />
   </div>
 </template>

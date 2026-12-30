@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   getStorage: vi.fn(),
   migrateStorage: vi.fn(),
   listTracks: vi.fn(),
+  updateTrackMetadata: vi.fn(),
   requireTrack: vi.fn(),
   control: vi.fn(),
   search: vi.fn(),
@@ -53,7 +54,11 @@ describe('music IPC boundary and preload', () => {
         migrateStorage: mocks.migrateStorage,
         importLocal: mocks.importLocal
       },
-      library: { listTracks: mocks.listTracks, requireTrack: mocks.requireTrack },
+      library: {
+        listTracks: mocks.listTracks,
+        updateTrackMetadata: mocks.updateTrackMetadata,
+        requireTrack: mocks.requireTrack
+      },
       playback: { control: mocks.control },
       bilibili: { search: mocks.search }
     } as unknown as MusicModule)
@@ -224,5 +229,77 @@ describe('music IPC boundary and preload', () => {
     expect(callback).toHaveBeenCalledWith(data)
     unsubscribe()
     expect(mocks.removeListener).toHaveBeenCalledWith(channel, listener)
+  })
+
+  it('updates owned metadata through the validated IPC channel and fixed preload method', async () => {
+    const { event } = createIpcEvent()
+    setSession(event, 17)
+    const saved = {
+      id: 4,
+      title: 'Alter Ego',
+      rawTitle: 'Raw title',
+      originalTitle: 'Alter Ego',
+      translatedTitle: '顔',
+      artist: 'Ave Mujica',
+      metadataSource: 'manual'
+    }
+    mocks.updateTrackMetadata.mockResolvedValue(saved)
+    await expect(
+      call('update-metadata', event, {
+        trackId: 4,
+        originalTitle: ' Alter Ego ',
+        translatedTitle: ' 顔 ',
+        artist: ' Ave Mujica '
+      })
+    ).resolves.toMatchObject({ success: true, data: saved })
+    expect(mocks.updateTrackMetadata).toHaveBeenCalledExactlyOnceWith(
+      17,
+      {
+        trackId: 4,
+        originalTitle: 'Alter Ego',
+        translatedTitle: '顔',
+        artist: 'Ave Mujica'
+      },
+      expect.any(Function)
+    )
+    await expect(
+      call('update-metadata', event, {
+        trackId: 4,
+        originalTitle: '',
+        translatedTitle: '   ',
+        artist: null
+      })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    await expect(
+      call('update-metadata', event, {
+        trackId: 4,
+        originalTitle: 'Edited',
+        translatedTitle: 'Edited',
+        artist: null,
+        userId: 1
+      })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    const { event: foreign } = createIpcEvent()
+    await expect(
+      call('update-metadata', foreign, {
+        trackId: 4,
+        originalTitle: 'Edited',
+        translatedTitle: 'Edited',
+        artist: null
+      })
+    ).resolves.toMatchObject({ success: false, code: 'AUTH_REQUIRED' })
+    const { music: musicApi } = mocks.bridge.get('api') as IAppApi
+    await musicApi.updateMetadata({
+      trackId: 4,
+      originalTitle: 'Alter Ego',
+      translatedTitle: '顔',
+      artist: 'Ave Mujica'
+    })
+    expect(mocks.invoke).toHaveBeenLastCalledWith('music:update-metadata', {
+      trackId: 4,
+      originalTitle: 'Alter Ego',
+      translatedTitle: '顔',
+      artist: 'Ave Mujica'
+    })
   })
 })

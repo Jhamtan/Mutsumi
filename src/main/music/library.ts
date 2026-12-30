@@ -10,12 +10,14 @@ import type { Transaction } from 'sequelize'
 import type { Sequelize } from 'sequelize-typescript'
 import type {
   MusicHistoryDTO,
+  MusicMetadataUpdateInput,
   MusicPageDTO,
   MusicPageInput,
   MusicPlaylistDTO,
   MusicTrackDTO,
   MusicTrackPageInput
 } from '../../common/music'
+import { normalizeTitlePair } from '../../common/music-normalize'
 import {
   MusicPlaybackState,
   MusicPlayHistory,
@@ -40,7 +42,11 @@ export function trackDto(track: MusicTrack): MusicTrackDTO {
   const {
     id,
     title,
+    rawTitle,
+    originalTitle,
+    translatedTitle,
     artist,
+    metadataSource,
     album,
     durationSeconds,
     source,
@@ -60,7 +66,11 @@ export function trackDto(track: MusicTrack): MusicTrackDTO {
   return {
     id,
     title,
+    rawTitle: rawTitle ?? null,
+    originalTitle: originalTitle ?? null,
+    translatedTitle: translatedTitle ?? null,
     artist,
+    metadataSource: metadataSource ?? null,
     album,
     durationSeconds,
     source,
@@ -168,9 +178,15 @@ export class MusicLibrary {
     // A literal substring avoids interpreting a user's percent or underscore as a wildcard.
     const matches = term
       ? {
-          [Op.or]: ['title', 'artist', 'album', 'bvid'].map((field) =>
-            where(fn('instr', fn('lower', col(field)), term), Op.gt, 0)
-          )
+          [Op.or]: [
+            'title',
+            'raw_title',
+            'original_title',
+            'translated_title',
+            'artist',
+            'album',
+            'bvid'
+          ].map((field) => where(fn('instr', fn('lower', col(field)), term), { [Op.gt]: 0 }))
         }
       : {}
     const tracks = await MusicTrack.findAll({
@@ -197,6 +213,34 @@ export class MusicLibrary {
     return trackIds.flatMap((id) => {
       const row = rows.get(id)
       return row ? [trackDto(row)] : []
+    })
+  }
+
+  /** Saves user-corrected metadata and marks the row so later imports do not overwrite it. */
+  async updateTrackMetadata(
+    userId: number,
+    input: MusicMetadataUpdateInput,
+    guard: OperationGuard
+  ): Promise<MusicTrackDTO> {
+    return this.write(guard, async (transaction) => {
+      const track = await this.requireTrack(userId, input.trackId, transaction)
+      const titles = normalizeTitlePair(
+        input.originalTitle,
+        input.translatedTitle,
+        track.originalTitle ?? track.title
+      )
+      const artist = input.artist?.trim() || null
+      await track.update(
+        {
+          title: titles.originalTitle,
+          originalTitle: titles.originalTitle,
+          translatedTitle: titles.translatedTitle,
+          artist,
+          metadataSource: 'manual'
+        },
+        { transaction }
+      )
+      return trackDto(track)
     })
   }
 

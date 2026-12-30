@@ -37,6 +37,7 @@ const api = {
   confirmBilibili: vi.fn<MusicApi['confirmBilibili']>(),
   openBilibiliSource: vi.fn<MusicApi['openBilibiliSource']>(),
   listTracks: vi.fn<MusicApi['listTracks']>(),
+  updateMetadata: vi.fn<MusicApi['updateMetadata']>(),
   importTracks: vi.fn<MusicApi['importTracks']>(),
   removeTracks: vi.fn<MusicApi['removeTracks']>(),
   listPlaylists: vi.fn<MusicApi['listPlaylists']>(),
@@ -64,7 +65,11 @@ const candidate: BilibiliCandidateDTO = {
   cid: 10,
   page: 1,
   title: 'Wind rehearsal',
+  rawTitle: 'Wind rehearsal',
+  originalTitle: 'Wind rehearsal',
+  translatedTitle: 'Wind rehearsal',
   artist: 'Band',
+  metadataSource: 'fallback',
   album: null,
   durationSeconds: 120,
   coverUrl: null,
@@ -78,6 +83,10 @@ function track(
   return {
     id,
     title,
+    rawTitle: source === 'bilibili' ? candidate.rawTitle : null,
+    originalTitle: null,
+    translatedTitle: null,
+    metadataSource: null,
     source,
     artist: 'Test Artist',
     album: null,
@@ -147,7 +156,9 @@ async function open(path: string) {
   })
   await router.push(path)
   await router.isReady()
-  const wrapper = mount(RouterView, { global: { plugins: [pinia, router] } })
+  const wrapper = mount(RouterView, {
+    global: { plugins: [pinia, router], stubs: { Teleport: true } }
+  })
   await flushPromises()
   return { wrapper, router, session }
 }
@@ -199,7 +210,16 @@ describe('Mortis content views', () => {
 
   it('keeps pagination when filtering a whole page and resolves multipart rows before previewing', async () => {
     const unpaged = { ...candidate, page: null, cid: null }
-    const longer = { ...candidate, page: 2, cid: 11, title: 'Longer part', durationSeconds: 130 }
+    const longer = {
+      ...candidate,
+      page: 2,
+      cid: 11,
+      title: 'Longer part',
+      rawTitle: 'Longer part',
+      originalTitle: 'Longer part',
+      translatedTitle: 'Longer part',
+      durationSeconds: 130
+    }
     api.resolveBilibili
       .mockResolvedValueOnce(candidates([{ ...unpaged, durationSeconds: 10 }], 1, true))
       .mockResolvedValueOnce(candidates([unpaged], 2, true))
@@ -398,5 +418,168 @@ describe('Mortis content views', () => {
     await flushPromises()
     expect(api.clearHistory).not.toHaveBeenCalled()
     expect(wrapper.text()).not.toContain(second.title)
+  })
+
+  it('shows standardized titles with the raw title link and saves manual metadata', async () => {
+    const normalized: MusicTrackDTO = {
+      ...second,
+      title: 'Alter Ego',
+      originalTitle: 'Alter Ego',
+      translatedTitle: '顔',
+      rawTitle: 'Ave Mujica - 顔（Alter Ego）(Official Music Video)',
+      artist: 'Ave Mujica',
+      metadataSource: 'auto'
+    }
+    api.listTracks.mockResolvedValue(reply({ items: [normalized], nextOffset: null }))
+    const saved: MusicTrackDTO = {
+      ...normalized,
+      title: 'Edited Original',
+      originalTitle: 'Edited Original',
+      translatedTitle: 'Edited Translation',
+      artist: 'Edited Artist',
+      metadataSource: 'manual'
+    }
+    api.updateMetadata.mockResolvedValue(reply(saved))
+    const { wrapper } = await open('/mortis/library')
+    const row = wrapper.get(selector('mortis-library-track'))
+    expect(row.text()).toContain('Alter Ego')
+    expect(row.text()).toContain('Ave Mujica')
+    expect(row.text()).toContain('顔')
+    expect(row.text()).toContain('Auto-normalized')
+    const rawLink = row.get(selector('mortis-raw-title-link'))
+    expect(rawLink.attributes('title')).toContain(normalized.rawTitle!)
+    await rawLink.trigger('click')
+    await flushPromises()
+    expect(api.openBilibiliSource).toHaveBeenCalledExactlyOnceWith({ trackId: second.id })
+
+    await row.get(selector('mortis-track-edit')).trigger('click')
+    const dialog = wrapper.get(selector('mortis-metadata-dialog'))
+    expect(dialog.text()).toContain(normalized.rawTitle!)
+    expect(dialog.text()).toContain('Automatic recognition may be inaccurate')
+    const field = (testId: string) =>
+      (
+        wrapper.get(`${selector('mortis-metadata-dialog')} ${selector(testId)}`)
+          .element as HTMLInputElement
+      ).value
+    expect(field('mortis-metadata-original')).toBe('Alter Ego')
+    expect(field('mortis-metadata-translated')).toBe('顔')
+    expect(field('mortis-metadata-artist')).toBe('Ave Mujica')
+    await wrapper.get(selector('mortis-metadata-sync-translated')).trigger('click')
+    await flushPromises()
+    expect(field('mortis-metadata-original')).toBe('顔')
+    await wrapper.get(selector('mortis-metadata-sync-original')).trigger('click')
+    await flushPromises()
+    expect(field('mortis-metadata-translated')).toBe('顔')
+    await wrapper.get(selector('mortis-metadata-original')).setValue('  Edited Original  ')
+    await wrapper.get(selector('mortis-metadata-translated')).setValue('  Edited Translation  ')
+    await wrapper.get(selector('mortis-metadata-artist')).setValue('  Edited Artist  ')
+    await wrapper.get(selector('mortis-metadata-dialog')).trigger('submit')
+    await flushPromises()
+    expect(api.updateMetadata).toHaveBeenCalledExactlyOnceWith({
+      trackId: normalized.id,
+      originalTitle: 'Edited Original',
+      translatedTitle: 'Edited Translation',
+      artist: 'Edited Artist'
+    })
+    expect(wrapper.find(selector('mortis-metadata-dialog')).exists()).toBe(false)
+    expect(shared.rememberTracks).toHaveBeenCalledWith([saved])
+    expect(wrapper.get(selector('mortis-library-track')).text()).toContain('Edited Original')
+  })
+
+  it('validates metadata before saving and keeps the dialog open on a backend failure', async () => {
+    api.updateMetadata.mockResolvedValue({ success: false, code: 'MUSIC_TRACK_NOT_FOUND' })
+    const { wrapper } = await open('/mortis/library')
+    await wrapper
+      .get(selector('mortis-library-track'))
+      .find(selector('mortis-track-edit'))
+      .trigger('click')
+    expect(wrapper.find(selector('mortis-metadata-dialog')).exists()).toBe(true)
+    await wrapper.get(selector('mortis-metadata-original')).setValue('   ')
+    await wrapper.get(selector('mortis-metadata-translated')).setValue('   ')
+    await wrapper.get(selector('mortis-metadata-dialog')).trigger('submit')
+    await flushPromises()
+    expect(api.updateMetadata).not.toHaveBeenCalled()
+    expect(wrapper.get(selector('mortis-metadata-error')).text()).toContain(
+      'original or translated'
+    )
+    await wrapper.get(selector('mortis-metadata-original')).setValue('Retry')
+    await wrapper.get(selector('mortis-metadata-dialog')).trigger('submit')
+    await flushPromises()
+    expect(api.updateMetadata).toHaveBeenCalledOnce()
+    expect(wrapper.get(selector('mortis-metadata-dialog')).text()).toContain(
+      'Could not save the metadata'
+    )
+  })
+
+  it('edits a search candidate before preview and saving it to a playlist', async () => {
+    api.searchBilibili.mockResolvedValue(candidates([candidate]))
+    api.confirmBilibili.mockResolvedValue(
+      reply({
+        ...second,
+        title: 'Edited Original',
+        originalTitle: 'Edited Original',
+        translatedTitle: 'Edited Translation',
+        rawTitle: candidate.rawTitle,
+        artist: 'Edited Artist',
+        metadataSource: 'manual'
+      })
+    )
+    shared.playPreview.mockImplementation(async () => {
+      music.preview = {
+        previewId: 'edited-preview',
+        candidate,
+        media: { url: 'mutsumi-audio://test', mimeType: 'audio/mp4' },
+        expiresAt: '2099-05-01T00:00:00.000Z'
+      }
+      return music.preview
+    })
+    const { wrapper } = await open('/mortis/discover')
+    await wrapper.get(selector('mortis-discover-input')).setValue('Wind')
+    await wrapper.get(selector('mortis-discover-form')).trigger('submit')
+    await flushPromises()
+    expect(wrapper.text()).toContain('Automatic recognition may be inaccurate')
+    await wrapper.get(selector('mortis-candidate-edit')).trigger('click')
+    expect(wrapper.get(selector('mortis-metadata-dialog')).text()).toContain(candidate.rawTitle)
+    await wrapper.get(selector('mortis-metadata-original')).setValue('  Edited Original  ')
+    await wrapper.get(selector('mortis-metadata-translated')).setValue('  Edited Translation  ')
+    await wrapper.get(selector('mortis-metadata-artist')).setValue('  Edited Artist  ')
+    await wrapper.get(selector('mortis-metadata-dialog')).trigger('submit')
+    await flushPromises()
+    expect(wrapper.find(selector('mortis-metadata-dialog')).exists()).toBe(false)
+    expect(wrapper.text()).toContain('Edited Original')
+    expect(wrapper.text()).toContain('Edited Artist')
+    expect(wrapper.text()).toContain('Manually corrected')
+    await wrapper.get(selector('mortis-preview')).trigger('click')
+    await flushPromises()
+    expect(shared.playPreview).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        originalTitle: 'Edited Original',
+        translatedTitle: 'Edited Translation',
+        artist: 'Edited Artist',
+        metadataSource: 'manual'
+      }),
+      expect.any(Function),
+      {
+        originalTitle: 'Edited Original',
+        translatedTitle: 'Edited Translation',
+        artist: 'Edited Artist'
+      }
+    )
+    await wrapper.get(selector('mortis-save-candidate')).trigger('click')
+    await flushPromises()
+    const select = wrapper.get(selector('mortis-playlist-destination'))
+    await select.setValue(String(custom.id))
+    await wrapper.get('form:has(select)').trigger('submit')
+    await flushPromises()
+    expect(api.confirmBilibili).toHaveBeenCalledExactlyOnceWith({
+      previewId: 'edited-preview',
+      playlistId: custom.id,
+      metadata: {
+        originalTitle: 'Edited Original',
+        translatedTitle: 'Edited Translation',
+        artist: 'Edited Artist'
+      }
+    })
+    expect(wrapper.text()).toContain('Saved to the playlist')
   })
 })

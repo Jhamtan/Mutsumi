@@ -89,6 +89,12 @@ exists. Restarting restores the saved queue and position without autoplay.
 - Find public Bilibili audio by keyword, BV ID or video link, collection, or
   favorites folder. Filter by duration, preview a selected part before saving
   it to a playlist, and open the source video from the app.
+- Bilibili results and saved tracks show a normalized original title,
+  translated title and artist. The raw upload title is kept as a truncated
+  reference with a tooltip that opens the source video. Edit the original
+  title, translated title or artist from discovery results, the library,
+  playlists, history or the player bar; manual corrections are marked and are
+  not overwritten by later automatic imports.
 - In **Mortis → Settings → Music file storage**, view the current directory or
   move or copy the managed music and preview cache to another local drive.
 
@@ -286,7 +292,9 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   included in diary backups.
 - **Database** — a local SQLite file at `userData/mutsumi.db` (the project
   directory during development). The schema is created with `sync()`; Mutsumi
-  never runs `alter` or `force` migrations on it.
+  never runs `alter` or `force` migrations on it. Missing nullable music
+  metadata columns are added with additive `ALTER TABLE ... ADD COLUMN`
+  statements.
 - **Preferences** — `electron-store` JSON files (`window-state.json`,
   `close-behavior.json`, `update-settings.json`).
 - **Remembered account** — `userData/remembered-account.v1.json`, encrypted with

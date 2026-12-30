@@ -23,6 +23,7 @@ import {
   BilibiliResolveSchema,
   BilibiliSearchSchema,
   MusicImportSchema,
+  MusicMetadataUpdateSchema,
   MusicPageSchema,
   MusicStorageSchema,
   MusicTrackIdsSchema,
@@ -112,6 +113,9 @@ export function registerMusicHandlers({ library, files, playback, bilibili }: Mu
   handle('music:tracks:get', MusicTrackIdsSchema, ({ trackIds }, { userId }) =>
     library.getTracks(userId, trackIds)
   )
+  handle('music:update-metadata', MusicMetadataUpdateSchema, (input, { userId, guard }) =>
+    library.updateTrackMetadata(userId, input, guard)
+  )
   handle('music:tracks:remove', MusicTrackIdsSchema, async ({ trackIds }, context, event) => {
     const removed = await files.removeTracks(context, trackIds)
     try {
@@ -200,11 +204,8 @@ export function registerMusicHandlers({ library, files, playback, bilibili }: Mu
     (value, context) => files.preview(context, value),
     { bucket: 'music:bilibili:download', maxRequests: 6, windowMs: 60_000 }
   )
-  handle(
-    'music:bilibili:confirm',
-    BilibiliConfirmSchema,
-    async ({ previewId, playlistId }, context) =>
-      trackDto(await files.confirm(context, previewId, playlistId))
+  handle('music:bilibili:confirm', BilibiliConfirmSchema, async (input, context) =>
+    trackDto(await files.confirm(context, input))
   )
   handle(
     'music:bilibili:open-source',

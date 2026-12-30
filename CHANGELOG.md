@@ -21,6 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Move or copy managed audio and preview files to another local drive from
   Mortis Settings. The app verifies copies before switching the active
   directory and reports progress and any cleanup issues.
+- Normalize Bilibili track and search titles into original and translated song
+  names plus artist credits, and keep the raw title for display and a source
+  link to the video. Edit the original title, translated title, and artist from
+  the library, playlist, history, player bar, or discovery results; manual
+  corrections are marked and are not overwritten by later automatic imports.
+  Existing music databases are upgraded in place with nullable metadata columns.
 
 ## [1.0.5] - 2026-12-05
 

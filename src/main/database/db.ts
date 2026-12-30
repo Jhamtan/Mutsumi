@@ -17,6 +17,7 @@ import { PhotoWall } from './models/photowall.model'
 import { PhotoWallImage } from './models/photowall-image.model'
 import { databaseErrorDetails } from './errors'
 import { musicModels } from './models/music.model'
+import { migrateMusicMetadataColumns } from './music-metadata-migration'
 
 /** Shared SQLite Sequelize instance used by every repository. */
 export const sequelize = new Sequelize({
@@ -59,6 +60,7 @@ export async function initDatabase(): Promise<void> {
   try {
     await sequelize.authenticate()
     await sequelize.sync()
+    await migrateMusicMetadataColumns(sequelize)
     logger.info('✅ Database connected and synced.')
   } catch (error) {
     logger.error('❌ Database connection failed:', databaseErrorDetails(error))

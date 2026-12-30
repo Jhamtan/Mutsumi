@@ -8,16 +8,25 @@
  * track without changing the persisted queue or history.
  */
 import { computed, ref, watch } from 'vue'
+import type { MusicMetadataDraft, MusicTrackDTO } from '@common/music'
+import { displayMusicTitle, secondaryMusicTitle } from '@common/music-normalize'
 import { mortisPlayerMessages } from '@renderer/i18n/mortis-player'
+import { mortisPages } from '@renderer/i18n/mortis-pages'
 import { useI18nStore } from '@renderer/i18n'
 import { useMusicStore } from '@renderer/store/music'
 import { useUserStore } from '@renderer/store/user'
+import TrackMetadataDialog from './TrackMetadataDialog.vue'
 
 const music = useMusicStore()
 const i18n = useI18nStore()
 const users = useUserStore()
 const copy = computed(() => mortisPlayerMessages[i18n.locale])
+const pageCopy = computed(() => mortisPages[i18n.locale].common)
 const queueOpen = ref(false)
+const metadataOpen = ref(false)
+const editingTrack = ref<MusicTrackDTO | null>(null)
+const metadataBusy = ref(false)
+const metadataError = ref<string | null>(null)
 const failedCover = ref<string | null>(null)
 const previewing = computed(() => !!music.preview || music.previewPending)
 /**
@@ -27,10 +36,15 @@ const previewing = computed(() => !!music.preview || music.previewPending)
  * while the persisted queue still holds a different track.
  */
 const card = computed(() => music.preview?.candidate ?? music.currentTrack)
-const title = computed(() => card.value?.title ?? copy.value.noTrack)
+const title = computed(() => (card.value ? displayMusicTitle(card.value) : copy.value.noTrack))
 const artist = computed(() =>
   card.value ? (card.value.artist ?? copy.value.unknownArtist) : copy.value.noTrackHint
 )
+const translated = computed(() => (card.value ? secondaryMusicTitle(card.value) : null))
+const rawTitle = computed(() => {
+  const raw = card.value?.rawTitle?.trim()
+  return raw && raw !== title.value ? raw : null
+})
 const isBilibili = computed(() => !!music.preview || music.currentTrack?.source === 'bilibili')
 const sourceName = computed(() => (isBilibili.value ? copy.value.bilibili : copy.value.local))
 const modeLabel = computed(() => `${copy.value.mode}: ${copy.value.modes[music.state.mode]}`)
@@ -82,6 +96,9 @@ watch(
   () => users.sessionRevision,
   () => {
     queueOpen.value = false
+    metadataOpen.value = false
+    editingTrack.value = null
+    metadataError.value = null
     failedCover.value = null
   },
   { flush: 'sync' }
@@ -107,6 +124,31 @@ function seek(event: Event): void {
 
 function setVolume(event: Event): void {
   music.setVolume((event.currentTarget as HTMLInputElement).valueAsNumber / 100)
+}
+
+function openMetadata(): void {
+  if (!music.currentTrack) return
+  metadataError.value = null
+  editingTrack.value = music.currentTrack
+  metadataOpen.value = true
+}
+
+async function saveMetadata(input: MusicMetadataDraft): Promise<void> {
+  const track = editingTrack.value
+  if (!track || metadataBusy.value) return
+  metadataBusy.value = true
+  metadataError.value = null
+  try {
+    const saved = await music.updateMetadata({ trackId: track.id, ...input })
+    if (!saved) {
+      metadataError.value = pageCopy.value.metadataSaveError
+      return
+    }
+    metadataOpen.value = false
+    editingTrack.value = null
+  } finally {
+    metadataBusy.value = false
+  }
 }
 
 const modeIcon = computed(() =>
@@ -158,6 +200,27 @@ const iconButton =
             >
           </div>
           <p class="truncate text-xs text-ink-muted" :title="artist">{{ artist }}</p>
+          <p v-if="translated" class="truncate text-[11px] text-ink-muted" :title="translated">
+            {{ translated }}
+          </p>
+          <button
+            v-if="rawTitle && isBilibili && !music.previewPending"
+            type="button"
+            data-testid="mortis-player-raw-title"
+            class="block max-w-full cursor-pointer truncate border-none bg-transparent p-0 text-left text-[11px] text-ink-muted hover:text-accent-ink"
+            :title="`${pageCopy.rawTitle}: ${rawTitle}`"
+            :aria-label="`${pageCopy.rawTitle}: ${rawTitle}`"
+            @click="music.openSource()"
+          >
+            {{ pageCopy.rawTitle }}: {{ rawTitle }}
+          </button>
+          <p
+            v-else-if="rawTitle"
+            class="m-0 truncate text-[11px] text-ink-muted"
+            :title="`${pageCopy.rawTitle}: ${rawTitle}`"
+          >
+            {{ pageCopy.rawTitle }}: {{ rawTitle }}
+          </p>
         </div>
         <button
           v-if="music.currentTrack && !previewing"
@@ -191,6 +254,17 @@ const iconButton =
           @click="music.openSource()"
         >
           <span class="i-ep-top-right" aria-hidden="true"></span>
+        </button>
+        <button
+          v-if="music.currentTrack && !previewing"
+          type="button"
+          :class="iconButton"
+          :aria-label="pageCopy.metadataEdit"
+          :title="pageCopy.metadataEdit"
+          data-testid="mortis-player-edit-metadata"
+          @click="openMetadata"
+        >
+          <span class="i-ep-edit" aria-hidden="true"></span>
         </button>
       </div>
 
@@ -377,7 +451,9 @@ const iconButton =
                 >
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-semibold">{{
-                    entry.track?.title ?? copy.queuedTrack.replace('{number}', String(index + 1))
+                    entry.track
+                      ? displayMusicTitle(entry.track)
+                      : copy.queuedTrack.replace('{number}', String(index + 1))
                   }}</span>
                   <span v-if="entry.track" class="block truncate text-xs text-ink-muted">{{
                     entry.track.artist ?? copy.unknownArtist
@@ -395,5 +471,12 @@ const iconButton =
         </template>
       </div>
     </el-drawer>
+    <TrackMetadataDialog
+      :track="metadataOpen ? editingTrack : null"
+      :busy="metadataBusy"
+      :error="metadataError"
+      @save="saveMetadata"
+      @close="metadataOpen = false"
+    />
   </section>
 </template>

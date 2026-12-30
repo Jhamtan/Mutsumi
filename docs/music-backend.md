@@ -82,6 +82,21 @@ Use one `HTMLAudioElement`; no renderer filesystem access is required.
 - Only publicly accessible media is supported. Login-only, protected or
   unavailable streams return explicit errors. There is no full-video fallback,
   and the backend does not share login cookies or implement lyrics.
+- Search, video and collection results carry `rawTitle`, `originalTitle`,
+  `translatedTitle` and `artist`. The shared pure parser in
+  `src/common/music-normalize.ts` strips upload noise tags, extracts quoted and
+  parenthesized translated names plus CV or separator-based artists, and fills a
+  missing title side with the other side. `metadataSource` is `auto` when a
+  pattern matched, `fallback` when only the raw title or uploader is known, and
+  `manual` after a user correction. Stored rows keep `rawTitle` and `sourceUrl`
+  for display and the original Bilibili page link.
+- `updateMetadata` saves manual `originalTitle`, `translatedTitle` and `artist`
+  for a library track and marks the row `manual`. Confirm calls may include the
+  same metadata override when saving a preview. Later automatic normalization
+  keeps `manual` titles and artist while refreshing objective fields such as the
+  canonical part URL and raw title, so user corrections are never silently
+  overwritten. Databases created before these columns existed gain them through
+  the additive migration in `src/main/database/music-metadata-migration.ts`.
 
 ## Mortis workspace
 
@@ -90,6 +105,10 @@ player stays visible across workspaces while a queue exists. A Bilibili preview
 uses the same player but leaves the saved queue and history unchanged. Under
 Mortis Settings, select a folder and choose Move or Copy before starting a
 migration. Removing a library track never changes its original import file.
+Track rows, search results and the player show the normalized title first, with
+the preserved raw title as a hoverable and truncated reference that opens the
+Bilibili source; the player, library, playlist, history and discovery views
+offer a metadata editor with the raw title and an accuracy hint.
 
 After building, `npm exec electron -- tests/mortis-window.smoke.cjs` exercises
 workspace routing, sidebar collapse, and the scrollable library at 900×670 and

@@ -15,12 +15,14 @@ import type {
   BilibiliPreviewDTO,
   BilibiliPreviewInput,
   MusicImportResult,
+  BilibiliConfirmInput,
   MusicMigrationMode,
   MusicMigrationProgress,
   MusicMigrationResult,
   MusicRemoveResult,
   MusicStorageDTO
 } from '../../common/music'
+import { normalizeTitlePair } from '../../common/music-normalize'
 import { MusicTrack } from '../database/models/music.model'
 import { AppError } from '../errors'
 import type { OperationGuard } from '../ipc/security'
@@ -367,7 +369,8 @@ export class MusicFiles {
     })
   }
 
-  async confirm(context: MusicContext, previewId: string, playlistId: number): Promise<MusicTrack> {
+  async confirm(context: MusicContext, input: BilibiliConfirmInput): Promise<MusicTrack> {
+    const { previewId, playlistId, metadata } = input
     return this.mutate(context.guard, async () => {
       const preview = this.previews.get(previewId)
       if (
@@ -389,7 +392,18 @@ export class MusicFiles {
         this.library.playlistQueue(userId, playlistId, transaction)
       )
       const { candidate, audio } = preview
-      const { bvid, cid, page, title, artist, album, coverUrl } = candidate
+      const manual = metadata
+        ? manualMetadata(metadata, candidate.originalTitle ?? candidate.title)
+        : null
+      const { bvid, cid, page, artist, album, coverUrl } = candidate
+      // Older preview records may predate standardized metadata; derive safe fallbacks.
+      const rawTitle = candidate.rawTitle ?? candidate.title
+      const originalTitle = candidate.originalTitle ?? candidate.title
+      const translatedTitle = candidate.translatedTitle ?? originalTitle
+      const metadataSource =
+        manual?.metadataSource ??
+        candidate.metadataSource ??
+        (rawTitle === originalTitle ? 'fallback' : 'auto')
       if (!cid || !page) throw new AppError('Video part not found.', 'BILIBILI_NOT_FOUND')
       const sourceUrl = bilibiliSourceUrl(bvid, page)
       const where = { userId, source: 'bilibili' as const, sourceKey: `${bvid}:${cid}` }
@@ -416,7 +430,27 @@ export class MusicFiles {
         }
         const row = await this.library.write(guard, async (transaction) => {
           // A part keeps its CID when the uploader moves it to another page.
-          const details = { title, artist, album, coverUrl, page, sourceUrl }
+          // A manual correction is user-owned; only the objective source fields may refresh.
+          // A correction supplied while confirming replaces any previous manual value.
+          const metadataFields =
+            manual ??
+            (existing?.metadataSource === 'manual'
+              ? {}
+              : {
+                  title: originalTitle,
+                  originalTitle,
+                  translatedTitle,
+                  artist,
+                  metadataSource
+                })
+          const details = {
+            rawTitle,
+            ...metadataFields,
+            album,
+            coverUrl,
+            page,
+            sourceUrl
+          }
           let track: MusicTrack
           if (staged) {
             const values = {
@@ -467,5 +501,26 @@ export class MusicFiles {
     await unlink(path).catch(() => {
       logger.warn('[Music] An unneeded staging file could not be cleaned up.')
     })
+  }
+}
+
+/** Preserves manual values while filling either missing title side with the other. */
+function manualMetadata(
+  metadata: BilibiliConfirmInput['metadata'],
+  fallbackTitle: string
+): {
+  title: string
+  originalTitle: string
+  translatedTitle: string
+  artist: string | null
+  metadataSource: 'manual'
+} | null {
+  if (!metadata) return null
+  const titles = normalizeTitlePair(metadata.originalTitle, metadata.translatedTitle, fallbackTitle)
+  return {
+    title: titles.originalTitle,
+    ...titles,
+    artist: metadata.artist?.trim() || null,
+    metadataSource: 'manual'
   }
 }

@@ -149,7 +149,11 @@ const safeErrorFields = new Set([
   'imageId',
   'rounded',
   'action',
-  'remember'
+  'remember',
+  'originalTitle',
+  'translatedTitle',
+  'artist',
+  'metadata'
 ])
 function boundedValidationErrors(error: z.ZodError): unknown {
   const issues = error.issues.slice(0, 16).map((issue) => ({

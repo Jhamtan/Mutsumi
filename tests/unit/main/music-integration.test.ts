@@ -362,7 +362,11 @@ describe('music backend on isolated SQLite and disk storage', () => {
             page,
             cid: 42,
             title: 'Test audio',
+            rawTitle: 'Test audio',
+            originalTitle: 'Test audio',
+            translatedTitle: 'Test audio',
             artist: 'Artist',
+            metadataSource: 'fallback',
             album: 'Album',
             coverUrl: null,
             durationSeconds: 3,
@@ -390,21 +394,30 @@ describe('music backend on isolated SQLite and disk storage', () => {
     expect((await library.listTracks(account.userId, {})).items).toEqual([])
     const [favorite] = await library.listPlaylists(account.userId, guard)
     const foreign = await library.createPlaylist(other.userId, 'Foreign', guard)
-    await expect(files.confirm(other, preview.previewId, foreign.id)).rejects.toMatchObject({
+    await expect(
+      files.confirm(other, { previewId: preview.previewId, playlistId: foreign.id })
+    ).rejects.toMatchObject({
       code: 'MUSIC_PREVIEW_EXPIRED'
     })
-    await expect(files.confirm(account, preview.previewId, foreign.id)).rejects.toMatchObject({
+    await expect(
+      files.confirm(account, { previewId: preview.previewId, playlistId: foreign.id })
+    ).rejects.toMatchObject({
       code: 'MUSIC_PLAYLIST_NOT_FOUND'
     })
     const cached = download.mock.calls[0][1]
     await writeFile(cached, Buffer.alloc(content.length))
-    await expect(files.confirm(account, preview.previewId, favorite.id)).rejects.toMatchObject({
+    await expect(
+      files.confirm(account, { previewId: preview.previewId, playlistId: favorite.id })
+    ).rejects.toMatchObject({
       code: 'MUSIC_FILE_INVALID'
     })
     expect(await readdir(join(storage.defaultRoot, 'tracks'))).toEqual([])
     expect((await library.listTracks(account.userId, {})).items).toEqual([])
     await writeFile(cached, content)
-    const result = await files.confirm(account, preview.previewId, favorite.id)
+    const result = await files.confirm(account, {
+      previewId: preview.previewId,
+      playlistId: favorite.id
+    })
     expect(result).toMatchObject({
       bvid,
       sourceUrl,
@@ -416,7 +429,9 @@ describe('music backend on isolated SQLite and disk storage', () => {
     expect(
       (await library.listTracks(account.userId, { query: bvid.toLowerCase() })).items
     ).toMatchObject([{ id: result.id }])
-    expect((await files.confirm(account, preview.previewId, favorite.id)).id).toBe(result.id)
+    expect(
+      (await files.confirm(account, { previewId: preview.previewId, playlistId: favorite.id })).id
+    ).toBe(result.id)
     expect(await library.listPlaylists(account.userId, guard)).toMatchObject([
       { id: favorite.id, trackIds: [result.id] }
     ])
@@ -431,7 +446,9 @@ describe('music backend on isolated SQLite and disk storage', () => {
     const streamed = await media.serve(new Request(preview.media.url))
     expect(await streamed.text()).toBe('isolated audio fixture')
     const reordered = await files.preview(account, { bvid, page: 1 })
-    expect(await files.confirm(account, reordered.previewId, favorite.id)).toMatchObject({
+    expect(
+      await files.confirm(account, { previewId: reordered.previewId, playlistId: favorite.id })
+    ).toMatchObject({
       id: result.id,
       page: 1,
       sourceUrl: `https://www.bilibili.com/video/${bvid}?p=1`

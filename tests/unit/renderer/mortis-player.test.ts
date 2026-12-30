@@ -19,7 +19,11 @@ const mediaUrl = (id: number) => `mutsumi-audio://media/${id.toString(16).padSta
 const track = (id: number, overrides: Partial<MusicTrackDTO> = {}): MusicTrackDTO => ({
   id,
   title: `Track ${id}`,
+  rawTitle: null,
+  originalTitle: null,
+  translatedTitle: null,
   artist: 'Artist',
+  metadataSource: null,
   album: null,
   durationSeconds: 100,
   source: 'local',
@@ -42,7 +46,11 @@ const candidate: BilibiliCandidateDTO = {
   cid: 12,
   page: 1,
   title: 'Preview song',
+  rawTitle: 'Preview song',
+  originalTitle: 'Preview song',
+  translatedTitle: 'Preview song',
   artist: 'Uploader',
+  metadataSource: 'fallback',
   album: null,
   durationSeconds: 40,
   coverUrl: null,
@@ -550,5 +558,79 @@ describe('Mortis audio player', () => {
     context.users.logout()
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('displays normalized titles and saves manual metadata for the current track', async () => {
+    mockAudio()
+    mockApi(snapshot(), [
+      track(1, {
+        source: 'bilibili',
+        title: 'Alter Ego',
+        originalTitle: 'Alter Ego',
+        translatedTitle: '顔',
+        rawTitle: 'Ave Mujica - 顔（Alter Ego）(Official Music Video)',
+        artist: 'Ave Mujica',
+        metadataSource: 'auto',
+        sourceUrl: 'https://www.bilibili.com/video/BV1xK4y1a7AG?p=1'
+      }),
+      track(2)
+    ])
+    const updateMetadata = vi.fn(
+      async (input: {
+        trackId: number
+        originalTitle: string
+        translatedTitle: string
+        artist: string | null
+      }) =>
+        success(
+          track(input.trackId, {
+            source: 'bilibili',
+            title: input.originalTitle,
+            originalTitle: input.originalTitle,
+            translatedTitle: input.translatedTitle,
+            rawTitle: 'Ave Mujica - 顔（Alter Ego）(Official Music Video)',
+            artist: input.artist,
+            metadataSource: 'manual'
+          })
+        )
+    )
+    ;(
+      window as unknown as { api: { music: { updateMetadata: typeof updateMetadata } } }
+    ).api.music.updateMetadata = updateMetadata
+    const context = setup()
+    pinia = context.pinia
+    await settle()
+    useI18nStore().locale = 'en'
+    const wrapper = mount(PlayerBar, {
+      global: {
+        plugins: [context.pinia],
+        stubs: {
+          Teleport: true,
+          ElDrawer: {
+            props: ['modelValue'],
+            template: '<div v-if="modelValue" role="dialog"><slot/></div>'
+          }
+        }
+      }
+    })
+    expect(wrapper.get('[data-testid="mortis-player"]').text()).toContain('Alter Ego')
+    expect(wrapper.get('[data-testid="mortis-player"]').text()).toContain('顔')
+    expect(wrapper.get('[data-testid="mortis-player"]').text()).toContain('Ave Mujica')
+    await wrapper.get('[data-testid="mortis-player-edit-metadata"]').trigger('click')
+    expect(wrapper.get('[data-testid="mortis-metadata-dialog"]').text()).toContain(
+      'Automatic recognition may be inaccurate'
+    )
+    await wrapper.get('[data-testid="mortis-metadata-original"]').setValue('Edited Original')
+    await wrapper.get('[data-testid="mortis-metadata-translated"]').setValue('Edited Translation')
+    await wrapper.get('[data-testid="mortis-metadata-artist"]').setValue('Edited Artist')
+    await wrapper.get('[data-testid="mortis-metadata-dialog"]').trigger('submit')
+    await settle()
+    expect(updateMetadata).toHaveBeenCalledExactlyOnceWith({
+      trackId: 1,
+      originalTitle: 'Edited Original',
+      translatedTitle: 'Edited Translation',
+      artist: 'Edited Artist'
+    })
+    expect(context.music.currentTrack?.title).toBe('Edited Original')
   })
 })

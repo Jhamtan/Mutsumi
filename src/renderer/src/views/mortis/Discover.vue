@@ -13,13 +13,16 @@ import type {
   BilibiliCandidateDTO,
   BilibiliPreviewDTO,
   BilibiliResolveInput,
-  BilibiliSearchInput
+  BilibiliSearchInput,
+  MusicMetadataDraft
 } from '@common/music'
+import { normalizeTitlePair } from '@common/music-normalize'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
 import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
 import PlaylistDestination from '@renderer/components/mortis/PlaylistDestination.vue'
 import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
+import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { latestMortisRequest, useMortisContent } from '@renderer/components/mortis/page-state'
 
 const modes = ['search', 'video', 'collection', 'favorite'] as const
@@ -35,17 +38,21 @@ const max = ref<number | ''>('')
 const lookup = shallowRef<Lookup | null>(null)
 const candidates = shallowRef<BilibiliCandidateDTO[]>([])
 const expanded = shallowRef(new Map<string, BilibiliCandidateDTO[]>())
-const visibleCandidates = computed(() => [
-  ...new Map(
-    candidates.value
-      .flatMap((candidate) => expanded.value.get(candidateKey(candidate)) ?? [candidate])
-      .map((item) => [candidateKey(item), item])
-  ).values()
-])
+const visibleCandidates = computed(() =>
+  [
+    ...new Map(
+      candidates.value
+        .flatMap((candidate) => expanded.value.get(candidateKey(candidate)) ?? [candidate])
+        .map((item) => [candidateKey(item), item])
+    ).values()
+  ].map((candidate) => withDraft(candidate, draftFor(candidate)))
+)
 const pagination = ref({ page: 0, hasMore: false })
 const loading = ref(false)
 const lookupError = ref<{ code?: string; append: boolean } | null>(null)
 const destination = ref<{ key: string; previewId: string } | null>(null)
+const drafts = shallowRef(new Map<string, MusicMetadataDraft>())
+const editingKey = ref<string | null>(null)
 const music = useMusicStore()
 const { copy, capture, action, notice, notify, failure, run, clearNotice } = useMortisContent(
   () => {
@@ -71,6 +78,8 @@ function clearLookup() {
   expanded.value = new Map()
   pagination.value = { page: 0, hasMore: false }
   destination.value = null
+  drafts.value = new Map()
+  editingKey.value = null
 }
 
 function setMode(value: Mode) {
@@ -84,6 +93,61 @@ function setMode(value: Mode) {
 /** A list row and a resolved part of the same video must stay distinct entries. */
 function candidateKey(candidate: BilibiliCandidateDTO): string {
   return `${candidate.bvid}:${candidate.page ?? 'video'}`
+}
+
+/** Applies a local correction without touching the upstream response or preview cache. */
+function withDraft(
+  candidate: BilibiliCandidateDTO,
+  draft: MusicMetadataDraft | undefined
+): BilibiliCandidateDTO {
+  if (!draft) return candidate
+  const titles = normalizeTitlePair(
+    draft.originalTitle,
+    draft.translatedTitle,
+    candidate.originalTitle ?? candidate.title
+  )
+  return {
+    ...candidate,
+    title: titles.originalTitle,
+    originalTitle: titles.originalTitle,
+    translatedTitle: titles.translatedTitle,
+    artist: draft.artist,
+    metadataSource: 'manual'
+  }
+}
+
+function effectiveCandidate(candidate: BilibiliCandidateDTO): BilibiliCandidateDTO {
+  return withDraft(candidate, draftFor(candidate))
+}
+
+/** A part inherits the correction made on its video row before part selection. */
+function draftFor(candidate: BilibiliCandidateDTO): MusicMetadataDraft | undefined {
+  return (
+    drafts.value.get(candidateKey(candidate)) ??
+    (candidate.page === null ? undefined : drafts.value.get(`${candidate.bvid}:video`))
+  )
+}
+
+const editingCandidate = computed(() => {
+  const key = editingKey.value
+  if (!key) return null
+  return visibleCandidates.value.find((candidate) => candidateKey(candidate) === key) ?? null
+})
+
+function editCandidate(candidate: BilibiliCandidateDTO) {
+  editingKey.value = candidateKey(candidate)
+}
+
+function saveCandidateMetadata(input: MusicMetadataDraft) {
+  const key = editingKey.value
+  if (!key) return
+  const titles = normalizeTitlePair(input.originalTitle, input.translatedTitle)
+  drafts.value = new Map(drafts.value).set(key, {
+    originalTitle: titles.originalTitle,
+    translatedTitle: titles.translatedTitle,
+    artist: input.artist
+  })
+  editingKey.value = null
 }
 
 function fitsDuration(
@@ -181,7 +245,7 @@ async function load(append: boolean) {
       lookupError.value = { code: response.code, append }
       return
     }
-    const items =
+    const rawItems =
       query.kind === 'search' || (minSeconds === undefined && maxSeconds === undefined)
         ? response.data.items
         : response.data.items.filter(
@@ -190,6 +254,8 @@ async function load(append: boolean) {
               (minSeconds === undefined || durationSeconds >= minSeconds) &&
               (maxSeconds === undefined || durationSeconds <= maxSeconds)
           )
+    // A manual correction survives an explicit refresh of the same lookup entry.
+    const items = rawItems.map((item) => withDraft(item, drafts.value.get(candidateKey(item))))
     const merged = new Map(candidates.value.map((item) => [candidateKey(item), item]))
     for (const item of items) merged.set(candidateKey(item), item)
     candidates.value = [...merged.values()]
@@ -208,7 +274,7 @@ function preview(candidate: BilibiliCandidateDTO) {
     (text) => text.discover.previewError,
     async (operation) => {
       destination.value = null
-      let target = candidate
+      let target = effectiveCandidate(candidate)
       if (candidate.page === null) {
         // List and keyword results identify a video, not a part. Never assume that P1 is intended.
         const response = await operation.call(() =>
@@ -228,14 +294,19 @@ function preview(candidate: BilibiliCandidateDTO) {
           notify('info', (text) => text.discover.noParts)
           return
         }
-        expanded.value = new Map(expanded.value).set(candidateKey(candidate), selected)
+        const videoDraft = drafts.value.get(candidateKey(candidate))
+        const corrected = selected.map((part) => withDraft(part, videoDraft))
+        expanded.value = new Map(expanded.value).set(candidateKey(candidate), corrected)
         if (parts.length > 1) {
           notify('info', (text) => text.discover.choosePart)
           return
         }
-        target = selected[0]
+        target = corrected[0]
       }
-      const result = await music.playPreview(target, operation.isActive)
+      const draft = draftFor(target) ?? draftFor(candidate)
+      const result = draft
+        ? await music.playPreview(target, operation.isActive, draft)
+        : await music.playPreview(target, operation.isActive)
       if (!operation.isActive()) return
       if (result) notify('success', (text) => text.discover.previewReady)
       else failure(undefined, (text) => text.discover.previewError)
@@ -262,6 +333,7 @@ function chooseDestination(candidate: BilibiliCandidateDTO) {
 }
 
 function save(candidate: BilibiliCandidateDTO, playlistId: number) {
+  const draft = draftFor(candidate)
   void run(
     'save',
     (text) => text.discover.saveError,
@@ -277,7 +349,11 @@ function save(candidate: BilibiliCandidateDTO, playlistId: number) {
         return
       }
       const response = await operation.call(() =>
-        window.api.music.confirmBilibili({ previewId: record.previewId, playlistId })
+        window.api.music.confirmBilibili({
+          previewId: record.previewId,
+          playlistId,
+          ...(draft ? { metadata: draft } : {})
+        })
       )
       if (!response) return
       if (!response.success || !response.data) {
@@ -286,7 +362,9 @@ function save(candidate: BilibiliCandidateDTO, playlistId: number) {
       }
       music.rememberTracks([response.data])
       destination.value = null
-      notify('success', (text) => text.discover.saved)
+      if (!draft && response.data.metadataSource === 'manual')
+        notify('info', (text) => text.discover.metadataProtected)
+      else notify('success', (text) => text.discover.saved)
       try {
         await music.refreshPlaylists()
       } catch {
@@ -437,12 +515,24 @@ function openSource(candidate: BilibiliCandidateDTO) {
       </div>
       <ul v-if="visibleCandidates.length" class="app-surface m-0 list-none rounded-2xl p-0">
         <li
+          class="border-0 border-b border-solid border-line bg-surface-muted px-3 py-2 text-xs text-ink-muted sm:px-4"
+          role="note"
+          data-testid="mortis-candidate-metadata-hint"
+        >
+          {{ copy.common.metadataHint }}
+        </li>
+        <li
           v-for="candidate in visibleCandidates"
           :key="candidateKey(candidate)"
           class="space-y-2 border-0 border-b border-solid border-line px-3 py-3 last:border-0 sm:px-4"
         >
           <div class="flex flex-wrap items-center gap-3">
-            <TrackSummary :item="candidate" source="bilibili" class="min-w-45" />
+            <TrackSummary
+              :item="candidate"
+              source="bilibili"
+              class="min-w-45"
+              @open-source="openSource(candidate)"
+            />
             <div class="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -476,6 +566,16 @@ function openSource(candidate: BilibiliCandidateDTO) {
               >
                 {{ copy.common.openSource }}
               </button>
+              <button
+                type="button"
+                data-testid="mortis-candidate-edit"
+                class="locale-button"
+                :aria-label="copy.common.trackAction(copy.common.metadataEdit, candidate.title)"
+                :disabled="Boolean(action)"
+                @click="editCandidate(candidate)"
+              >
+                {{ copy.common.metadataOpen }}
+              </button>
             </div>
           </div>
           <PlaylistDestination
@@ -501,5 +601,10 @@ function openSource(candidate: BilibiliCandidateDTO) {
         {{ copy.common.loadMore }}
       </button>
     </section>
+    <TrackMetadataDialog
+      :track="editingCandidate"
+      @save="saveCandidateMetadata"
+      @close="editingKey = null"
+    />
   </div>
 </template>

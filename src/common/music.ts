@@ -10,15 +10,33 @@ import type { IpcResponse } from './types'
 export const PLAYBACK_MODES = ['sequential', 'repeat-all', 'repeat-one', 'shuffle'] as const
 export type PlaybackMode = (typeof PLAYBACK_MODES)[number]
 
-// Track metadata crosses IPC without a filesystem path; playback uses a separate media lease.
-export interface MusicTrackDTO {
-  id: number
-  title: string
+export const MUSIC_METADATA_SOURCES = ['auto', 'manual', 'fallback'] as const
+export type MusicMetadataSource = (typeof MUSIC_METADATA_SOURCES)[number]
+
+/** User-editable subset of track metadata. */
+export interface MusicMetadataDraft {
+  originalTitle: string
+  translatedTitle: string
   artist: string | null
+}
+
+/** Shared display metadata used by stored tracks, Bilibili candidates and the editor. */
+export interface MusicMetadataFields {
+  title: string
+  rawTitle: string | null
+  originalTitle: string | null
+  translatedTitle: string | null
+  artist: string | null
+  metadataSource: MusicMetadataSource | null
+  sourceUrl: string | null
+}
+
+// Track metadata crosses IPC without a filesystem path; playback uses a separate media lease.
+export interface MusicTrackDTO extends MusicMetadataFields {
+  id: number
   album: string | null
   durationSeconds: number
   source: 'local' | 'bilibili'
-  sourceUrl: string | null
   bvid: string | null
   cid: number | null
   page: number | null
@@ -145,7 +163,11 @@ export interface BilibiliCandidateDTO {
   cid: number | null
   page: number | null
   title: string
+  rawTitle: string
+  originalTitle: string
+  translatedTitle: string
   artist: string | null
+  metadataSource: MusicMetadataSource
   album: string | null
   durationSeconds: number | null
   coverUrl: string | null
@@ -170,6 +192,16 @@ export interface BilibiliPreviewDTO {
   expiresAt: string
 }
 
+export interface MusicMetadataUpdateInput extends MusicMetadataDraft {
+  trackId: number
+}
+
+export interface BilibiliConfirmInput {
+  previewId: string
+  playlistId: number
+  metadata?: MusicMetadataDraft
+}
+
 type Reply<T> = Promise<IpcResponse<T>>
 type Subscription<T> = (listener: (data: T) => void) => () => void
 
@@ -183,6 +215,7 @@ export interface MusicApi {
   onStorageProgress: Subscription<MusicMigrationProgress>
   listTracks: (input?: MusicTrackPageInput) => Reply<MusicPageDTO<MusicTrackDTO>>
   getTracks: (input: { trackIds: number[] }) => Reply<MusicTrackDTO[]>
+  updateMetadata: (input: MusicMetadataUpdateInput) => Reply<MusicTrackDTO>
   removeTracks: (input: { trackIds: number[] }) => Reply<MusicRemoveResult>
   importTracks: (input: { kind: 'files' | 'folder' }) => Reply<MusicImportResult>
   listPlaylists: () => Reply<MusicPlaylistDTO[]>
@@ -200,6 +233,6 @@ export interface MusicApi {
   resolveBilibili: (input: BilibiliResolveInput) => Reply<BilibiliPageDTO>
   searchBilibili: (input: BilibiliSearchInput) => Reply<BilibiliPageDTO>
   previewBilibili: (input: BilibiliPreviewInput) => Reply<BilibiliPreviewDTO>
-  confirmBilibili: (input: { previewId: string; playlistId: number }) => Reply<MusicTrackDTO>
+  confirmBilibili: (input: BilibiliConfirmInput) => Reply<MusicTrackDTO>
   openBilibiliSource: (input: { trackId: number } | BilibiliPreviewInput) => Reply<null>
 }

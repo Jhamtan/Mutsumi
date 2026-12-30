@@ -8,12 +8,13 @@
  * drops it from saved playlists and stops it if it is playing.
  */
 import { computed, onMounted, ref, shallowRef } from 'vue'
-import type { MusicImportResult, MusicTrackDTO } from '@common/music'
+import type { MusicImportResult, MusicMetadataDraft, MusicTrackDTO } from '@common/music'
 import { mortisError } from '@renderer/i18n/mortis-pages'
 import { useMusicStore } from '@renderer/store/music'
 import ContentNotice from '@renderer/components/mortis/ContentNotice.vue'
 import PlaylistDestination from '@renderer/components/mortis/PlaylistDestination.vue'
 import TrackSummary from '@renderer/components/mortis/TrackSummary.vue'
+import TrackMetadataDialog from '@renderer/components/mortis/TrackMetadataDialog.vue'
 import { useMortisContent, useMortisList } from '@renderer/components/mortis/page-state'
 
 const pageSize = 50
@@ -24,10 +25,14 @@ const appliedQuery = ref('')
 const selected = shallowRef(new Set<number>())
 const choosing = ref(false)
 const report = shallowRef<MusicImportResult | null>(null)
+const editingTrack = ref<MusicTrackDTO | null>(null)
+const metadataError = ref<string | null>(null)
 const { capture, copy, action, notice, notify, failure, run, confirm } = useMortisContent(() => {
   list.reset()
   query.value = appliedQuery.value = ''
   report.value = null
+  editingTrack.value = null
+  metadataError.value = null
   clearSelection()
 })
 const list = useMortisList<MusicTrackDTO>(
@@ -233,6 +238,39 @@ function openSource(track: MusicTrackDTO) {
   )
 }
 
+function editMetadata(track: MusicTrackDTO) {
+  metadataError.value = null
+  editingTrack.value = track
+}
+
+function saveMetadata(input: MusicMetadataDraft) {
+  const track = editingTrack.value
+  if (!track) return
+  void run(
+    'metadata',
+    (text) => text.common.metadataSaveError,
+    async (operation) => {
+      const response = await operation.call(() =>
+        window.api.music.updateMetadata({ trackId: track.id, ...input })
+      )
+      if (!operation.isActive() || !response) return
+      if (!response.success || !response.data) {
+        metadataError.value = mortisError(
+          copy.value,
+          response.code,
+          copy.value.common.metadataSaveError
+        )
+        return
+      }
+      const updated = response.data
+      rows.value = rows.value.map((track) => (track.id === updated.id ? updated : track))
+      music.rememberTracks([updated])
+      editingTrack.value = null
+      notify('success', (text) => text.common.metadataSaved)
+    }
+  )
+}
+
 onMounted(() => {
   void load()
 })
@@ -398,7 +436,7 @@ onMounted(() => {
               class="accent-brand"
               @change="select(track.id, $event)"
             />
-            <TrackSummary :item="track" class="min-w-40" />
+            <TrackSummary :item="track" class="min-w-40" @open-source="openSource(track)" />
             <div class="flex items-center gap-2">
               <button
                 type="button"
@@ -419,6 +457,16 @@ onMounted(() => {
               >
                 {{ copy.common.openSource }}
               </button>
+              <button
+                type="button"
+                data-testid="mortis-track-edit"
+                class="locale-button"
+                :aria-label="copy.common.trackAction(copy.common.metadataEdit, track.title)"
+                :disabled="Boolean(action)"
+                @click="editMetadata(track)"
+              >
+                {{ copy.common.metadataOpen }}
+              </button>
             </div>
           </li>
         </ul>
@@ -436,5 +484,12 @@ onMounted(() => {
         {{ copy.common.loadMore }}
       </button>
     </section>
+    <TrackMetadataDialog
+      :track="editingTrack"
+      :busy="action === 'metadata'"
+      :error="metadataError"
+      @save="saveMetadata"
+      @close="editingTrack = null"
+    />
   </div>
 </template>

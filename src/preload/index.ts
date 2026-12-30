@@ -27,6 +27,7 @@ const musicApi: MusicApi = {
   onStorageProgress: (callback) => subscribeMusic('music:storage:progress', callback),
   listTracks: (input) => ipcRenderer.invoke('music:tracks:list', input),
   getTracks: (input) => ipcRenderer.invoke('music:tracks:get', input),
+  updateMetadata: (input) => ipcRenderer.invoke('music:update-metadata', input),
   removeTracks: (input) => ipcRenderer.invoke('music:tracks:remove', input),
   importTracks: (input) => ipcRenderer.invoke('music:tracks:import', input),
   listPlaylists: () => ipcRenderer.invoke('music:playlist:list'),
