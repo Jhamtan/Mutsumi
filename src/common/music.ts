@@ -147,6 +147,57 @@ export interface MusicHistoryDTO {
   lastPlayedAt: string
 }
 
+export const LYRIC_SOURCES = ['lrclib', 'netease', 'qqmusic', 'manual'] as const
+export type LyricSource = (typeof LYRIC_SOURCES)[number]
+
+export const LYRIC_STATUSES = ['matched', 'instrumental', 'not_found', 'error'] as const
+export type LyricStatus = (typeof LYRIC_STATUSES)[number]
+
+/** `auto` lets the engine try the ordered providers; any other value forces one provider. */
+export const LYRIC_SEARCH_SOURCES = ['auto', 'lrclib', 'netease', 'qqmusic'] as const
+export type LyricSearchSource = (typeof LYRIC_SEARCH_SOURCES)[number]
+
+/** Persisted lyric row as seen by the renderer; no local file or cookie values cross IPC. */
+export interface TrackLyricDTO {
+  trackId: number
+  source: LyricSource | null
+  providerTrackId: string | null
+  lrcText: string | null
+  translatedLrcText: string | null
+  status: LyricStatus
+  errorCode: string | null
+  matchedAt: string | null
+  retryAfter: string | null
+  updatedAt: string
+}
+
+/** A cache read plus whether an automatic lookup is already running in the background. */
+export interface LyricRequestResultDTO {
+  lyric: TrackLyricDTO | null
+  searching: boolean
+}
+
+export interface LyricSearchInput {
+  trackId: number
+  source?: LyricSearchSource
+  title?: string
+  artist?: string
+}
+
+/** Explicit lookup outcome. `preserved` means existing lyrics survived a failed request. */
+export interface LyricSearchResultDTO {
+  lyric: TrackLyricDTO | null
+  outcome: LyricStatus
+  errorCode: string | null
+  preserved: boolean
+}
+
+export interface LyricSaveInput {
+  trackId: number
+  lrcText: string
+  translatedLrcText?: string | null
+}
+
 export type BilibiliResolveInput =
   | { kind: 'video'; input: string }
   | { kind: 'collection' | 'favorite'; input: string; ownerId?: number; page?: number }
@@ -230,6 +281,12 @@ export interface MusicApi {
   onPlaybackChanged: Subscription<PlaybackSnapshotDTO>
   listHistory: (input?: MusicPageInput) => Reply<MusicPageDTO<MusicHistoryDTO>>
   clearHistory: () => Reply<null>
+  getLyrics: (input: { trackId: number }) => Reply<TrackLyricDTO | null>
+  requestLyrics: (input: { trackId: number }) => Reply<LyricRequestResultDTO>
+  searchLyrics: (input: LyricSearchInput) => Reply<LyricSearchResultDTO>
+  markLyricsInstrumental: (input: { trackId: number }) => Reply<TrackLyricDTO>
+  saveLyrics: (input: LyricSaveInput) => Reply<TrackLyricDTO>
+  onLyricsChanged: Subscription<TrackLyricDTO>
   resolveBilibili: (input: BilibiliResolveInput) => Reply<BilibiliPageDTO>
   searchBilibili: (input: BilibiliSearchInput) => Reply<BilibiliPageDTO>
   previewBilibili: (input: BilibiliPreviewInput) => Reply<BilibiliPreviewDTO>

@@ -8,7 +8,12 @@
  */
 import { BelongsTo, Column, DataType, ForeignKey, Model, Table } from 'sequelize-typescript'
 import type { CreationOptional, InferAttributes, InferCreationAttributes } from 'sequelize'
-import type { MusicMetadataSource, PlaybackMode } from '../../../common/music'
+import type {
+  LyricSource,
+  LyricStatus,
+  MusicMetadataSource,
+  PlaybackMode
+} from '../../../common/music'
 import { User } from './user.model'
 import { bilibiliSourceUrl } from '../../music/bilibili-input'
 
@@ -267,11 +272,76 @@ export class MusicStorageSetting extends Model<
   declare root: string
 }
 
+/**
+ * One cached lyric row per user and track.
+ *
+ * Failed lookups are persisted with `retryAfter` so repeated playback does not hammer
+ * upstream providers, and a manual row is the user's override: automatic lookups must
+ * never replace it. The unique key doubles as the cache lookup index.
+ */
+@Table({
+  tableName: 'music_lyrics',
+  underscored: true,
+  indexes: [{ unique: true, fields: ['user_id', 'track_id'] }, { fields: ['track_id'] }]
+})
+export class MusicTrackLyric extends Model<
+  InferAttributes<MusicTrackLyric>,
+  InferCreationAttributes<MusicTrackLyric>
+> {
+  @Column({ type: DataType.INTEGER, primaryKey: true, autoIncrement: true })
+  declare id: CreationOptional<number>
+
+  @ForeignKey(() => User)
+  @Column({ type: DataType.INTEGER, allowNull: false })
+  declare userId: number
+
+  @ForeignKey(() => MusicTrack)
+  @Column({ type: DataType.INTEGER, allowNull: false })
+  declare trackId: number
+
+  @Column({ type: DataType.ENUM('lrclib', 'netease', 'qqmusic', 'manual') })
+  declare source: LyricSource | null
+
+  @Column(DataType.STRING)
+  declare providerTrackId: string | null
+
+  @Column(DataType.TEXT)
+  declare lrcText: string | null
+
+  @Column(DataType.TEXT)
+  declare translatedLrcText: string | null
+
+  @Column({
+    type: DataType.ENUM('matched', 'instrumental', 'not_found', 'error'),
+    allowNull: false
+  })
+  declare status: LyricStatus
+
+  @Column(DataType.STRING)
+  declare errorCode: string | null
+
+  @Column(DataType.DATE)
+  declare matchedAt: Date | null
+
+  @Column(DataType.DATE)
+  declare retryAfter: Date | null
+
+  @BelongsTo(() => User, { onDelete: 'CASCADE' })
+  declare user?: User
+
+  @BelongsTo(() => MusicTrack, { onDelete: 'CASCADE' })
+  declare track?: MusicTrack
+
+  declare createdAt: CreationOptional<Date>
+  declare updatedAt: CreationOptional<Date>
+}
+
 export const musicModels = [
   MusicTrack,
   MusicPlaylist,
   MusicPlaylistTrack,
   MusicPlayHistory,
   MusicPlaybackState,
-  MusicStorageSetting
+  MusicStorageSetting,
+  MusicTrackLyric
 ]

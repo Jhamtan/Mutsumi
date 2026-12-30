@@ -48,7 +48,13 @@ const api = {
   removeFromPlaylist: vi.fn<MusicApi['removeFromPlaylist']>(),
   deletePlaylist: vi.fn<MusicApi['deletePlaylist']>(),
   listHistory: vi.fn<MusicApi['listHistory']>(),
-  clearHistory: vi.fn<MusicApi['clearHistory']>()
+  clearHistory: vi.fn<MusicApi['clearHistory']>(),
+  getLyrics: vi.fn<MusicApi['getLyrics']>(),
+  requestLyrics: vi.fn<MusicApi['requestLyrics']>(),
+  searchLyrics: vi.fn<MusicApi['searchLyrics']>(),
+  markLyricsInstrumental: vi.fn<MusicApi['markLyricsInstrumental']>(),
+  saveLyrics: vi.fn<MusicApi['saveLyrics']>(),
+  onLyricsChanged: vi.fn<MusicApi['onLyricsChanged']>()
 }
 
 const date = '2026-03-05T10:00:00.000Z'

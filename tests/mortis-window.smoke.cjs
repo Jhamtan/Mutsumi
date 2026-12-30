@@ -80,6 +80,23 @@ const replies = {
     { id: 2, kind: 'custom', name: 'Quiet Hours', trackIds: [2, 3] }
   ],
   'music:tracks:list': { items: tracks, nextOffset: null },
+  'music:lyrics:get': null,
+  'music:lyrics:request': {
+    lyric: {
+      trackId: 1,
+      source: 'lrclib',
+      providerTrackId: '42',
+      lrcText:
+        '[00:00.00]First smoke line\n[01:20.00]Second smoke line\n[01:30.00]Third smoke line',
+      translatedLrcText: '[01:20.00]Second translated line',
+      status: 'matched',
+      errorCode: null,
+      matchedAt: '2026-12-01T12:00:00Z',
+      retryAfter: null,
+      updatedAt: '2026-12-01T12:00:00Z'
+    },
+    searching: false
+  },
   'music:bilibili:search': {
     page: 1,
     hasMore: false,
@@ -249,6 +266,32 @@ async function run() {
     window,
     '!!document.querySelector("main")?.innerText.includes("Quiet Hours 30") && !!document.querySelector(\'[data-testid="workspace-player"]\')?.innerText.includes("Evening Lines")',
     'library and player'
+  )
+  await window.webContents.executeJavaScript(
+    'document.querySelector(\'[data-testid="mortis-player-lyrics"]\').click()'
+  )
+  await waitFor(
+    window,
+    '!!document.querySelector(\'[data-testid="mortis-lyrics-panel"]\')',
+    'lyrics drawer'
+  )
+  await waitFor(
+    window,
+    '!!document.querySelector(\'[data-testid="mortis-lyrics-synced"]\')?.innerText.includes("Second translated line")',
+    'synced lyrics with translation'
+  )
+  await waitFor(
+    window,
+    '!!document.querySelector(\'[data-testid="mortis-lyrics-synced"] [aria-current="true"]\')?.innerText.includes("Second smoke line")',
+    'active lyric line at the saved position'
+  )
+  await window.webContents.executeJavaScript(
+    'document.querySelector(\'[data-testid="mortis-lyrics-close"]\').click()'
+  )
+  await waitFor(
+    window,
+    'document.querySelector(\'[data-testid="mortis-player-lyrics"]\')?.getAttribute("aria-expanded") === "false"',
+    'lyrics drawer closed'
   )
   const defaultLayout = await layout(window, 900, 670, output)
   await window.webContents.executeJavaScript(

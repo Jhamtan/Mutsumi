@@ -81,7 +81,7 @@ Use one `HTMLAudioElement`; no renderer filesystem access is required.
   a fresh preview updates the canonical part URL used by `openBilibiliSource`.
 - Only publicly accessible media is supported. Login-only, protected or
   unavailable streams return explicit errors. There is no full-video fallback,
-  and the backend does not share login cookies or implement lyrics.
+  and the backend does not share login cookies.
 - Search, video and collection results carry `rawTitle`, `originalTitle`,
   `translatedTitle` and `artist`. The shared pure parser in
   `src/common/music-normalize.ts` strips upload noise tags, extracts quoted and
@@ -98,6 +98,44 @@ Use one `HTMLAudioElement`; no renderer filesystem access is required.
   overwritten. Databases created before these columns existed gain them through
   the additive migration in `src/main/database/music-metadata-migration.ts`.
 
+## Online lyrics
+
+- Lyrics are cached in the `music_lyrics` table, one row per user and track. The
+  new table is created by the existing `sequelize.sync()` on startup; no lyric
+  files are written into the managed music root, so storage migration and
+  cleanup stay untouched. Removing a track deletes its cached lyric row in the
+  same transaction.
+- A row stores `source` (`lrclib`, `netease`, `qqmusic` or `manual`),
+  `providerTrackId`, `lrcText`, optional `translatedLrcText`, `status`
+  (`matched`, `instrumental`, `not_found` or `error`), `errorCode`, `matchedAt`,
+  `retryAfter` and timestamps. Manual saves and manual instrumental marks use
+  `source: 'manual'`.
+- `getLyrics({ trackId })` is a pure SQLite cache read and never uses the
+  network. `requestLyrics({ trackId })` returns the cached row immediately plus
+  `searching: true` when the main process scheduled a background lookup, then
+  pushes the updated row through `onLyricsChanged`. Audio playback and the
+  request IPC are not blocked by the lookup. Only the requesting window receives
+  the event, and only while its captured session is active.
+- Automatic lookups try `lrclib`, then `netease`, then `qqmusic` only when the
+  previous provider had no result or failed. Search terms prefer the normalized
+  `originalTitle` + `artist`, then `translatedTitle`, then `rawTitle`. LRCLIB
+  `instrumental` results stop the chain and are cached as `instrumental`.
+  Explicit searches (`searchLyrics`) always go to the network, can force one
+  provider and can override the title and artist; failed explicit searches keep
+  existing usable lyrics and report `preserved: true`.
+- Cached `matched`, `instrumental` and `manual` rows never trigger automatic
+  lookups. `not_found` rows retry after a 30-minute cooldown and `error` rows
+  after a 2-minute cooldown; playback during the cooldown only reads the cache.
+  Automatic lookups never overwrite a `manual` row or a row changed while the
+  lookup was in flight. An explicit user save or search is the only path that
+  replaces a manual row.
+- Use `markLyricsInstrumental({ trackId })` to show "instrumental, no lyrics",
+  and `saveLyrics({ trackId, lrcText, translatedLrcText? })` for pasted or
+  imported LRC text. Both write a manual row. IPC errors use `LYRIC_*` codes
+  (for example `LYRIC_TIMEOUT`, `LYRIC_RATE_LIMITED`, `LYRIC_PARSE_FAILED`,
+  `LYRIC_UNAVAILABLE`); providers never forward upstream response text to the
+  renderer.
+
 ## Mortis workspace
 
 Open **Switch to Mortis** on Home or switch workspaces in Settings. The bottom
@@ -112,9 +150,10 @@ offer a metadata editor with the raw title and an accuracy hint.
 
 After building, `npm exec electron -- tests/mortis-window.smoke.cjs` exercises
 workspace routing, sidebar collapse, and the scrollable library at 900×670 and
-1920×1080. Set `MORTIS_SMOKE_OUTPUT` to an empty directory to capture discovery
-and both library viewports. The fixture supplies synthetic track data without making
-network requests.
+1920×1080, plus opening the lyrics drawer and checking synchronized line
+highlighting. Set `MORTIS_SMOKE_OUTPUT` to an empty directory to capture discovery
+and both library viewports. The fixture supplies synthetic track and lyric data
+without making network requests.
 
 ## Verification
 
@@ -124,3 +163,30 @@ mocked upstream HTTP responses. After `npm run build`, run
 `npm exec electron -- tests/music-playback.smoke.cjs` on a desktop session (with
 `ELECTRON_RUN_AS_NODE` unset) to exercise the bundled preload, audio element and
 seek behavior in Electron.
+
+### Online lyrics manual verification
+
+1. Import a saved track, open Mortis and play it. Confirm audio starts before the
+   lyrics drawer shows any result; the panel reads the SQLite cache first and the
+   main process fetches online lyrics in the background.
+2. Open the lyrics button in the player bar. Confirm a matched track shows its
+   source badge, highlights the current line while playing, and seeks when a
+   line is clicked. Play a track with a translation and confirm both lines show.
+3. With the network blocked, confirm a new track shows the loading state and
+   then either the cached failure or a timeout message; audio keeps playing.
+   Restore the network, use "Find different lyrics" with a forced source, and
+   confirm a successful result replaces the cached row.
+4. Mark a track as instrumental and restart the app; confirm the panel still
+   shows "Instrumental track, no lyrics." and no provider request is made while
+   it remains cached.
+5. Paste or import an `.lrc` file, save, and confirm playback follows the new
+   timeline. Trigger a background lookup for the same track and confirm the
+   manual row is kept. Switch to another source explicitly and confirm the user
+   action may replace it, or reports that the old lyrics were preserved when the
+   lookup fails.
+6. Remove a track from the library and confirm no lyric row remains for it in
+   SQLite (`SELECT COUNT(*) FROM music_lyrics WHERE track_id = ?`). Confirm no
+   lyric file was written under the managed music root.
+7. Check logs for `[Lyrics]` failures: they should contain only provider, track
+   id and stable `LYRIC_*` or `MUSIC_*` codes, never lyric text or raw upstream
+   responses.

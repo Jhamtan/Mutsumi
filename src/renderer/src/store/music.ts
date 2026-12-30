@@ -15,6 +15,10 @@ import { normalizeTitlePair } from '@common/music-normalize'
 import type {
   BilibiliCandidateDTO,
   BilibiliPreviewDTO,
+  LyricRequestResultDTO,
+  LyricSaveInput,
+  LyricSearchInput,
+  LyricSearchSource,
   MusicApi,
   MusicMetadataDraft,
   MusicMetadataUpdateInput,
@@ -22,7 +26,8 @@ import type {
   MusicTrackDTO,
   PlaybackControlInput,
   PlaybackSnapshotDTO,
-  PlaybackStateDTO
+  PlaybackStateDTO,
+  TrackLyricDTO
 } from '@common/music'
 import { useUserStore } from './user'
 import type { RendererSessionSnapshot } from './user'
@@ -54,6 +59,7 @@ type Session = {
   pending: number
   requestedTracks: Set<number>
   unsubscribe?: () => void
+  unsubscribeLyrics?: () => void
 }
 
 type Attachment = {
@@ -114,6 +120,13 @@ export const useMusicStore = defineStore('music', () => {
   const measuredDuration = ref(0)
   const timelineDraft = ref<number | null>(null)
   const volume = ref(1)
+  const lyrics = shallowRef<TrackLyricDTO | null>(null)
+  const lyricTrackId = ref<number | null>(null)
+  const lyricLoading = ref(false)
+  const lyricSearching = ref(false)
+  const lyricPending = ref(false)
+  const lyricError = ref<string | null>(null)
+  const lyricSearchPreserved = ref(false)
 
   // `enabled` follows the mounted shell, `epoch` marks a session lifetime, and `intent`
   // marks the newest user command. Comparing all three keeps a late reply from an older
@@ -134,6 +147,8 @@ export const useMusicStore = defineStore('music', () => {
   let seekTimer: ReturnType<typeof setTimeout> | undefined
   let volumeTimer: ReturnType<typeof setTimeout> | undefined
   let previewTimer: ReturnType<typeof setTimeout> | undefined
+  let lyricVersion = 0
+  let lyricPendingToken = 0
 
   const state = computed(() => playback.value?.state ?? EMPTY)
   const hasQueue = computed(() => state.value.queueTrackIds.length > 0)
@@ -578,6 +593,280 @@ export const useMusicStore = defineStore('music', () => {
     })
   }
 
+  /** Drops every lyric view and invalidates in-flight reads, replies and events. */
+  function resetLyrics(): void {
+    lyricVersion++
+    lyricPendingToken++
+    lyrics.value = null
+    lyricTrackId.value = null
+    lyricLoading.value = false
+    lyricSearching.value = false
+    lyricPending.value = false
+    lyricError.value = null
+    lyricSearchPreserved.value = false
+  }
+
+  function lyricLoadCurrent(scope: Session, trackId: number, version: number): boolean {
+    return (
+      isLive(scope) &&
+      lyricVersion === version &&
+      state.value.trackId === trackId &&
+      lyricTrackId.value === trackId
+    )
+  }
+
+  function applyRequestedLyric(trackId: number, result: LyricRequestResultDTO): void {
+    if (result.lyric && result.lyric.trackId === trackId) {
+      lyrics.value = result.lyric
+      lyricTrackId.value = result.lyric.trackId
+    }
+    const row = lyrics.value
+    // A terminal row pushed by the main process must not be flipped back to searching.
+    const settled =
+      row?.status === 'matched' ||
+      row?.status === 'instrumental' ||
+      isFutureRetry(row?.retryAfter ?? null)
+    lyricSearching.value = result.searching && !settled
+  }
+
+  function isFutureRetry(value: string | null): boolean {
+    if (!value) return false
+    const time = Date.parse(value)
+    return Number.isFinite(time) && time > Date.now()
+  }
+
+  /**
+   * Reads the cached lyric first so text paints before the background request round-trip.
+   * `reset` is used for track changes: old lyrics must disappear before the new title is shown.
+   */
+  async function loadLyrics(scope: Session, trackId: number | null, reset: boolean): Promise<void> {
+    const version = ++lyricVersion
+    if (reset) {
+      lyrics.value = null
+      lyricPendingToken++
+      lyricPending.value = false
+    }
+    lyricTrackId.value = trackId
+    lyricError.value = null
+    lyricSearching.value = false
+    lyricSearchPreserved.value = false
+    if (trackId === null) {
+      lyricLoading.value = false
+      return
+    }
+    lyricLoading.value = true
+    const current = (): boolean => lyricLoadCurrent(scope, trackId, version)
+    let cacheError: string | null = null
+    try {
+      if (typeof scope.api.getLyrics === 'function') {
+        const cached = await scope.api.getLyrics({ trackId }).catch(() => undefined)
+        if (!current()) return
+        if (cached?.success && cached.data && cached.data.trackId === trackId) {
+          lyrics.value = cached.data
+        } else if (!cached?.success) {
+          cacheError = cached?.code ?? 'MUSIC_REQUEST_FAILED'
+        }
+      }
+      if (typeof scope.api.requestLyrics === 'function') {
+        const requested = await scope.api.requestLyrics({ trackId }).catch(() => undefined)
+        if (!current()) return
+        if (requested?.success && requested.data) {
+          applyRequestedLyric(trackId, requested.data)
+        } else if (!lyrics.value) {
+          lyricError.value = requested?.code ?? cacheError ?? 'MUSIC_REQUEST_FAILED'
+        }
+      } else if (!lyrics.value && cacheError) {
+        lyricError.value = cacheError
+      }
+    } finally {
+      if (current()) lyricLoading.value = false
+    }
+  }
+
+  function acceptLyric(scope: Session, value: TrackLyricDTO): void {
+    if (!isLive(scope) || value.trackId !== state.value.trackId) return
+    lyrics.value = value
+    lyricTrackId.value = value.trackId
+    if (
+      value.status === 'matched' ||
+      value.status === 'instrumental' ||
+      isFutureRetry(value.retryAfter)
+    ) {
+      lyricSearching.value = false
+    }
+    if (value.status === 'matched' || value.status === 'instrumental') {
+      lyricError.value = null
+      lyricSearchPreserved.value = false
+    }
+  }
+
+  function beginLyricOperation(trackId: number): number | null {
+    if (
+      preview.value ||
+      previewPending.value ||
+      lyricPending.value ||
+      state.value.trackId !== trackId
+    )
+      return null
+    // A newer explicit operation supersedes any in-flight cache/request round-trip.
+    lyricVersion++
+    lyricLoading.value = false
+    // A forced lookup supersedes the background job, so its spinner must stop here too.
+    lyricSearching.value = false
+    const token = ++lyricPendingToken
+    lyricPending.value = true
+    lyricError.value = null
+    lyricSearchPreserved.value = false
+    return token
+  }
+
+  function lyricOperationCurrent(scope: Session, trackId: number, token: number): boolean {
+    return isLive(scope) && state.value.trackId === trackId && lyricPendingToken === token
+  }
+
+  function isUsableLyric(value: TrackLyricDTO | null): boolean {
+    return (
+      value !== null &&
+      (value.source === 'manual' || value.status === 'matched' || value.status === 'instrumental')
+    )
+  }
+
+  /** Re-reads the cache and asks the main process to retry automatic lyrics for the current track. */
+  async function refreshLyrics(): Promise<boolean> {
+    const scope = activeSession()
+    const trackId = state.value.trackId
+    if (!scope || trackId === null || lyricPending.value) return false
+    await loadLyrics(scope, trackId, false)
+    return true
+  }
+
+  async function searchLyrics(input: {
+    source?: LyricSearchSource
+    title?: string
+    artist?: string
+  }): Promise<boolean> {
+    const scope = activeSession()
+    const trackId = state.value.trackId
+    if (
+      !scope ||
+      trackId === null ||
+      preview.value ||
+      previewPending.value ||
+      lyricPending.value ||
+      typeof scope.api.searchLyrics !== 'function'
+    )
+      return false
+    const token = beginLyricOperation(trackId)
+    if (token === null) return false
+    try {
+      const payload: LyricSearchInput = { trackId }
+      if (input.source) payload.source = input.source
+      const title = input.title?.trim()
+      if (title) payload.title = title
+      const artist = input.artist?.trim()
+      if (artist) payload.artist = artist
+      const result = await scope.api.searchLyrics(payload).catch(() => undefined)
+      if (!lyricOperationCurrent(scope, trackId, token)) return false
+      if (!result?.success || !result.data) {
+        lyricError.value = result?.code ?? 'MUSIC_REQUEST_FAILED'
+        // A transport failure never clears existing lyrics, so tell the panel they survived.
+        lyricSearchPreserved.value = isUsableLyric(lyrics.value)
+        return false
+      }
+      const data = result.data
+      if (data.lyric) {
+        lyrics.value = data.lyric
+        lyricTrackId.value = data.lyric.trackId
+      } else if (!data.preserved) {
+        lyrics.value = null
+      }
+      lyricSearching.value = false
+      // A preserved failure still tells the user the new lookup failed and kept old lyrics.
+      lyricSearchPreserved.value = data.preserved
+      lyricError.value =
+        data.outcome === 'error' ? (data.errorCode ?? 'MUSIC_REQUEST_FAILED') : null
+      return true
+    } finally {
+      if (lyricPendingToken === token && isLive(scope)) lyricPending.value = false
+    }
+  }
+
+  async function saveLyrics(input: {
+    lrcText: string
+    translatedLrcText?: string | null
+  }): Promise<boolean> {
+    const scope = activeSession()
+    const trackId = state.value.trackId
+    if (
+      !scope ||
+      trackId === null ||
+      preview.value ||
+      previewPending.value ||
+      lyricPending.value ||
+      typeof scope.api.saveLyrics !== 'function'
+    )
+      return false
+    const lrcText = input.lrcText.trim()
+    if (!lrcText) {
+      lyricError.value = 'MUSIC_LYRIC_INVALID'
+      return false
+    }
+    const token = beginLyricOperation(trackId)
+    if (token === null) return false
+    try {
+      const payload: LyricSaveInput = { trackId, lrcText }
+      if (input.translatedLrcText !== undefined) {
+        payload.translatedLrcText = input.translatedLrcText?.trim() || null
+      }
+      const result = await scope.api.saveLyrics(payload).catch(() => undefined)
+      if (!lyricOperationCurrent(scope, trackId, token)) return false
+      if (!result?.success || !result.data) {
+        lyricError.value = result?.code ?? 'MUSIC_REQUEST_FAILED'
+        return false
+      }
+      lyrics.value = result.data
+      lyricTrackId.value = result.data.trackId
+      lyricSearching.value = false
+      lyricError.value = null
+      lyricSearchPreserved.value = false
+      return true
+    } finally {
+      if (lyricPendingToken === token && isLive(scope)) lyricPending.value = false
+    }
+  }
+
+  async function markLyricsInstrumental(): Promise<boolean> {
+    const scope = activeSession()
+    const trackId = state.value.trackId
+    if (
+      !scope ||
+      trackId === null ||
+      preview.value ||
+      previewPending.value ||
+      lyricPending.value ||
+      typeof scope.api.markLyricsInstrumental !== 'function'
+    )
+      return false
+    const token = beginLyricOperation(trackId)
+    if (token === null) return false
+    try {
+      const result = await scope.api.markLyricsInstrumental({ trackId }).catch(() => undefined)
+      if (!lyricOperationCurrent(scope, trackId, token)) return false
+      if (!result?.success || !result.data) {
+        lyricError.value = result?.code ?? 'MUSIC_REQUEST_FAILED'
+        return false
+      }
+      lyrics.value = result.data
+      lyricTrackId.value = result.data.trackId
+      lyricSearching.value = false
+      lyricError.value = null
+      lyricSearchPreserved.value = false
+      return true
+    } finally {
+      if (lyricPendingToken === token && isLive(scope)) lyricPending.value = false
+    }
+  }
+
   function startSession(): void {
     const identity = users.captureSession()
     const api = typeof window === 'undefined' ? undefined : window.api?.music
@@ -604,6 +893,10 @@ export const useMusicStore = defineStore('music', () => {
       const playingLibrary = attachment?.kind === 'library' && attachment.wantsPlay
       accept(scope, value, true, playingLibrary, true)
     })
+    scope.unsubscribeLyrics =
+      typeof api.onLyricsChanged === 'function'
+        ? api.onLyricsChanged((value) => acceptLyric(scope, value))
+        : undefined
     void refreshPlayback()
     void refreshPlaylists()
   }
@@ -614,6 +907,7 @@ export const useMusicStore = defineStore('music', () => {
     epoch++
     intent++
     old?.unsubscribe?.()
+    old?.unsubscribeLyrics?.()
     clearTimeout(previewTimer)
     clearTimeout(volumeTimer)
     previewTimer = undefined
@@ -630,6 +924,7 @@ export const useMusicStore = defineStore('music', () => {
     playbackError.value = null
     volume.value = 1
     clock.value = 0
+    resetLyrics()
   }
 
   function connect(): void {
@@ -664,6 +959,19 @@ export const useMusicStore = defineStore('music', () => {
       queueMicrotask(() => {
         if (version === epoch) startSession()
       })
+    },
+    { flush: 'sync' }
+  )
+  // The panel is bound to the persisted library track, so a preview never changes these rows.
+  watch(
+    () => state.value.trackId,
+    (trackId) => {
+      const scope = activeSession()
+      if (!scope) {
+        if (!session) resetLyrics()
+        return
+      }
+      void loadLyrics(scope, trackId, true)
     },
     { flush: 'sync' }
   )
@@ -1034,6 +1342,13 @@ export const useMusicStore = defineStore('music', () => {
     positionSeconds,
     volume,
     error,
+    lyrics,
+    lyricTrackId,
+    lyricLoading,
+    lyricSearching,
+    lyricPending,
+    lyricError,
+    lyricSearchPreserved,
     connect,
     disconnect,
     refreshPlaylists,
@@ -1052,6 +1367,10 @@ export const useMusicStore = defineStore('music', () => {
     toggleMute,
     toggleFavorite,
     openSource,
-    updateMetadata
+    updateMetadata,
+    refreshLyrics,
+    searchLyrics,
+    saveLyrics,
+    markLyricsInstrumental
   }
 })

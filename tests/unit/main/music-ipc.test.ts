@@ -24,7 +24,12 @@ const mocks = vi.hoisted(() => ({
   requireTrack: vi.fn(),
   control: vi.fn(),
   search: vi.fn(),
-  importLocal: vi.fn()
+  importLocal: vi.fn(),
+  getLyrics: vi.fn(),
+  requestLyrics: vi.fn(),
+  searchLyrics: vi.fn(),
+  markLyricsInstrumental: vi.fn(),
+  saveLyrics: vi.fn()
 }))
 vi.mock(import('node:fs/promises'), async (importOriginal) => {
   const original = await importOriginal()
@@ -60,7 +65,14 @@ describe('music IPC boundary and preload', () => {
         requireTrack: mocks.requireTrack
       },
       playback: { control: mocks.control },
-      bilibili: { search: mocks.search }
+      bilibili: { search: mocks.search },
+      lyrics: {
+        read: mocks.getLyrics,
+        request: mocks.requestLyrics,
+        search: mocks.searchLyrics,
+        markInstrumental: mocks.markLyricsInstrumental,
+        save: mocks.saveLyrics
+      }
     } as unknown as MusicModule)
   })
 
@@ -301,5 +313,145 @@ describe('music IPC boundary and preload', () => {
       translatedTitle: '顔',
       artist: 'Ave Mujica'
     })
+  })
+
+  it('validates lyric channels and publishes changes only for committed, authorized updates', async () => {
+    mocks.getLyrics.mockReset()
+    mocks.requestLyrics.mockReset()
+    mocks.searchLyrics.mockReset()
+    mocks.saveLyrics.mockReset()
+    mocks.markLyricsInstrumental.mockReset()
+    const { event, sender } = createIpcEvent()
+    const send = vi.fn()
+    Object.assign(sender, { send })
+    const dto = {
+      trackId: 4,
+      source: 'manual',
+      providerTrackId: null,
+      lrcText: '[00:01.00]Line',
+      translatedLrcText: null,
+      status: 'matched',
+      errorCode: null,
+      matchedAt: '2026-01-01T00:00:00.000Z',
+      retryAfter: null,
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    await expect(call('lyrics:get', event, { trackId: 4 })).resolves.toMatchObject({
+      success: false,
+      code: 'AUTH_REQUIRED'
+    })
+    setSession(event, 21)
+    mocks.getLyrics.mockResolvedValue(dto)
+    await expect(call('lyrics:get', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true,
+      data: dto
+    })
+    expect(mocks.getLyrics).toHaveBeenCalledWith(21, 4)
+    await expect(call('lyrics:get', event, { trackId: 4, userId: 1 })).resolves.toMatchObject({
+      success: false,
+      code: 'INVALID_INPUT'
+    })
+    await expect(call('lyrics:search', event, { trackId: 4, title: '   ' })).resolves.toMatchObject(
+      { success: false, code: 'INVALID_INPUT' }
+    )
+    expect(mocks.searchLyrics).not.toHaveBeenCalled()
+
+    mocks.requestLyrics.mockImplementation(async (_userId, _trackId, _guard, notify) => {
+      notify?.(dto)
+      return { lyric: dto, searching: true }
+    })
+    await expect(call('lyrics:request', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true,
+      data: { lyric: dto, searching: true }
+    })
+    expect(send).toHaveBeenCalledWith('music:lyrics:changed', dto)
+
+    send.mockClear()
+    mocks.searchLyrics.mockResolvedValueOnce({
+      lyric: dto,
+      outcome: 'matched',
+      errorCode: null,
+      preserved: false
+    })
+    await expect(
+      call('lyrics:search', event, {
+        trackId: 4,
+        source: 'qqmusic',
+        title: '  Custom  ',
+        artist: '  Singer  '
+      })
+    ).resolves.toMatchObject({ success: true, data: { preserved: false } })
+    expect(mocks.searchLyrics).toHaveBeenCalledWith(
+      21,
+      { trackId: 4, source: 'qqmusic', title: 'Custom', artist: 'Singer' },
+      expect.any(Function)
+    )
+    expect(send).toHaveBeenCalledWith('music:lyrics:changed', dto)
+    send.mockClear()
+    mocks.searchLyrics.mockResolvedValueOnce({
+      lyric: dto,
+      outcome: 'error',
+      errorCode: 'LYRIC_TIMEOUT',
+      preserved: true
+    })
+    await expect(call('lyrics:search', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true,
+      data: { preserved: true }
+    })
+    expect(send).not.toHaveBeenCalled()
+
+    send.mockClear()
+    mocks.saveLyrics.mockResolvedValue(dto)
+    await expect(
+      call('lyrics:save', event, { trackId: 4, lrcText: '[00:01.00]Line', translatedLrcText: null })
+    ).resolves.toMatchObject({ success: true, data: dto })
+    expect(mocks.saveLyrics).toHaveBeenCalledWith(
+      21,
+      { trackId: 4, lrcText: '[00:01.00]Line', translatedLrcText: null },
+      expect.any(Function)
+    )
+    expect(send).toHaveBeenCalledWith('music:lyrics:changed', dto)
+    await expect(
+      call('lyrics:save', event, { trackId: 4, lrcText: '', translatedLrcText: null })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    await expect(
+      call('lyrics:save', event, { trackId: 4, lrcText: 'Line', providerTrackId: 'x' })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    send.mockClear()
+    mocks.markLyricsInstrumental.mockResolvedValue({
+      ...dto,
+      status: 'instrumental',
+      lrcText: null
+    })
+    await expect(call('lyrics:instrumental', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true
+    })
+    expect(mocks.markLyricsInstrumental).toHaveBeenCalledWith(21, 4, expect.any(Function))
+    expect(send).toHaveBeenCalledWith(
+      'music:lyrics:changed',
+      expect.objectContaining({ status: 'instrumental' })
+    )
+  })
+
+  it('rate limits explicit lyric searches per window', async () => {
+    mocks.searchLyrics.mockReset()
+    const { event } = createIpcEvent()
+    setSession(event, 22)
+    mocks.searchLyrics.mockResolvedValue({
+      lyric: null,
+      outcome: 'not_found',
+      errorCode: null,
+      preserved: false
+    })
+    for (let attempt = 0; attempt < 10; attempt++) {
+      await expect(call('lyrics:search', event, { trackId: 4 })).resolves.toMatchObject({
+        success: true
+      })
+    }
+    await expect(call('lyrics:search', event, { trackId: 4 })).resolves.toMatchObject({
+      success: false,
+      code: 'RATE_LIMITED'
+    })
+    expect(mocks.searchLyrics).toHaveBeenCalledTimes(10)
   })
 })

@@ -7,22 +7,23 @@
  * delegated to the store, which owns the audio element. A preview card replaces the saved
  * track without changing the persisted queue or history.
  */
-import { computed, ref, watch } from 'vue'
 import type { MusicMetadataDraft, MusicTrackDTO } from '@common/music'
 import { displayMusicTitle, secondaryMusicTitle } from '@common/music-normalize'
 import { mortisPlayerMessages } from '@renderer/i18n/mortis-player'
+import { mortisLyricsMessages } from '@renderer/i18n/mortis-lyrics'
 import { mortisPages } from '@renderer/i18n/mortis-pages'
 import { useI18nStore } from '@renderer/i18n'
 import { useMusicStore } from '@renderer/store/music'
 import { useUserStore } from '@renderer/store/user'
-import TrackMetadataDialog from './TrackMetadataDialog.vue'
 
 const music = useMusicStore()
 const i18n = useI18nStore()
 const users = useUserStore()
 const copy = computed(() => mortisPlayerMessages[i18n.locale])
+const lyricsCopy = computed(() => mortisLyricsMessages[i18n.locale])
 const pageCopy = computed(() => mortisPages[i18n.locale].common)
 const queueOpen = ref(false)
+const lyricsOpen = ref(false)
 const metadataOpen = ref(false)
 const editingTrack = ref<MusicTrackDTO | null>(null)
 const metadataBusy = ref(false)
@@ -96,6 +97,7 @@ watch(
   () => users.sessionRevision,
   () => {
     queueOpen.value = false
+    lyricsOpen.value = false
     metadataOpen.value = false
     editingTrack.value = null
     metadataError.value = null
@@ -265,6 +267,19 @@ const iconButton =
           @click="openMetadata"
         >
           <span class="i-ep-edit" aria-hidden="true"></span>
+        </button>
+        <button
+          v-if="music.currentTrack && !previewing"
+          type="button"
+          :class="iconButton"
+          :aria-label="lyricsCopy.open"
+          :title="lyricsCopy.open"
+          :aria-expanded="lyricsOpen"
+          aria-haspopup="dialog"
+          data-testid="mortis-player-lyrics"
+          @click="lyricsOpen = !lyricsOpen"
+        >
+          <span class="i-ep-document" aria-hidden="true"></span>
         </button>
       </div>
 
@@ -478,5 +493,6 @@ const iconButton =
       @save="saveMetadata"
       @close="metadataOpen = false"
     />
+    <LyricsPanel v-model="lyricsOpen" />
   </section>
 </template>

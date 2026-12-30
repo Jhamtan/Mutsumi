@@ -12,6 +12,8 @@ import type { Sequelize } from 'sequelize-typescript'
 import { BilibiliClient } from './bilibili'
 import { MusicFiles } from './files'
 import { MusicLibrary } from './library'
+import { createLyricEngine } from './lyrics/engine'
+import { LyricService } from './lyrics/service'
 import { MUSIC_MEDIA_SCHEME, MusicMedia } from './media'
 import { MusicPlayback } from './playback'
 import { MusicStorage } from './storage'
@@ -21,6 +23,7 @@ export interface MusicModule {
   library: MusicLibrary
   playback: MusicPlayback
   bilibili: BilibiliClient
+  lyrics: LyricService
 }
 
 /** Streaming privileges are registered before app.ready; no CSP bypass or general fetch access. */
@@ -40,11 +43,12 @@ export async function initializeMusic(database: Sequelize): Promise<MusicModule>
     appData: app.getPath('appData')
   })
   const library = new MusicLibrary(database, storage.defaultRoot)
+  const lyrics = new LyricService(database, library, createLyricEngine())
   const media = new MusicMedia()
   const bilibili = new BilibiliClient()
   const files = new MusicFiles(library, storage, media, bilibili)
   const playback = new MusicPlayback(library, files, media)
   await files.initialize()
   protocol.handle(MUSIC_MEDIA_SCHEME, (request) => media.serve(request))
-  return { files, library, playback, bilibili }
+  return { files, library, playback, bilibili, lyrics }
 }

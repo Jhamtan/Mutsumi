@@ -27,6 +27,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the library, playlist, history, player bar, or discovery results; manual
   corrections are marked and are not overwritten by later automatic imports.
   Existing music databases are upgraded in place with nullable metadata columns.
+- Search and display synchronized lyrics while a track plays. Lyrics are cached
+  per track in SQLite, read from cache before any network request, and fetched
+  in the background from LRCLIB with NetEase Cloud Music and QQ Music fallback
+  only when the primary source has no result. The lyric panel highlights and
+  scrolls to the current line, lets you switch the source or adjust the title
+  and artist, paste or import an LRC file, and mark a track as instrumental.
+  Unmatched and failed lookups cool down before retrying, and manually saved
+  lyrics are never overwritten by automatic lookups.
 
 ## [1.0.5] - 2026-12-05
 

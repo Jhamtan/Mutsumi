@@ -24,7 +24,8 @@ import {
   MusicPlaylist,
   MusicPlaylistTrack,
   MusicStorageSetting,
-  MusicTrack
+  MusicTrack,
+  MusicTrackLyric
 } from '../database/models/music.model'
 import type { OperationGuard } from '../ipc/security'
 import {
@@ -268,6 +269,12 @@ export class MusicLibrary {
           )
         }
       }
+      // Delete cached lyrics explicitly so an older SQLite connection without foreign-key
+      // enforcement cannot leave orphaned rows behind.
+      await MusicTrackLyric.destroy({
+        where: { userId, trackId: { [Op.in]: trackIds } },
+        transaction
+      })
       return MusicTrack.destroy({ where: { userId, id: { [Op.in]: trackIds } }, transaction })
     })
   }

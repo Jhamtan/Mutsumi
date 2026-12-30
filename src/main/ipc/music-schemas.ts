@@ -6,7 +6,7 @@
  * future field cannot be smuggled in by an older renderer build.
  */
 import { z } from 'zod'
-import { PLAYBACK_MODES } from '../../common/music'
+import { LYRIC_SEARCH_SOURCES, PLAYBACK_MODES } from '../../common/music'
 import { MUSIC_QUEUE_LIMIT } from '../music/library'
 
 const id = z.int().positive()
@@ -51,6 +51,19 @@ export const PlaylistRenameSchema = z.strictObject({ playlistId: id, name })
 export const PlaylistIdSchema = z.strictObject({ playlistId: id })
 export const PlaylistTracksSchema = z.strictObject({ playlistId: id, trackIds })
 export const TrackIdSchema = z.strictObject({ trackId: id })
+
+export const LyricTrackSchema = z.strictObject({ trackId: id })
+export const LyricSearchSchema = z.strictObject({
+  trackId: id,
+  source: z.enum(LYRIC_SEARCH_SOURCES).optional(),
+  title: z.string().trim().min(1).max(200).optional(),
+  artist: z.string().trim().min(1).max(200).optional()
+})
+export const LyricSaveSchema = z.strictObject({
+  trackId: id,
+  lrcText: z.string().min(1).max(100_000),
+  translatedLrcText: z.string().max(100_000).nullable().optional()
+})
 
 export const PlaybackControlSchema = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('play'), trackId: id.optional(), playlistId: id.optional() }),

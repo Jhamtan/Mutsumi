@@ -11,7 +11,7 @@ Mutsumi 是一款面向 Windows、macOS 与 Linux 的本地优先桌面日记应
 Engine 网页壁纸的照片墙，以及 Mortis 音乐工作区。
 
 写日记、导入和播放本地音乐都可以离线完成。应用没有账号服务器、同步或遥测；可选的 GitHub
-更新和访问哔哩哔哩公开音频的请求会使用网络。
+更新、访问哔哩哔哩公开音频以及通过 LRCLIB、网易云音乐与 QQ 音乐进行的在线歌词检索会使用网络。
 
 ## 功能特性
 
@@ -78,6 +78,11 @@ Engine 网页壁纸的照片墙，以及 Mortis 音乐工作区。
 - 哔哩哔哩搜索结果与已保存曲目会展示标准化后的原歌名、翻译歌名与歌手；原标题会截断
   保留，可悬停查看完整标题并点击打开源视频。可在搜索结果、曲库、歌单、播放历史或
   播放栏中编辑原歌名、翻译歌名与歌手；手动校正会被标记，后续自动解析不会覆盖。
+- 播放曲目时检索并显示同步歌词。歌词按曲目缓存在 SQLite 中，已命中的缓存、纯音乐
+  标记和手动歌词会跳过自动网络请求；检索会先读取缓存，再在后台依次尝试 LRCLIB，
+  仅在其无结果或失败时回退到网易云音乐与 QQ 音乐。歌词面板会跟随播放高亮并滚动、
+  点击歌词可跳转进度、显示译文、切换歌词源或调整关键词、粘贴或导入 LRC 文本以及
+  标记纯音乐；自动检索不会覆盖手动保存的歌词。
 - 在 **Mortis → 设置 → 音乐文件存储目录** 查看当前目录，或将受管理的音乐和试听缓存移动
   或复制到其他本地磁盘。
 
@@ -251,7 +256,8 @@ Linux 版本由同一套工作流产出 AppImage 与 deb，未经发行版仓库
   数据库位置不变。这些文件不使用日记本密码加密，也不包含在日记备份中。
 - **数据库**：本地 SQLite 文件，位于 `userData/mutsumi.db`（开发时为项目目录）。表
   结构通过 `sync()` 创建，Mutsumi 不会对它执行 `alter` 或 `force` 迁移；仅会以增量
-  `ALTER TABLE ... ADD COLUMN` 为旧库补充缺失的可空音乐元数据列。
+  `ALTER TABLE ... ADD COLUMN` 为旧库补充缺失的可空音乐元数据列。在线歌词缓存在
+  `music_lyrics` 表中，不会向音乐目录写入歌词文件。
 - **偏好设置**：`electron-store` 的 JSON 文件（`window-state.json`、
   `close-behavior.json`、`update-settings.json`）。
 - **记住的账号**：`userData/remembered-account.v1.json`，由系统 `safeStorage` 加密。
@@ -281,7 +287,7 @@ src/
     ipc/           经过校验的 IPC 桥（security、validator、schemas、handlers）
     database/      Sequelize 模型、仓储与事务
     services/      日记、日记本、行程、照片墙、备份等业务逻辑
-    music/         本地曲库、播放、哔哩哔哩音频与存储迁移
+    music/         本地曲库、播放、哔哩哔哩音频、在线歌词与存储迁移
     crypto/        日记本 AES-256-GCM 加解密
     window/        导航策略、托盘与关闭行为
   preload/         固定的 context-bridge API（window.api / window.electron）

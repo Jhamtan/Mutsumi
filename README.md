@@ -12,8 +12,9 @@ Mutsumi also includes trip planning, a photo wall with Wallpaper Engine export,
 and the Mortis music workspace.
 
 Journaling, local music imports and playback work offline. There is no account
-server, sync or telemetry. Optional GitHub updates and requests for public
-Bilibili audio use the network.
+server, sync or telemetry. Optional GitHub updates, requests for public
+Bilibili audio and online lyric lookups through LRCLIB, NetEase Cloud Music
+and QQ Music use the network.
 
 ## Features
 
@@ -95,6 +96,14 @@ exists. Restarting restores the saved queue and position without autoplay.
   title, translated title or artist from discovery results, the library,
   playlists, history or the player bar; manual corrections are marked and are
   not overwritten by later automatic imports.
+- Look up synchronized lyrics while a track plays. Lyrics are cached per track
+  in SQLite; cached matches, instrumental tracks and manual entries skip
+  automatic network requests. The app reads the cache first and searches in the
+  background with LRCLIB, falling back to NetEase Cloud Music and QQ Music only
+  when needed. The lyric panel follows playback, seeks to a clicked line, shows
+  translations, switches sources or keywords, imports or pastes LRC text, and
+  marks a track as instrumental; manually saved lyrics are never overwritten by
+  automatic lookups.
 - In **Mortis → Settings → Music file storage**, view the current directory or
   move or copy the managed music and preview cache to another local drive.
 
@@ -294,7 +303,8 @@ deb with `sudo apt install ./mutsumi_<version>_amd64.deb`.
   directory during development). The schema is created with `sync()`; Mutsumi
   never runs `alter` or `force` migrations on it. Missing nullable music
   metadata columns are added with additive `ALTER TABLE ... ADD COLUMN`
-  statements.
+  statements. Online lyrics are cached in the `music_lyrics` table; no lyric
+  files are written into the music directory.
 - **Preferences** — `electron-store` JSON files (`window-state.json`,
   `close-behavior.json`, `update-settings.json`).
 - **Remembered account** — `userData/remembered-account.v1.json`, encrypted with
@@ -330,7 +340,7 @@ src/
     ipc/           validated IPC bridge (security, validator, schemas, handlers)
     database/      Sequelize models, repositories, transactions
     services/      diary, notebook, itinerary, photo wall, backup logic
-    music/         local library, playback, Bilibili audio and storage migration
+    music/         local library, playback, Bilibili audio, online lyrics and storage migration
     crypto/        notebook AES-256-GCM cryptography
     window/        navigation policy, tray and close behaviour
   preload/         fixed context-bridge API (window.api / window.electron)
