@@ -151,6 +151,9 @@ async function waitFor(window, script, label) {
 
 async function viewport(window, width, height) {
   // Electron's native size is in DIPs. Override metrics for repeatable CSS viewports on HiDPI displays.
+  // Resize the real window too: native capturePage() captures the widget surface,
+  // so a metrics-only override would leave the screenshot at the old window size.
+  window.setContentSize(width, height)
   await window.webContents.debugger.sendCommand('Emulation.setDeviceMetricsOverride', {
     width,
     height,
@@ -164,16 +167,24 @@ async function viewport(window, width, height) {
   )
 }
 
+// Hidden windows tick rAF/transitions sparsely, so a fixed sleep can land on the
+// route enter transition (page root still at opacity 0). Poll the computed style.
+const SETTLED = `(() => {
+  const main = document.querySelector('[data-testid="workspace-content"]');
+  const page = main && main.firstElementChild;
+  if (!page) return false;
+  if (/page-(enter|leave)/.test(String(page.className))) return false;
+  return getComputedStyle(page).opacity === '1';
+})()`
+
 async function capture(window, output, name) {
   if (!output) return
-  // Give the compositor time to finish the route's leave/enter transition before capturing.
+  // CDP Page.captureScreenshot with fromSurface can wait forever on a compositor
+  // surface that hidden windows never produce; Electron's native API always works.
+  await waitFor(window, SETTLED, 'settled page before capture')
   await delay(240)
-  const { data } = await window.webContents.debugger.sendCommand('Page.captureScreenshot', {
-    format: 'png',
-    captureBeyondViewport: true,
-    fromSurface: true
-  })
-  fs.writeFileSync(path.join(output, name), Buffer.from(data, 'base64'), { flag: 'wx' })
+  const image = await window.webContents.capturePage()
+  fs.writeFileSync(path.join(output, name), image.toPNG(), { flag: 'wx' })
 }
 
 async function layout(window, width, height, output) {
