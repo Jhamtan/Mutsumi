@@ -358,9 +358,9 @@ onMounted(load)
       :close-on-press-escape="!importing"
       @update:model-value="setImportVisible"
     >
-      <p class="mb-[14px] text-[13px] text-ink-muted">{{ i18nStore.t.backup.importHint }}</p>
+      <p class="mb-4 text-[13px] text-ink-muted">{{ i18nStore.t.backup.importHint }}</p>
       <form class="custom-form" data-testid="import-backup-form" @submit.prevent="submitImport">
-        <label class="block text-[13px]" for="backup-password">{{
+        <label class="block text-xs font-semibold text-ink" for="backup-password">{{
           i18nStore.t.backup.password
         }}</label>
         <input
@@ -492,20 +492,19 @@ onMounted(load)
   min-height: 156px;
   flex-direction: column;
   align-items: flex-start;
-  padding: 22px;
-  border-radius: 18px;
+  padding: 20px;
+  border-radius: 16px;
   text-align: left;
   cursor: pointer;
   transition:
-    transform 0.16s ease,
     border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color 0.16s ease;
 }
 
+/* Unified card hover: border + tint, no lift and no raised shadow. */
 .notebook-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--mt-brand-line);
-  box-shadow: var(--mt-shadow-raised);
+  border-color: var(--mt-line-strong);
+  background-color: var(--mt-hover-bg);
 }
 
 .skeleton-card {

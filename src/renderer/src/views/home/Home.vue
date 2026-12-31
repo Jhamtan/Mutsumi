@@ -111,7 +111,7 @@ const shortcuts = computed(() => [
           v-for="item in shortcuts"
           :key="item.path"
           :to="item.path"
-          class="group flex items-start gap-4 rounded-2xl border border-solid border-line bg-surface p-5 no-underline shadow-panel transition-colors hover:border-brand-line hover:bg-surface-muted"
+          class="group flex items-start gap-4 rounded-2xl border border-solid border-line bg-surface p-5 no-underline transition-colors hover:border-line-strong hover:bg-surface-muted"
         >
           <span
             class="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-xl"

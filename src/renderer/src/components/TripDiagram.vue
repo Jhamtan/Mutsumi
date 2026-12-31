@@ -342,10 +342,10 @@ onBeforeUnmount(() => {
   top: 9px;
   left: 10px;
   padding: 1px 5px;
-  border-radius: 5px;
+  border-radius: 6px;
   background: var(--mt-accent-tint);
   color: var(--mt-accent-ink);
-  font-size: 10px;
+  font-size: var(--mt-text-micro);
   font-weight: 700;
   line-height: 1.5;
   letter-spacing: 0.02em;
@@ -383,7 +383,7 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   color: var(--mt-ink-muted);
-  font-size: 12px;
+  font-size: var(--mt-text-caption);
   font-weight: 500;
   line-height: 1.45;
   font-variant-numeric: tabular-nums;
@@ -438,19 +438,26 @@ onBeforeUnmount(() => {
 
 .leg-pill {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: 0 4px;
+  row-gap: 0;
   padding: 2px 8px;
   border: 1px solid var(--mt-accent-line);
   border-radius: 999px;
   background: var(--mt-accent-tint);
   color: var(--mt-accent-ink);
-  font-size: 10.5px;
+  font-size: var(--mt-text-micro);
   font-weight: 600;
   line-height: 1.6;
-  white-space: nowrap;
+  /* Preferred single-line width; max-width lets over-long labels wrap instead of
+     clipping. width:max-content matters because an absolutely positioned pill with
+     left:50% would otherwise shrink-to-fit into half the leg column. */
+  width: max-content;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
   transition:
     border-color 0.16s ease,
     color 0.16s ease;

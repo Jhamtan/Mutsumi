@@ -472,8 +472,7 @@ onBeforeUnmount(() => {
 .editor-card {
   padding: 24px;
   border: 1px solid var(--mt-line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--mt-surface);
-  box-shadow: var(--mt-shadow-panel);
 }
 </style>

@@ -543,8 +543,8 @@ onMounted(load)
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  margin-top: 22px;
-  padding-top: 18px;
+  margin-top: 24px;
+  padding-top: 16px;
   border-top: 1px solid var(--mt-line);
   color: var(--mt-ink-muted);
   font-size: 13px;
@@ -571,19 +571,18 @@ onMounted(load)
   flex-direction: column;
   align-items: flex-start;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: 16px;
   text-align: left;
   cursor: pointer;
   transition:
-    transform 0.16s ease,
     border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color 0.16s ease;
 }
 
+/* Unified card hover: border + tint, no lift and no raised shadow. */
 .diary-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--mt-brand-line);
-  box-shadow: var(--mt-shadow-raised);
+  border-color: var(--mt-line-strong);
+  background-color: var(--mt-hover-bg);
 }
 
 .skeleton-card {

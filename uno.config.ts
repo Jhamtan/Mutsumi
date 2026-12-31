@@ -29,7 +29,8 @@ export default defineConfig({
       },
       line: {
         DEFAULT: 'var(--mt-line)',
-        strong: 'var(--mt-line-strong)'
+        strong: 'var(--mt-line-strong)',
+        control: 'var(--mt-line-control)'
       },
       ink: {
         DEFAULT: 'var(--mt-ink)',
@@ -84,7 +85,37 @@ export default defineConfig({
         ink: 'var(--mt-danger-ink)',
         tint: 'var(--mt-danger-tint)',
         line: 'var(--mt-danger-line)'
-      }
+      },
+      warning: {
+        DEFAULT: 'var(--mt-warning)',
+        ink: 'var(--mt-warning-ink)',
+        tint: 'var(--mt-warning-tint)',
+        line: 'var(--mt-warning-line)'
+      },
+      success: {
+        DEFAULT: 'var(--mt-success)',
+        ink: 'var(--mt-success-ink)',
+        tint: 'var(--mt-success-tint)'
+      },
+      info: {
+        DEFAULT: 'var(--mt-info)',
+        ink: 'var(--mt-info-ink)',
+        tint: 'var(--mt-info-tint)'
+      },
+      // Shared control-state language (hover / active / selected / disabled).
+      'hover-bg': 'var(--mt-hover-bg)',
+      'active-bg': 'var(--mt-active-bg)',
+      selected: {
+        bg: 'var(--mt-selected-bg)',
+        ink: 'var(--mt-selected-ink)',
+        line: 'var(--mt-selected-line)'
+      },
+      disabled: {
+        bg: 'var(--mt-disabled-bg)',
+        ink: 'var(--mt-disabled-ink)',
+        line: 'var(--mt-disabled-line)'
+      },
+      'nav-hover-bg': 'var(--mt-nav-hover-bg)'
     },
     fontFamily: {
       sans: '"Inter", "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif'
@@ -97,20 +128,30 @@ export default defineConfig({
   shortcuts: {
     // Base surfaces -------------------------------------------------------
     'app-page': 'relative h-full w-full overflow-y-auto bg-canvas text-ink',
-    'app-surface': 'border border-solid border-line bg-surface shadow-panel',
+    // Flat-first: cards separate by hairline borders, not shadows.
+    'app-surface': 'border border-solid border-line bg-surface',
     'brand-symbol':
-      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand-tint text-brand-ink',
+      'inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] bg-brand-tint text-brand-ink',
 
     // Controls ------------------------------------------------------------
     'locale-button':
-      'inline-flex h-9 items-center justify-center gap-2 rounded-full border border-solid border-line bg-surface px-3.5 text-xs font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink',
+      'inline-flex h-9 items-center justify-center gap-2 rounded-full border border-solid border-line bg-surface px-3.5 text-xs font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-hover-bg hover:text-accent-ink disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-bg disabled:text-disabled-ink',
     'btn-primary-colors': 'bg-primary-action text-primary-action-ink hover:bg-primary-action-hover',
     'btn-primary':
-      'btn-primary-colors inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-none px-5 text-sm font-semibold cursor-pointer transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:opacity-50',
+      'btn-primary-colors inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border-none px-5 text-sm font-semibold cursor-pointer transition-colors active:translate-y-px disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-ink',
     'btn-secondary':
-      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-line bg-surface px-5 text-sm font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-50',
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-solid border-line-control bg-surface px-5 text-sm font-semibold text-ink-muted cursor-pointer transition-colors hover:border-accent-line hover:bg-hover-bg hover:text-accent-ink disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-bg disabled:text-disabled-ink',
     'btn-danger':
-      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-solid border-danger-line bg-danger-tint px-5 text-sm font-semibold text-danger-ink cursor-pointer transition-colors hover:border-danger disabled:cursor-not-allowed disabled:opacity-50',
+      'inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] border border-solid border-danger-line bg-danger-tint px-5 text-sm font-semibold text-danger-ink cursor-pointer transition-colors hover:border-danger disabled:cursor-not-allowed disabled:border-disabled-line disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'btn-icon':
+      'relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-ink-muted transition-colors hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-ink',
+    // Origin tags: green = local file, blue = online source.
+    'tag-local':
+      'shrink-0 rounded-full bg-brand-tint px-2 py-0.5 text-[11px] font-semibold text-brand-ink',
+    'tag-bilibili':
+      'shrink-0 rounded-full bg-accent-tint px-2 py-0.5 text-[11px] font-semibold text-accent-ink',
+    'list-row':
+      'flex min-w-0 items-center gap-3 border-0 border-b border-solid border-line px-4 py-3 last:border-b-0 hover:bg-hover-bg',
     'text-link':
       'inline-flex items-center gap-1.5 font-semibold text-accent-ink no-underline underline-offset-4 hover:underline',
     eyebrow: 'text-[11px] font-semibold tracking-[0.16em] uppercase text-brand-ink',
@@ -133,7 +174,7 @@ export default defineConfig({
     // Settings rows (grouped list, FlClash-style) -------------------------
     'setting-group': 'mb-7',
     'setting-group-title': 'mb-2.5 px-1.5 text-[12px] font-semibold text-ink-soft',
-    'setting-list': 'overflow-hidden border border-b-4 border-solid border-line bg-surface',
+    'setting-list': 'overflow-hidden border border-b border-solid border-line bg-surface',
     'setting-row':
       'flex min-w-0 items-center gap-3.5 border-b border-solid border-line px-4 py-3.5 last:border-b-0 sm:px-5',
     'setting-icon':

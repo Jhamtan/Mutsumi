@@ -71,7 +71,7 @@ onMounted(() => {
       </div>
     </header>
 
-    <div v-if="loading" class="app-surface rounded-[18px] p-6">
+    <div v-if="loading" class="app-surface rounded-2xl p-6">
       <el-skeleton :rows="6" animated />
     </div>
     <div v-else-if="failed" class="panel-empty empty-state" role="alert">
@@ -110,16 +110,15 @@ onMounted(() => {
 <style scoped>
 .diagram-entry {
   position: relative;
-  padding: 18px 22px 22px;
+  padding: 16px 20px 20px;
   border: 1px solid var(--mt-line);
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--mt-surface);
-  box-shadow: var(--mt-shadow-panel);
   cursor: pointer;
   transition: border-color 0.16s ease;
 }
 .diagram-entry:hover {
-  border-color: var(--mt-brand-line);
+  border-color: var(--mt-line-strong);
 }
 .diagram-entry:focus-visible {
   outline: 2px solid var(--mt-brand);

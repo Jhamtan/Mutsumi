@@ -94,14 +94,14 @@ const sourceLabel = computed(() => {
       </p>
       <span
         v-if="sourceLabel"
-        class="mt-1 inline-block rounded-full bg-surface-muted px-1.5 py-0.5 text-[10px] font-medium text-ink-muted"
+        class="mt-1 inline-block rounded-full bg-surface-muted px-1.5 py-0.5 text-[11px] font-medium text-ink-muted"
         data-testid="mortis-metadata-source"
       >
         {{ sourceLabel }}
       </span>
     </div>
     <span
-      class="shrink-0 rounded-full bg-surface-muted px-2 py-1 text-[11px] font-medium text-ink-muted"
+      :class="origin === 'local' ? 'tag-local' : 'tag-bilibili'"
     >
       {{ copy[origin] }}
     </span>

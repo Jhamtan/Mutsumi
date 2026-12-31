@@ -172,18 +172,17 @@ onMounted(load)
   min-height: 156px;
   flex-direction: column;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: 16px;
   cursor: pointer;
   transition:
-    transform 0.16s ease,
     border-color 0.16s ease,
-    box-shadow 0.16s ease;
+    background-color 0.16s ease;
 }
 
+/* Unified card hover: border + tint, no lift and no raised shadow. */
 .trip-card:hover {
-  transform: translateY(-2px);
-  border-color: var(--mt-brand-line);
-  box-shadow: var(--mt-shadow-raised);
+  border-color: var(--mt-line-strong);
+  background-color: var(--mt-hover-bg);
 }
 
 .delete-btn {

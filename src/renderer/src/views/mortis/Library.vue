@@ -371,7 +371,7 @@ onMounted(() => {
               :checked="allSelected"
               :indeterminate="selected.size > 0 && !allSelected"
               :disabled="Boolean(action)"
-              class="accent-brand"
+              class="accent-accent"
               @change="selectLoaded"
             />{{ copy.library.selectLoaded }}
           </label>
@@ -428,7 +428,7 @@ onMounted(() => {
               :aria-label="copy.library.selectTrack(track.title)"
               :checked="selected.has(track.id)"
               :disabled="Boolean(action)"
-              class="accent-brand"
+              class="accent-accent"
               @change="select(track.id, $event)"
             />
             <TrackSummary :item="track" class="min-w-40" @open-source="openSource(track)" />

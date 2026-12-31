@@ -161,14 +161,14 @@ const modeIcon = computed(() =>
       : 'i-ep-refresh'
 )
 const iconButton =
-  'relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-ink-muted transition-colors hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-40'
+  'relative inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-none bg-transparent p-0 text-ink-muted transition-colors hover:bg-accent-tint hover:text-accent-ink disabled:cursor-not-allowed disabled:bg-disabled-bg disabled:text-disabled-ink'
 </script>
 
 <template>
   <section
     :aria-label="copy.player"
     data-testid="mortis-player"
-    class="w-full shrink-0 border-0 border-t border-solid border-line bg-surface px-3 py-2.5 text-ink sm:px-5"
+    class="w-full shrink-0 border-0 border-t border-solid border-line bg-surface px-4 py-2.5 text-ink sm:px-5"
   >
     <div
       class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 xl:grid-cols-[minmax(0,1fr)_minmax(230px,1.5fr)_minmax(0,1fr)] xl:gap-x-5"
@@ -194,10 +194,7 @@ const iconButton =
             <p class="truncate text-sm font-semibold" :title="title">{{ title }}</p>
             <span
               v-if="card && !music.previewPending"
-              class="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-semibold"
-              :class="
-                isBilibili ? 'bg-accent-tint text-accent-ink' : 'bg-brand-tint text-brand-ink'
-              "
+              :class="isBilibili ? 'tag-bilibili' : 'tag-local'"
               >{{ sourceName }}</span
             >
           </div>
@@ -340,7 +337,7 @@ const iconButton =
             <span :class="modeIcon" aria-hidden="true"></span>
             <span
               v-if="music.state.mode === 'repeat-one'"
-              class="absolute right-1 top-0.5 text-[9px] font-bold"
+              class="absolute right-0 top-0 text-[11px] font-bold"
               aria-hidden="true"
               >1</span
             >
@@ -363,7 +360,7 @@ const iconButton =
       >
         <span>{{ timestamp(music.positionSeconds) }}</span>
         <input
-          class="h-4 min-w-0 flex-1 cursor-pointer accent-brand disabled:cursor-not-allowed"
+          class="h-4 min-w-0 flex-1 cursor-pointer accent-accent disabled:cursor-not-allowed"
           type="range"
           min="0"
           :max="maxPosition || 1"
@@ -455,7 +452,7 @@ const iconButton =
                 :aria-current="entry.id === music.state.trackId ? 'true' : undefined"
                 class="flex w-full cursor-pointer items-center gap-3 rounded-lg border-none bg-transparent px-2.5 py-2 text-left hover:bg-accent-tint"
                 :class="
-                  entry.id === music.state.trackId ? 'bg-brand-tint text-brand-ink' : 'text-ink'
+                  entry.id === music.state.trackId ? 'bg-selected-bg text-selected-ink' : 'text-ink'
                 "
                 @click="music.playQueuedTrack(entry.id)"
               >
@@ -474,9 +471,9 @@ const iconButton =
                     entry.track.artist ?? copy.unknownArtist
                   }}</span>
                 </span>
-                <span
-                  v-if="entry.id === music.state.trackId"
-                  class="i-ep-headset shrink-0 text-brand-ink"
+                  <span
+                    v-if="entry.id === music.state.trackId"
+                    class="i-ep-headset shrink-0 text-selected-ink"
                   :title="copy.selectedTrack"
                   aria-hidden="true"
                 ></span>

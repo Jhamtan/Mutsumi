@@ -149,7 +149,7 @@ onMounted(load)
   min-height: 156px;
   flex-direction: column;
   padding: 20px;
-  border-radius: 18px;
+  border-radius: 16px;
 }
 
 .meta-chip {

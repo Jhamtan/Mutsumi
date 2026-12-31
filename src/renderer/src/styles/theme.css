@@ -2,10 +2,68 @@
     Mutsumi design tokens and base layer.
 
     The theme is green + blue and deliberately free of gradients: every surface,
-    border, icon tile and control uses a single solid color. Tokens are declared
-    on `html:root` so they win over Element Plus runtime-injected defaults, and
-    mirrored on `html.dark` for the dark color scheme.
+    border, icon tile and control uses a single solid color. Color tokens are
+    declared on `html:root` / `html.dark`; theme-independent scales (type, radius,
+    spacing, border) live on the shared `html` selector so BOTH schemes resolve
+    them — scoping scales to one theme leaves the other with invalid var()
+    fallbacks (inherited font sizes, zero radii).
    --------------------------------------------------------------------------- */
+
+/* Theme-independent scales. 11px is the hard floor for micro text. */
+html {
+  --mt-text-display: 30px;
+  --mt-leading-display: 1.25;
+  --mt-text-title: 26px;
+  --mt-leading-title: 1.3;
+  --mt-text-heading: 17px;
+  --mt-leading-heading: 1.4;
+  --mt-text-subtitle: 15px;
+  --mt-leading-subtitle: 1.45;
+  --mt-text-body: 14px;
+  --mt-leading-body: 1.5;
+  --mt-text-body-sm: 13px;
+  --mt-leading-body-sm: 1.5;
+  --mt-text-caption: 12px;
+  --mt-leading-caption: 1.45;
+  --mt-text-micro: 11px;
+  --mt-leading-micro: 1.4;
+  --mt-weight-regular: 400;
+  --mt-weight-medium: 500;
+  --mt-weight-semibold: 600;
+
+  --mt-radius-xs: 6px;
+  --mt-radius-sm: 8px;
+  --mt-radius-md: 10px;
+  --mt-radius-lg: 16px;
+  --mt-radius-xl: 18px;
+  --mt-radius-full: 999px;
+
+  --mt-space-1: 4px;
+  --mt-space-2: 8px;
+  --mt-space-3: 12px;
+  --mt-space-4: 16px;
+  --mt-space-5: 20px;
+  --mt-space-6: 24px;
+  --mt-space-7: 32px;
+  --mt-space-8: 40px;
+  --mt-space-9: 48px;
+  --mt-space-10: 64px;
+
+  --mt-border-width: 1px;
+  --mt-border-width-emphasis: 2px;
+}
+
+/* Large desktop windows read secondary text too small at the base scale, so the
+   lower half of the type scale steps up one notch from 1440px onward. */
+@media (min-width: 1440px) {
+  html {
+    --mt-text-micro: 12px;
+    --mt-text-caption: 14px;
+    --mt-text-body-sm: 14px;
+    --mt-text-body: 15px;
+    --mt-text-subtitle: 16px;
+  }
+}
 
 html:root {
   color-scheme: light;
@@ -18,14 +76,16 @@ html:root {
   --mt-surface-sunken: #eaf3f0;
   --mt-overlay: rgb(18 38 44 / 42%);
 
-  /* Lines */
+  /* Lines: `line`/`line-strong` stay decorative hairlines; `line-control` marks
+     interactive boundaries (inputs, checkboxes, switch-off, scrollbars) at 3:1. */
   --mt-line: #d9e8e4;
   --mt-line-strong: #c2d8d3;
+  --mt-line-control: #75908a;
 
   /* Text */
   --mt-ink: #172a30;
   --mt-ink-muted: #4e6b74;
-  --mt-ink-soft: #6d8790;
+  --mt-ink-soft: #566f78;
 
   /* Brand: mint / emerald */
   --mt-brand: #2e8f66;
@@ -35,7 +95,7 @@ html:root {
   --mt-brand-tint-strong: #c8ebd8;
   --mt-brand-line: #b6e0ca;
 
-  /* Primary action colors are paired for contrast without changing brand accents. */
+  /* Primary action: dedicated deep green, decoupled from brand accents. */
   --mt-primary-action: #287b55;
   --mt-primary-action-hover: #216849;
   --mt-primary-action-ink: #ffffff;
@@ -58,10 +118,43 @@ html:root {
   --mt-danger-tint: #fcebe8;
   --mt-danger-line: #f3cec8;
 
-  /* Effects */
-  --mt-shadow-panel: 0 1px 2px rgb(23 42 48 / 5%), 0 12px 28px -22px rgb(23 42 48 / 34%);
-  --mt-shadow-raised: 0 2px 4px rgb(23 42 48 / 6%), 0 18px 40px -26px rgb(23 42 48 / 40%);
-  --mt-ring: rgb(47 127 184 / 40%);
+  /* Warning: token family (was hard-coded in the Element Plus block). */
+  --mt-warning: #9a6a1f;
+  --mt-warning-ink: #7c5410;
+  --mt-warning-tint: #faf0dc;
+  --mt-warning-line: #ecd9b0;
+
+  /* Semantic aliases: success stays green, info is blue. */
+  --mt-success: var(--mt-brand);
+  --mt-success-ink: var(--mt-brand-ink);
+  --mt-success-tint: var(--mt-brand-tint);
+  --mt-info: var(--mt-accent);
+  --mt-info-ink: var(--mt-accent-ink);
+  --mt-info-tint: var(--mt-accent-tint);
+
+  /* Control states: one hover/active/selected/disabled language for all
+     components; sidebar hover is separate because it sits on canvas-deep. */
+  --mt-hover-bg: var(--mt-surface-muted);
+  --mt-active-bg: var(--mt-surface-sunken);
+  --mt-selected-bg: var(--mt-accent-tint);
+  --mt-selected-ink: var(--mt-accent-ink);
+  --mt-selected-line: var(--mt-accent-line);
+  --mt-disabled-bg: var(--mt-surface-muted);
+  --mt-disabled-ink: var(--mt-ink-soft);
+  --mt-disabled-line: var(--mt-line);
+  --mt-nav-hover-bg: var(--mt-surface);
+
+  /* Focus: solid ring replaces the old 40%-alpha ring (composited < 3:1). */
+  --mt-focus-ring: #2f7fb8;
+  --mt-focus-ring-width: 2px;
+  --mt-focus-ring-offset: 2px;
+  --mt-ring: var(--mt-focus-ring);
+
+  /* Effects: flat-first. Cards rely on borders; panel shadow is a whisper of
+     ambient occlusion, raised shadow is reserved for overlays only. */
+  --mt-shadow-none: none;
+  --mt-shadow-panel: 0 1px 2px rgb(23 42 48 / 6%);
+  --mt-shadow-raised: 0 4px 16px -8px rgb(23 42 48 / 24%);
 }
 
 html.dark {
@@ -76,10 +169,12 @@ html.dark {
 
   --mt-line: #263b42;
   --mt-line-strong: #34505a;
+  --mt-line-control: #617d88;
 
+  /* Secondary inks brightened for large-screen legibility (9.53 / 7.39 on surface). */
   --mt-ink: #e7f1ee;
-  --mt-ink-muted: #a7bec4;
-  --mt-ink-soft: #88a2a9;
+  --mt-ink-muted: #b7ccd2;
+  --mt-ink-soft: #9cb5bc;
 
   --mt-brand: #46b185;
   --mt-brand-hover: #58c596;
@@ -88,8 +183,9 @@ html.dark {
   --mt-brand-tint-strong: #21493a;
   --mt-brand-line: #2c5847;
 
-  --mt-primary-action: var(--mt-brand);
-  --mt-primary-action-hover: var(--mt-brand-hover);
+  /* Explicit hexes (not var(--mt-brand)) so brand tweaks cannot restyle buttons. */
+  --mt-primary-action: #46b185;
+  --mt-primary-action-hover: #58c596;
   --mt-primary-action-ink: #0b1f17;
 
   --mt-accent: #4c9ed6;
@@ -107,9 +203,26 @@ html.dark {
   --mt-danger-tint: #382222;
   --mt-danger-line: #52302f;
 
-  --mt-shadow-panel: 0 1px 2px rgb(0 0 0 / 45%), 0 12px 28px -22px rgb(0 0 0 / 72%);
-  --mt-shadow-raised: 0 2px 6px rgb(0 0 0 / 50%), 0 20px 44px -26px rgb(0 0 0 / 78%);
-  --mt-ring: rgb(76 158 214 / 45%);
+  --mt-warning: #d9a24a;
+  --mt-warning-ink: #ecc488;
+  --mt-warning-tint: #3a2d16;
+  --mt-warning-line: #5c4a26;
+
+  --mt-hover-bg: var(--mt-surface-muted);
+  --mt-active-bg: var(--mt-surface-sunken);
+  --mt-selected-bg: var(--mt-accent-tint);
+  --mt-selected-ink: var(--mt-accent-ink);
+  --mt-selected-line: var(--mt-accent-line);
+  --mt-disabled-bg: var(--mt-surface-muted);
+  --mt-disabled-ink: var(--mt-ink-soft);
+  --mt-disabled-line: var(--mt-line);
+  --mt-nav-hover-bg: var(--mt-surface);
+
+  --mt-focus-ring: #4c9ed6;
+  --mt-ring: var(--mt-focus-ring);
+
+  --mt-shadow-panel: 0 1px 2px rgb(0 0 0 / 40%);
+  --mt-shadow-raised: 0 8px 24px -12px rgb(0 0 0 / 60%);
 }
 
 /* --------------------------------------------------------------------------
@@ -134,8 +247,8 @@ body {
   background-color: var(--mt-canvas);
   color: var(--mt-ink);
   font-family: 'Inter', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: var(--mt-text-body);
+  line-height: var(--mt-leading-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -169,8 +282,8 @@ a {
 button:focus-visible,
 a:focus-visible,
 [role='button']:focus-visible {
-  outline: 3px solid var(--mt-ring);
-  outline-offset: 3px;
+  outline: var(--mt-focus-ring-width) solid var(--mt-focus-ring);
+  outline-offset: var(--mt-focus-ring-offset);
 }
 
 ::selection {
@@ -180,7 +293,7 @@ a:focus-visible,
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: var(--mt-line-strong) transparent;
+  scrollbar-color: var(--mt-line-control) transparent;
 }
 
 /* A hairline scrollbar keeps dense lists calm on both color schemes. */
@@ -192,7 +305,7 @@ a:focus-visible,
 ::-webkit-scrollbar-thumb {
   border: 3px solid transparent;
   border-radius: 999px;
-  background-color: var(--mt-line-strong);
+  background-color: var(--mt-line-control);
   background-clip: content-box;
 }
 
@@ -223,7 +336,7 @@ html:root {
   --el-color-primary-light-5: color-mix(in srgb, var(--mt-accent) 52%, var(--mt-surface));
   --el-color-primary-light-7: color-mix(in srgb, var(--mt-accent) 34%, var(--mt-surface));
   --el-color-primary-light-8: color-mix(in srgb, var(--mt-accent) 24%, var(--mt-surface));
-  --el-color-primary-light-9: color-mix(in srgb, var(--mt-accent) 14%, var(--mt-surface));
+  --el-color-primary-light-9: var(--mt-accent-tint);
   --el-color-primary-dark-2: var(--mt-accent-hover);
 
   --el-color-success: var(--mt-brand);
@@ -231,10 +344,10 @@ html:root {
   --el-color-danger: var(--mt-danger);
   --el-color-danger-light-9: var(--mt-danger-tint);
   --el-color-error: var(--mt-danger);
-  --el-color-warning: #bf8430;
-  --el-color-warning-light-9: #fbf1e1;
-  --el-color-info: var(--mt-ink-soft);
-  --el-color-info-light-9: var(--mt-surface-muted);
+  --el-color-warning: var(--mt-warning);
+  --el-color-warning-light-9: var(--mt-warning-tint);
+  --el-color-info: var(--mt-accent);
+  --el-color-info-light-9: var(--mt-accent-tint);
 
   --el-bg-color: var(--mt-surface);
   --el-bg-color-page: var(--mt-canvas);
@@ -244,7 +357,7 @@ html:root {
   --el-text-color-regular: var(--mt-ink);
   --el-text-color-secondary: var(--mt-ink-muted);
   --el-text-color-placeholder: var(--mt-ink-soft);
-  --el-text-color-disabled: var(--mt-ink-soft);
+  --el-text-color-disabled: var(--mt-disabled-ink);
 
   --el-border-color: var(--mt-line);
   --el-border-color-light: var(--mt-line);
@@ -252,7 +365,7 @@ html:root {
   --el-border-color-extra-light: var(--mt-line);
   --el-border-color-dark: var(--mt-line-strong);
   --el-border-color-darker: var(--mt-line-strong);
-  --el-border-color-hover: var(--mt-line-strong);
+  --el-border-color-hover: var(--mt-line-control);
 
   --el-fill-color: var(--mt-surface-muted);
   --el-fill-color-light: var(--mt-surface-muted);
@@ -270,9 +383,9 @@ html:root {
   --el-border-radius-base: 10px;
   --el-border-radius-small: 8px;
 
-  --el-disabled-bg-color: var(--mt-surface-muted);
-  --el-disabled-text-color: var(--mt-ink-soft);
-  --el-disabled-border-color: var(--mt-line);
+  --el-disabled-bg-color: var(--mt-disabled-bg);
+  --el-disabled-text-color: var(--mt-disabled-ink);
+  --el-disabled-border-color: var(--mt-disabled-line);
 
   --el-skeleton-color: var(--mt-surface-sunken);
   --el-skeleton-to-color: var(--mt-surface-sunken);
@@ -308,7 +421,7 @@ html:root {
 }
 
 .el-message-box.el-message-box {
-  --el-messagebox-border-radius: 16px;
+  --el-messagebox-border-radius: 18px;
   border: 1px solid var(--mt-line);
   background-color: var(--mt-surface);
   box-shadow: var(--mt-shadow-raised);
@@ -319,11 +432,12 @@ html:root {
   font-weight: 600;
 }
 
+/* Inline messages are controls, not overlays: md radius instead of xl. */
 .el-message.el-message {
   --el-message-bg-color: var(--mt-surface);
   --el-message-border-color: var(--mt-line);
   --el-message-text-color: var(--mt-ink);
-  border-radius: 12px;
+  border-radius: 10px;
   box-shadow: var(--mt-shadow-raised);
 }
 
@@ -332,20 +446,20 @@ html:root {
 }
 
 .el-switch.el-switch {
-  --el-switch-off-color: var(--mt-line-strong);
+  --el-switch-off-color: var(--mt-line-control);
 }
 
 .el-radio.el-radio {
   --el-radio-text-color: var(--mt-ink-muted);
-  --el-radio-input-border-color: var(--mt-line-strong);
+  --el-radio-input-border-color: var(--mt-line-control);
   height: 32px;
   margin-right: 18px;
 }
 
 .el-input.el-input {
   --el-input-bg-color: var(--mt-surface);
-  --el-input-border-color: var(--mt-line);
-  --el-input-hover-border-color: var(--mt-line-strong);
+  --el-input-border-color: var(--mt-line-control);
+  --el-input-hover-border-color: var(--mt-ink-soft);
   --el-input-focus-border-color: var(--mt-accent);
   --el-input-text-color: var(--mt-ink);
   --el-input-placeholder-color: var(--mt-ink-soft);
@@ -353,8 +467,8 @@ html:root {
 
 .el-input-number.el-input-number {
   --el-input-bg-color: var(--mt-surface);
-  --el-input-border-color: var(--mt-line);
-  --el-input-hover-border-color: var(--mt-line-strong);
+  --el-input-border-color: var(--mt-line-control);
+  --el-input-hover-border-color: var(--mt-ink-soft);
 }
 
 .el-popper.is-light.is-light {
@@ -406,14 +520,14 @@ html:root {
   min-height: 42px;
   padding: 0 13px;
   background-color: var(--mt-surface-muted);
-  box-shadow: 0 0 0 1px var(--mt-line) inset;
+  box-shadow: 0 0 0 1px var(--mt-line-control) inset;
   transition:
     background-color 160ms ease,
     box-shadow 160ms ease;
 }
 
 .custom-form .el-input__wrapper:hover {
-  box-shadow: 0 0 0 1px var(--mt-line-strong) inset;
+  box-shadow: 0 0 0 1px var(--mt-ink-soft) inset;
 }
 
 .custom-form .el-input__wrapper.is-focus {

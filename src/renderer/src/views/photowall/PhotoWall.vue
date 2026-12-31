@@ -506,7 +506,7 @@ onMounted(load)
     </header>
 
     <div class="flex flex-col gap-5">
-      <section v-if="loadFailed && !loading" class="app-surface rounded-[18px] p-6" role="alert">
+      <section v-if="loadFailed && !loading" class="app-surface rounded-2xl p-6" role="alert">
         <h2 class="mb-2 text-[15px] font-semibold">{{ t.recoveryTitle }}</h2>
         <p class="mb-3 text-xs text-ink-muted">{{ t.recoveryHint }}</p>
         <button type="button" class="btn-secondary" :disabled="clearing" @click="load">
@@ -514,8 +514,8 @@ onMounted(load)
         </button>
       </section>
       <!-- Photo and portrait uploads -->
-      <div class="grid gap-[18px] md:grid-cols-2">
-        <section class="app-surface rounded-[18px] p-6">
+      <div class="grid gap-5 md:grid-cols-2">
+        <section class="app-surface rounded-2xl p-6">
           <h2 class="mb-3 text-[15px] font-semibold">{{ t.photos }}</h2>
           <p class="mb-4 text-xs text-ink-muted">
             {{ t.photoCount.replace('{count}', String(state.photoCount)) }}
@@ -559,7 +559,7 @@ onMounted(load)
           />
         </section>
 
-        <section class="app-surface rounded-[18px] p-6">
+        <section class="app-surface rounded-2xl p-6">
           <h2 class="mb-3 text-[15px] font-semibold">{{ t.portrait }}</h2>
           <p class="mb-2 text-xs leading-relaxed text-ink-muted" data-testid="portrait-guidance">
             {{ t.roleTip }}
@@ -608,7 +608,7 @@ onMounted(load)
       <!-- Open photo wall settings -->
       <button
         type="button"
-        class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-2xl p-5 text-left transition-colors hover:border-brand-line lg:p-6"
+        class="app-surface flex w-full cursor-pointer items-center gap-3 rounded-2xl p-5 text-left transition-colors hover:border-line-strong lg:p-6"
         data-testid="open-photowall-settings"
         @click="settingsVisible = true"
       >
@@ -795,20 +795,9 @@ onMounted(load)
   background: var(--mt-danger);
 }
 
-/* Solid placeholder block; the tone pulses instead of using a gradient sweep. */
+/* Solid placeholder block; loading semantics come from role=status copy, so the
+   tone stays static (the old opacity pulse is removed along with gradient sweeps). */
 .photo-skeleton {
   background: var(--mt-surface-sunken);
-  animation: photo-skeleton-pulse 1.6s ease-in-out infinite;
-}
-
-@keyframes photo-skeleton-pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.55;
-  }
 }
 </style>
