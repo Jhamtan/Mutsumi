@@ -7,24 +7,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Changed
-
-- Refresh the interface with the reviewed blue-green flat design: hairline card
-  borders instead of shadows, one hover/selected/disabled language for controls,
-  solid focus rings, and unified 16px card radii across both workspaces and themes.
-- Raise the smallest labels to 11px, step secondary text up one notch on windows
-  at least 1440px wide, and brighten dark-theme secondary text for readability.
-- Use semantic notice colors: success green, info and selection blue, warning
-  amber from a theme-aware palette instead of hard-coded tints.
-
-### Fixed
-
-- Fix dark-theme controls losing their rounded corners and itinerary leg labels
-  inheriting oversized text: theme-independent scales are now shared by both
-  color schemes instead of being declared per theme.
-- Keep disabled controls readable with dedicated disabled colors instead of
-  translucent opacity, in both the app controls and Element Plus widgets.
-
 ### Added
 
 - Open the Mortis music workspace from Home or switch between workspaces in
@@ -53,6 +35,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and artist, paste or import an LRC file, and mark a track as instrumental.
   Unmatched and failed lookups cool down before retrying, and manually saved
   lyrics are never overwritten by automatic lookups.
+
+### Changed
+
+- Refresh the interface with a flat blue-green design: hairline card borders
+  instead of shadows, one hover/selected/disabled language for controls, solid
+  focus rings, and unified 16px card radii across both workspaces and themes.
+- Raise the smallest labels to 11px, step secondary text up one notch on windows
+  at least 1440px wide, and brighten dark-theme secondary text for readability.
+- Use semantic notice colors: success green, info and selection blue, warning
+  amber from a theme-aware palette instead of hard-coded tints.
+
+### Fixed
+
+- Fix dark-theme controls losing their rounded corners and itinerary leg labels
+  inheriting oversized text: theme-independent scales are now shared by both
+  color schemes instead of being declared per theme.
+- Keep disabled controls readable with dedicated disabled colors instead of
+  translucent opacity, in both the app controls and Element Plus widgets.
 
 ## [1.0.5] - 2026-12-05
 
