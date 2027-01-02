@@ -1,3 +1,10 @@
+/**
+ * Paged loader for photo wall preview copies.
+ *
+ * Reads pages through a session operation, re-checking it between requests so an old page
+ * cannot continue under a new account, and rejects inconsistent totals, cursors or image
+ * payloads before the renderer displays them.
+ */
 import type { IpcResponse, PhotoWallPhotoDTO } from '@common/types'
 import {
   PHOTOWALL_MAX_IMAGES,

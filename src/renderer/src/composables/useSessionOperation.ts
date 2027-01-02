@@ -1,3 +1,10 @@
+/**
+ * Session-scoped operation guard for renderer actions.
+ *
+ * Captures the account session, route and mount lifetime so asynchronous work from an older
+ * page cannot call IPC or update state after navigation, sign-out or unmount. Expired sessions
+ * and locked notebooks redirect back to a safe route instead of leaking a stale account view.
+ */
 import { onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import type { Router } from 'vue-router'

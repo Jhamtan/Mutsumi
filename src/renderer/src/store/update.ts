@@ -1,3 +1,10 @@
+/**
+ * Pinia store for the renderer's auto-update state.
+ *
+ * Subscribes to main-process update events before reading the startup snapshot, reconciles
+ * out-of-order progress and ready events per version, and exposes dialogs and actions while
+ * keeping updates independent of the account session and current route.
+ */
 import type { UpdateInfoDTO, UpdateStatusDTO } from '@common/types'
 import { useI18nStore } from '@renderer/i18n'
 import { useUserStore } from '@renderer/store/user'
