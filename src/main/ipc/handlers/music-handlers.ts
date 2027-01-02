@@ -10,7 +10,6 @@
 import { BrowserWindow, dialog, ipcMain, shell } from 'electron'
 import type { IpcMainInvokeEvent, OpenDialogOptions, WebContents } from 'electron'
 import { z } from 'zod'
-import type { TrackLyricDTO } from '../../../common/music'
 import { AppError } from '../../errors'
 import logger from '../../logger'
 import type { MusicModule } from '../../music'
@@ -94,20 +93,7 @@ export function registerMusicHandlers({
     )
   }
 
-  // Change events are advisory: the committed row is already cached for the next read.
-  function publishLyric(
-    event: IpcMainInvokeEvent,
-    guard: OperationGuard,
-    lyric: TrackLyricDTO
-  ): void {
-    try {
-      guard()
-      event.sender.send('music:lyrics:changed', lyric)
-    } catch {
-      // A closed or logged-out window simply misses the notification.
-    }
-  }
-
+  // Explicit lyric mutations are broadcast by LyricService.onChange to every window of the user.
   handle('music:storage:get', noArgs, () => files.getStorage())
   handle('music:storage:choose', noArgs, async (_value, { guard }, event) => {
     const [parent] = await choose(event, { properties: ['openDirectory', 'createDirectory'] })
@@ -227,30 +213,16 @@ export function registerMusicHandlers({
   handle(
     'music:lyrics:search',
     LyricSearchSchema,
-    async (input, { userId, guard }, event) => {
-      const result = await lyrics.search(userId, input, guard)
-      if (result.lyric && !result.preserved) publishLyric(event, guard, result.lyric)
-      return result
-    },
+    (input, { userId, guard }) => lyrics.search(userId, input, guard),
     { rateLimit: { bucket: 'music:lyrics:search', maxRequests: 10, windowMs: 60_000 } }
   )
-  handle(
-    'music:lyrics:instrumental',
-    LyricTrackSchema,
-    async ({ trackId }, { userId, guard }, event) => {
-      const lyric = await lyrics.markInstrumental(userId, trackId, guard)
-      publishLyric(event, guard, lyric)
-      return lyric
-    }
+  handle('music:lyrics:instrumental', LyricTrackSchema, ({ trackId }, { userId, guard }) =>
+    lyrics.markInstrumental(userId, trackId, guard)
   )
   handle(
     'music:lyrics:save',
     LyricSaveSchema,
-    async (input, { userId, guard }, event) => {
-      const lyric = await lyrics.save(userId, input, guard)
-      publishLyric(event, guard, lyric)
-      return lyric
-    },
+    (input, { userId, guard }) => lyrics.save(userId, input, guard),
     // Two 100k-character fields may take up to four UTF-8 bytes per code point.
     { maxPayloadBytes: 1024 * 1024 }
   )

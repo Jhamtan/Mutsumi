@@ -735,7 +735,8 @@ export const useMusicStore = defineStore('music', () => {
   async function refreshLyrics(): Promise<boolean> {
     const scope = activeSession()
     const trackId = state.value.trackId
-    if (!scope || trackId === null || lyricPending.value) return false
+    if (!scope || trackId === null || preview.value || previewPending.value || lyricPending.value)
+      return false
     await loadLyrics(scope, trackId, false)
     return true
   }

@@ -315,7 +315,7 @@ describe('music IPC boundary and preload', () => {
     })
   })
 
-  it('validates lyric channels and publishes changes only for committed, authorized updates', async () => {
+  it('validates lyric channels and leaves change broadcasts to LyricService listeners', async () => {
     mocks.getLyrics.mockReset()
     mocks.requestLyrics.mockReset()
     mocks.searchLyrics.mockReset()
@@ -386,7 +386,7 @@ describe('music IPC boundary and preload', () => {
       { trackId: 4, source: 'qqmusic', title: 'Custom', artist: 'Singer' },
       expect.any(Function)
     )
-    expect(send).toHaveBeenCalledWith('music:lyrics:changed', dto)
+    expect(send).not.toHaveBeenCalled()
     send.mockClear()
     mocks.searchLyrics.mockResolvedValueOnce({
       lyric: dto,
@@ -410,7 +410,7 @@ describe('music IPC boundary and preload', () => {
       { trackId: 4, lrcText: '[00:01.00]Line', translatedLrcText: null },
       expect.any(Function)
     )
-    expect(send).toHaveBeenCalledWith('music:lyrics:changed', dto)
+    expect(send).not.toHaveBeenCalled()
     await expect(
       call('lyrics:save', event, { trackId: 4, lrcText: '', translatedLrcText: null })
     ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
@@ -427,10 +427,7 @@ describe('music IPC boundary and preload', () => {
       success: true
     })
     expect(mocks.markLyricsInstrumental).toHaveBeenCalledWith(21, 4, expect.any(Function))
-    expect(send).toHaveBeenCalledWith(
-      'music:lyrics:changed',
-      expect.objectContaining({ status: 'instrumental' })
-    )
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('rate limits explicit lyric searches per window', async () => {
@@ -453,5 +450,104 @@ describe('music IPC boundary and preload', () => {
       code: 'RATE_LIMITED'
     })
     expect(mocks.searchLyrics).toHaveBeenCalledTimes(10)
+  })
+
+  it('enforces 100k-character lyric save limits inside the 1 MiB IPC payload budget', async () => {
+    mocks.saveLyrics.mockReset()
+    const { event, sender } = createIpcEvent()
+    Object.assign(sender, { send: vi.fn() })
+    setSession(event, 23)
+    const maxText = '\u6b4c'.repeat(100_000)
+    mocks.saveLyrics.mockResolvedValue({
+      trackId: 4,
+      source: 'manual',
+      providerTrackId: null,
+      lrcText: maxText,
+      translatedLrcText: maxText,
+      status: 'matched',
+      errorCode: null,
+      matchedAt: '2026-01-01T00:00:00.000Z',
+      retryAfter: null,
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    })
+    await expect(
+      call('lyrics:save', event, {
+        trackId: 4,
+        lrcText: maxText,
+        translatedLrcText: maxText
+      })
+    ).resolves.toMatchObject({ success: true })
+    expect(mocks.saveLyrics).toHaveBeenCalledTimes(1)
+
+    await expect(
+      call('lyrics:save', event, {
+        trackId: 4,
+        lrcText: `${maxText}x`,
+        translatedLrcText: null
+      })
+    ).resolves.toMatchObject({ success: false, code: 'INVALID_INPUT' })
+    expect(mocks.saveLyrics).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores destroyed senders and skips revoked background pushes', async () => {
+    mocks.requestLyrics.mockReset()
+    mocks.searchLyrics.mockReset()
+    mocks.saveLyrics.mockReset()
+    mocks.markLyricsInstrumental.mockReset()
+    const { event, sender } = createIpcEvent()
+    const send = vi.fn(() => {
+      throw new Error('Object has been destroyed')
+    })
+    Object.assign(sender, { send })
+    setSession(event, 24)
+    const dto = {
+      trackId: 4,
+      source: 'manual',
+      providerTrackId: null,
+      lrcText: '[00:01.00]Line',
+      translatedLrcText: null,
+      status: 'matched',
+      errorCode: null,
+      matchedAt: '2026-01-01T00:00:00.000Z',
+      retryAfter: null,
+      updatedAt: '2026-01-01T00:00:00.000Z'
+    }
+    mocks.saveLyrics.mockResolvedValueOnce(dto)
+    await expect(
+      call('lyrics:save', event, { trackId: 4, lrcText: '[00:01.00]Line' })
+    ).resolves.toMatchObject({ success: true, data: dto })
+    mocks.searchLyrics.mockResolvedValueOnce({
+      lyric: dto,
+      outcome: 'matched',
+      errorCode: null,
+      preserved: false
+    })
+    await expect(call('lyrics:search', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true
+    })
+    mocks.markLyricsInstrumental.mockResolvedValueOnce({
+      ...dto,
+      status: 'instrumental',
+      lrcText: null
+    })
+    await expect(call('lyrics:instrumental', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true
+    })
+    expect(send).not.toHaveBeenCalled()
+
+    let deferredNotify: ((lyric: typeof dto) => void) | undefined
+    mocks.requestLyrics.mockImplementationOnce(async (_userId, _trackId, _guard, notify) => {
+      deferredNotify = notify
+      return { lyric: null, searching: true }
+    })
+    await expect(call('lyrics:request', event, { trackId: 4 })).resolves.toMatchObject({
+      success: true,
+      data: { lyric: null, searching: true }
+    })
+    send.mockClear()
+    clearSession(event)
+    // Once the session is revoked, the late background callback must not send to the sender.
+    deferredNotify?.(dto)
+    expect(send).not.toHaveBeenCalled()
   })
 })

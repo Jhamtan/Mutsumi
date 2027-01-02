@@ -189,6 +189,19 @@ export function requireSession(event: IpcMainInvokeEvent): number {
   return userId
 }
 
+/**
+ * Returns active, trusted senders currently authenticated as the given user.
+ */
+export function getUserSessionSenders(userId: number): WebContents[] {
+  const result: WebContents[] = []
+  for (const [sender, sessionUserId] of sessions) {
+    if (sessionUserId === userId && trustedSenders.has(sender) && !sender.isDestroyed()) {
+      result.push(sender)
+    }
+  }
+  return result
+}
+
 /** Captures user identity for awaits and the transaction's pre-commit decision. */
 export function captureSession(event: IpcMainInvokeEvent): {
   userId: number

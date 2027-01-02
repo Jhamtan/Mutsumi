@@ -34,9 +34,14 @@ interface NeteaseCandidate {
   durationSeconds: number | null
 }
 
+const NETEASE_BUSINESS_FIELDS = ['code', 'result', 'lrc', 'tlyric', 'nolyric', 'uncollected']
+
 function neteasePayload(payload: unknown): Record<string, unknown> {
   const record = lyricObject(payload)
   if (!record) throw lyricError('LYRIC_PARSE_FAILED')
+  if (!NETEASE_BUSINESS_FIELDS.some((field) => record[field] !== undefined)) {
+    throw lyricError('LYRIC_PARSE_FAILED')
+  }
   const code = typeof record.code === 'number' ? record.code : null
   if (code === 429) throw lyricError('LYRIC_RATE_LIMITED')
   if (code !== null && code !== 200) throw lyricError('LYRIC_UNAVAILABLE')

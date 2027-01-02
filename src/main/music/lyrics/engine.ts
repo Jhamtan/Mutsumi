@@ -8,7 +8,7 @@
  * finished without an error is a definitive `not_found`. Cancellation errors are never
  * converted into a result.
  */
-import { isLyricAppError } from './errors'
+import { isLyricAppError, lyricError } from './errors'
 import { LrclibProvider } from './lrclib'
 import { NeteaseProvider } from './netease'
 import { QqmusicProvider } from './qqmusic'
@@ -27,9 +27,13 @@ import {
   type LyricSearchTerm
 } from './types'
 
+export const LYRIC_SEARCH_TIMEOUT_MS = 20_000
+
 export interface LyricEngineOptions extends LyricProviderOptions {
   /** Test or caller overrides; a missing source falls back to the default provider. */
   providers?: Partial<Record<LyricProviderSource, LyricProvider>>
+  /** Total wall-clock budget for the whole sequential search. */
+  searchTimeoutMs?: number
 }
 
 interface LyricProviderFailure {
@@ -48,10 +52,14 @@ function normalizeLyricBlock(value: string | null | undefined): string | null {
 export class LyricEngine implements LyricSearchEngine {
   private readonly injectedProviders: Partial<Record<LyricProviderSource, LyricProvider>>
   private readonly providerOptions: LyricProviderOptions
+  private readonly clock: () => number
+  private readonly searchTimeoutMs: number
   private readonly lazyProviders = new Map<LyricProviderSource, LyricProvider>()
 
   constructor(options: LyricEngineOptions = {}) {
     this.injectedProviders = options.providers ?? {}
+    this.clock = options.clock ?? Date.now
+    this.searchTimeoutMs = Math.max(1, options.searchTimeoutMs ?? LYRIC_SEARCH_TIMEOUT_MS)
     this.providerOptions = {
       fetcher: options.fetcher,
       clock: options.clock,
@@ -70,6 +78,12 @@ export class LyricEngine implements LyricSearchEngine {
     guard: () => void
   ): Promise<LyricEngineResult> {
     guard()
+    const deadline = this.clock() + this.searchTimeoutMs
+    const budgetGuard = (): void => {
+      // Always check caller cancellation first so OPERATION_CANCELLED wins over timeout.
+      guard()
+      if (this.clock() >= deadline) throw lyricError('LYRIC_TIMEOUT')
+    }
     const terms: LyricSearchTerm[] = buildLyricSearchTerms(query, request.override).slice(
       0,
       MAX_ROUNDS_PER_PROVIDER
@@ -82,17 +96,20 @@ export class LyricEngine implements LyricSearchEngine {
       guard()
       const provider = this.resolveProvider(source)
       for (const term of terms) {
-        guard()
         let match: LyricProviderMatch | null
         try {
-          match = await provider.lookup({ ...term }, guard)
+          budgetGuard()
+          match = await provider.lookup({ ...term }, budgetGuard)
+          budgetGuard()
         } catch (error) {
           // Only expected lyric failures trigger fallback; cancellation and bugs propagate.
           if (!isLyricAppError(error)) throw error
+          if (this.clock() >= deadline) {
+            return { status: 'error', source, errorCode: 'LYRIC_TIMEOUT' }
+          }
           failure = { source, errorCode: error.code }
           break
         }
-        guard()
         if (!match) continue
         const result = this.toResult(source, match)
         if (result) return result

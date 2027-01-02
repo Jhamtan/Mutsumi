@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { AppError } from '../../../src/main/errors'
 import logger from '../../../src/main/logger'
-import { LyricEngine, createLyricEngine } from '../../../src/main/music/lyrics/engine'
+import {
+  LYRIC_SEARCH_TIMEOUT_MS,
+  LyricEngine,
+  createLyricEngine
+} from '../../../src/main/music/lyrics/engine'
 import {
   isLyricAppError,
   isLyricErrorCode,
@@ -543,6 +547,214 @@ describe('LyricEngine', () => {
     expect(hosts.filter((host) => host === 'music.163.com')).toHaveLength(2)
     expect(hosts).not.toContain('c.y.qq.com')
   })
+
+  it('stops on an LRCLIB match without querying fallback providers for translations', async () => {
+    const lrclib = fakeProvider('lrclib', async () => ({
+      status: 'matched',
+      providerTrackId: 'l-1',
+      lrcText: '[00:00.00]original only',
+      translatedLrcText: null
+    }))
+    const netease = fakeProvider('netease', async () => ({
+      status: 'matched',
+      providerTrackId: 'n-1',
+      lrcText: '[00:00.00]original only',
+      translatedLrcText: '[00:00.00]translated'
+    }))
+    const qqmusic = fakeProvider('qqmusic')
+    const engine = createLyricEngine({ providers: { lrclib, netease, qqmusic } })
+
+    await expect(engine.search(query, { source: 'auto' }, live)).resolves.toEqual({
+      status: 'matched',
+      source: 'lrclib',
+      providerTrackId: 'l-1',
+      lrcText: '[00:00.00]original only',
+      translatedLrcText: null
+    })
+    expect(lrclib.lookup).toHaveBeenCalledTimes(1)
+    expect(netease.lookup).not.toHaveBeenCalled()
+    expect(qqmusic.lookup).not.toHaveBeenCalled()
+  })
+
+  it('bounds worst-case sequential latency across all three providers on round-one timeout', async () => {
+    let now = 0
+    const hosts: string[] = []
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      hosts.push(inputUrl(input).hostname)
+      now += 8_000
+      const abort = new Error('timeout')
+      abort.name = 'TimeoutError'
+      throw abort
+    })
+    const engine = createLyricEngine({
+      fetcher,
+      clock: () => now,
+      sleep: async (ms) => {
+        now += ms
+      },
+      throttleMs: 500,
+      timeoutMs: 8_000,
+      retryDelayMs: 250
+    })
+    const result = await engine.search(query, { source: 'auto' }, live)
+    // The default 20s budget is exhausted while the NetEase request is in flight; the
+    // in-flight timeout may finish, but no further provider or retry is attempted.
+    expect(now).toBe(24_250)
+    expect(hosts).toEqual(['lrclib.net', 'lrclib.net', 'music.163.com'])
+    expect(result).toEqual({
+      status: 'error',
+      source: 'netease',
+      errorCode: 'LYRIC_TIMEOUT'
+    })
+  })
+
+  it('stops slow-missing rounds once the default 20s search budget is exhausted', async () => {
+    let now = 0
+    const callsByHost = new Map<string, number>()
+    const fetcher = vi.fn<typeof fetch>(async (input) => {
+      const url = inputUrl(input)
+      const host = url.hostname
+      const count = (callsByHost.get(host) ?? 0) + 1
+      callsByHost.set(host, count)
+      const shouldTimeout =
+        (host === 'lrclib.net' && count >= 3) ||
+        (host === 'music.163.com' && count === 6) ||
+        (host === 'c.y.qq.com' && count === 6)
+      now += 8_000
+      if (shouldTimeout) {
+        const abort = new Error('timeout')
+        abort.name = 'TimeoutError'
+        throw abort
+      }
+      if (host === 'lrclib.net') return jsonResponse([])
+      if (host === 'music.163.com') {
+        const keyword = url.searchParams.get('s') ?? ''
+        const title = keyword.replace(` ${query.artist}`, '')
+        return url.pathname === '/api/search/get'
+          ? jsonResponse({
+              code: 200,
+              result: {
+                songs: [
+                  { id: count, name: title, artists: [{ name: query.artist }], duration: 215000 }
+                ]
+              }
+            })
+          : jsonResponse({ code: 200, nolyric: true })
+      }
+      const keyword = url.searchParams.get('w') ?? ''
+      const title = keyword.replace(` ${query.artist}`, '')
+      return url.pathname === '/soso/fcgi-bin/search_cp'
+        ? jsonResponse({
+            code: 0,
+            data: {
+              song: {
+                list: [
+                  {
+                    songmid: `m-${count}`,
+                    songname: title,
+                    singer: [{ name: query.artist }],
+                    interval: 215
+                  }
+                ]
+              }
+            }
+          })
+        : jsonResponse({ code: 0, lyric: '' })
+    })
+    const engine = createLyricEngine({
+      fetcher,
+      clock: () => now,
+      sleep: async (ms) => {
+        now += ms
+      },
+      throttleMs: 500,
+      timeoutMs: 8_000,
+      retryDelayMs: 250
+    })
+    const result = await engine.search(query, { source: 'auto' }, live)
+    expect(LYRIC_SEARCH_TIMEOUT_MS).toBe(20_000)
+    // LRCLIB slow-misses twice, then its third request starts before the deadline and
+    // times out; the budget check stops before any fallback provider is contacted.
+    expect(now).toBe(24_000)
+    expect([...callsByHost.entries()]).toEqual([['lrclib.net', 3]])
+    expect(result).toEqual({
+      status: 'error',
+      source: 'lrclib',
+      errorCode: 'LYRIC_TIMEOUT'
+    })
+  })
+
+  it('lets caller cancellation win over the search budget deadline', async () => {
+    let now = 0
+    let revoked = false
+    const guard = (): void => {
+      if (revoked) throw cancelledError()
+    }
+    const lrclib = fakeProvider('lrclib', async () => {
+      revoked = true
+      now = LYRIC_SEARCH_TIMEOUT_MS + 5_000
+      return null
+    })
+    const netease = fakeProvider('netease')
+    const qqmusic = fakeProvider('qqmusic')
+    const engine = createLyricEngine({
+      providers: { lrclib, netease, qqmusic },
+      clock: () => now
+    })
+
+    await expect(engine.search(query, { source: 'auto' }, guard)).rejects.toMatchObject({
+      code: 'OPERATION_CANCELLED'
+    })
+    expect(netease.lookup).not.toHaveBeenCalled()
+    expect(qqmusic.lookup).not.toHaveBeenCalled()
+  })
+
+  it('honors a custom search timeout budget', async () => {
+    let now = 0
+    const lrclib = fakeProvider('lrclib', async () => {
+      now += 600
+      return null
+    })
+    const netease = fakeProvider('netease')
+    const qqmusic = fakeProvider('qqmusic')
+    const engine = createLyricEngine({
+      providers: { lrclib, netease, qqmusic },
+      clock: () => now,
+      searchTimeoutMs: 500
+    })
+
+    await expect(engine.search(query, { source: 'auto' }, live)).resolves.toEqual({
+      status: 'error',
+      source: 'lrclib',
+      errorCode: 'LYRIC_TIMEOUT'
+    })
+    expect(lrclib.lookup).toHaveBeenCalledTimes(1)
+    expect(netease.lookup).not.toHaveBeenCalled()
+    expect(qqmusic.lookup).not.toHaveBeenCalled()
+  })
+
+  it('returns a timeout error when the budget runs out before the next provider lookup', async () => {
+    let now = 0
+    const lrclib = fakeProvider('lrclib')
+    const netease = fakeProvider('netease')
+    const qqmusic = fakeProvider('qqmusic')
+    const engine = createLyricEngine({
+      providers: { lrclib, netease, qqmusic },
+      clock: () => (now += 300),
+      searchTimeoutMs: 700
+    })
+
+    await expect(
+      engine.search(query, { source: 'auto', override: { title: 'Single Round' } }, live)
+    ).resolves.toEqual({
+      status: 'error',
+      source: 'netease',
+      errorCode: 'LYRIC_TIMEOUT'
+    })
+    expect(lrclib.lookup).toHaveBeenCalledTimes(1)
+    expect(netease.lookup).not.toHaveBeenCalled()
+    expect(qqmusic.lookup).not.toHaveBeenCalled()
+  })
 })
 
 describe('LrclibProvider', () => {
@@ -800,6 +1012,13 @@ describe('LrclibProvider', () => {
       'LYRIC_PARSE_FAILED'
     )
     expect(wrongShape).toHaveBeenCalledTimes(1)
+
+    const emptyBody = mockFetch(() => new Response('   ', { status: 200 }))
+    await expectLyricFailure(
+      new LrclibProvider({ ...fast, fetcher: emptyBody }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+    expect(emptyBody).toHaveBeenCalledTimes(1)
   })
 
   it('rejects responses larger than the configured size limit', async () => {
@@ -864,6 +1083,51 @@ describe('LrclibProvider', () => {
     expect(results).toEqual([null, null])
     expect(starts).toEqual([0, 500])
     expect(sleeps).toEqual([500])
+  })
+
+  it('re-checks the guard before and after a throttle wait so revoked requests never fetch', async () => {
+    const now = 0
+    let revoked = false
+    const guard = (): void => {
+      if (revoked) throw cancelledError()
+    }
+    const fetcher = mockFetch(() => jsonResponse([]))
+    let sleepStarted = false
+    let releaseSleep: (() => void) | undefined
+    const sleeps: number[] = []
+    const provider = new LrclibProvider({
+      ...fast,
+      throttleMs: 500,
+      fetcher,
+      clock: () => now,
+      sleep: async (ms) => {
+        sleeps.push(ms)
+        sleepStarted = true
+        await new Promise<void>((resolve) => {
+          releaseSleep = resolve
+        })
+      }
+    })
+
+    await expect(provider.lookup(term, live)).resolves.toBeNull()
+    expect(fetcher).toHaveBeenCalledTimes(1)
+
+    // Revoked after entering the queue but before the throttle wait starts.
+    const preWait = provider.lookup(term, guard)
+    revoked = true
+    await expect(preWait).rejects.toMatchObject({ code: 'OPERATION_CANCELLED' })
+    expect(sleeps).toEqual([])
+    expect(fetcher).toHaveBeenCalledTimes(1)
+
+    // Revoked while the queued request is sleeping out the throttle interval.
+    revoked = false
+    const queued = provider.lookup(term, guard)
+    await vi.waitFor(() => expect(sleepStarted).toBe(true))
+    revoked = true
+    releaseSleep!()
+    await expect(queued).rejects.toMatchObject({ code: 'OPERATION_CANCELLED' })
+    expect(sleeps).toEqual([500])
+    expect(fetcher).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -1041,6 +1305,36 @@ describe('NeteaseProvider', () => {
     const wrongShape = mockFetch(() => jsonResponse({ code: 200, result: { songs: 'nope' } }))
     await expectLyricFailure(
       new NeteaseProvider({ ...fast, fetcher: wrongShape }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+
+    const emptyBody = mockFetch(() => new Response('', { status: 200 }))
+    await expectLyricFailure(
+      new NeteaseProvider({ ...fast, fetcher: emptyBody }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+
+    const jsonRateLimited = mockFetch(() => jsonResponse({ code: 429 }))
+    await expectLyricFailure(
+      new NeteaseProvider({ ...fast, fetcher: jsonRateLimited }).lookup(term, live),
+      'LYRIC_RATE_LIMITED'
+    )
+
+    const riskBlocked = mockFetch(() => jsonResponse({ code: -460, message: 'Cheating' }))
+    await expectLyricFailure(
+      new NeteaseProvider({ ...fast, fetcher: riskBlocked }).lookup(term, live),
+      'LYRIC_UNAVAILABLE'
+    )
+
+    // An HTTP 200 empty shell without any business field is a parse failure, not "no result".
+    const emptyShell = mockFetch(() => jsonResponse({}))
+    await expectLyricFailure(
+      new NeteaseProvider({ ...fast, fetcher: emptyShell }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+    const unknownShell = mockFetch(() => jsonResponse({ foo: 'bar' }))
+    await expectLyricFailure(
+      new NeteaseProvider({ ...fast, fetcher: unknownShell }).lookup(term, live),
       'LYRIC_PARSE_FAILED'
     )
   })
@@ -1261,6 +1555,59 @@ describe('QqmusicProvider', () => {
       new QqmusicProvider({ ...fast, fetcher: rejectedCode }).lookup(term, live),
       'LYRIC_UNAVAILABLE'
     )
+
+    const emptyBody = mockFetch(() => new Response('', { status: 200 }))
+    await expectLyricFailure(
+      new QqmusicProvider({ ...fast, fetcher: emptyBody }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+
+    const jsonRateLimited = mockFetch(() => jsonResponse({ code: 0, retcode: 429 }))
+    await expectLyricFailure(
+      new QqmusicProvider({ ...fast, fetcher: jsonRateLimited }).lookup(term, live),
+      'LYRIC_RATE_LIMITED'
+    )
+
+    const riskBlocked = mockFetch(() => jsonResponse({ code: 1000 }))
+    await expectLyricFailure(
+      new QqmusicProvider({ ...fast, fetcher: riskBlocked }).lookup(term, live),
+      'LYRIC_UNAVAILABLE'
+    )
+
+    // An HTTP 200 empty shell without code, retcode or business fields is a parse failure.
+    const emptyShell = mockFetch(() => jsonResponse({}))
+    await expectLyricFailure(
+      new QqmusicProvider({ ...fast, fetcher: emptyShell }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+    const unknownShell = mockFetch(() => jsonResponse({ foo: 'bar' }))
+    await expectLyricFailure(
+      new QqmusicProvider({ ...fast, fetcher: unknownShell }).lookup(term, live),
+      'LYRIC_PARSE_FAILED'
+    )
+
+    const jsonpFetcher = mockFetch((url) => {
+      if (url.pathname === '/soso/fcgi-bin/search_cp') {
+        return new Response(
+          `callback(${JSON.stringify({ code: 0, data: { song: { list: [qqSong()] } } })});`,
+          { status: 200 }
+        )
+      }
+      return new Response(
+        `MusicJsonCallback(${JSON.stringify({ code: 0, lyric: '[00:00.00]jsonp' })})`,
+        {
+          status: 200
+        }
+      )
+    })
+    await expect(
+      new QqmusicProvider({ ...fast, fetcher: jsonpFetcher }).lookup(term, live)
+    ).resolves.toEqual({
+      status: 'matched',
+      providerTrackId: 'mid-1001',
+      lrcText: '[00:00.00]jsonp',
+      translatedLrcText: null
+    })
   })
 })
 

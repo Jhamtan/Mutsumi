@@ -18,7 +18,11 @@ import { Sequelize } from 'sequelize-typescript'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DiaryImage } from '../../../src/main/database/models/diary-image.model'
 import { Diary } from '../../../src/main/database/models/diary.model'
-import { MusicTrack, musicModels } from '../../../src/main/database/models/music.model'
+import {
+  MusicTrack,
+  MusicTrackLyric,
+  musicModels
+} from '../../../src/main/database/models/music.model'
 import { Notebook } from '../../../src/main/database/models/notebook.model'
 import { User } from '../../../src/main/database/models/user.model'
 import { AppError } from '../../../src/main/errors'
@@ -493,5 +497,111 @@ describe('music backend on isolated SQLite and disk storage', () => {
     await expect(playback.control(account, { action: 'play' })).rejects.toMatchObject({
       code: 'MUSIC_FILE_MISSING'
     })
+  })
+
+  it('keeps cached lyrics attached across local deduplication and Bilibili part reordering', async () => {
+    const {
+      imported: [local]
+    } = await files.importLocal(account, [a], false)
+    const {
+      imported: [otherLocal]
+    } = await files.importLocal(other, [a], false)
+    await MusicTrackLyric.create({
+      userId: account.userId,
+      trackId: local.id,
+      source: 'manual',
+      providerTrackId: null,
+      lrcText: '[00:01.00]Owner lyric',
+      translatedLrcText: null,
+      status: 'matched',
+      errorCode: null,
+      matchedAt: new Date(),
+      retryAfter: null
+    })
+    const duplicate = await files.importLocal(account, [a], false)
+    expect(duplicate.duplicates[0].id).toBe(local.id)
+    expect(
+      await MusicTrackLyric.findOne({ where: { userId: account.userId, trackId: local.id } })
+    ).toMatchObject({ source: 'manual', lrcText: '[00:01.00]Owner lyric' })
+    expect(
+      await MusicTrackLyric.count({ where: { userId: other.userId, trackId: otherLocal.id } })
+    ).toBe(0)
+
+    // Missing managed file re-import keeps the track id and its lyric row.
+    const storedLocal = (await files.resolveTrack(account.userId, local.id)).filePath
+    await rm(storedLocal)
+    const restored = await files.importLocal(account, [a], false)
+    expect(restored.duplicates[0].id).toBe(local.id)
+    expect(
+      await MusicTrackLyric.findOne({ where: { userId: account.userId, trackId: local.id } })
+    ).toMatchObject({ source: 'manual', lrcText: '[00:01.00]Owner lyric' })
+
+    const bvid = 'BV1GJ411x7h8'
+    const content = Buffer.from('dedup bilibili audio')
+    vi.spyOn(BilibiliClient.prototype, 'download').mockImplementation(
+      async ({ page = 1 }, path) => {
+        await writeFile(path, content, { flag: 'wx' })
+        return {
+          candidate: {
+            bvid,
+            page,
+            cid: 99,
+            title: 'Bili song',
+            rawTitle: 'Bili song',
+            originalTitle: 'Bili song',
+            translatedTitle: 'Bili song',
+            artist: 'Uploader',
+            metadataSource: 'fallback',
+            album: null,
+            coverUrl: null,
+            durationSeconds: 3,
+            sourceUrl: `https://www.bilibili.com/video/${bvid}?p=${page}`
+          },
+          sizeBytes: content.length,
+          sha256: createHash('sha256').update(content).digest('hex'),
+          codec: 'mp4a.40.2',
+          bitrate: 100_000
+        }
+      }
+    )
+    vi.spyOn(audio, 'inspectAudio').mockResolvedValue({
+      title: 'Bili song',
+      artist: null,
+      album: null,
+      durationSeconds: 3,
+      mimeType: 'audio/mp4',
+      codec: 'MPEG-4/AAC',
+      bitrate: 98_000,
+      sampleRate: 48_000,
+      channels: 2
+    })
+    const [favorite] = await library.listPlaylists(account.userId, guard)
+    const firstPreview = await files.preview(account, { bvid, page: 2 })
+    const savedTrack = await files.confirm(account, {
+      previewId: firstPreview.previewId,
+      playlistId: favorite.id
+    })
+    await MusicTrackLyric.create({
+      userId: account.userId,
+      trackId: savedTrack.id,
+      source: 'netease',
+      providerTrackId: 'n-99',
+      lrcText: '[00:01.00]Bili lyric',
+      translatedLrcText: null,
+      status: 'matched',
+      errorCode: null,
+      matchedAt: new Date(),
+      retryAfter: null
+    })
+    const reorderedPreview = await files.preview(account, { bvid, page: 1 })
+    const mergedTrack = await files.confirm(account, {
+      previewId: reorderedPreview.previewId,
+      playlistId: favorite.id
+    })
+    expect(mergedTrack.id).toBe(savedTrack.id)
+    expect(mergedTrack.page).toBe(1)
+    expect(
+      await MusicTrackLyric.findOne({ where: { userId: account.userId, trackId: savedTrack.id } })
+    ).toMatchObject({ source: 'netease', lrcText: '[00:01.00]Bili lyric' })
   })
 })

@@ -88,18 +88,28 @@ function parseTimed(text: string, offsetMs: number): { timed: TimedLine[]; plain
 function mergeTranslations(original: TimedLine[], translated: TimedLine[]): LrcLine[] {
   const lines: LrcLine[] = original.map(({ time, text }) => ({ time, text, translation: null }))
   if (!translated.length) return lines
+  // Both lists are sorted by time, so the candidate window only moves forward.
+  let start = 0
   for (const entry of translated) {
+    while (start < lines.length && lines[start].time < entry.time - TRANSLATION_TOLERANCE_MS) {
+      start++
+    }
     let best = -1
     let bestDelta = TRANSLATION_TOLERANCE_MS + 1
-    for (let i = 0; i < lines.length; i++) {
+    for (let i = start; i < lines.length; i++) {
       const delta = Math.abs(lines[i].time - entry.time)
-      if (delta < bestDelta) {
+      if (delta > TRANSLATION_TOLERANCE_MS) {
+        if (lines[i].time > entry.time) break
+        continue
+      }
+      const preferUnfilled =
+        lines[i].translation === null && best >= 0 && lines[best].translation !== null
+      if (delta < bestDelta || (delta === bestDelta && preferUnfilled)) {
         bestDelta = delta
         best = i
       }
-      if (lines[i].time > entry.time + TRANSLATION_TOLERANCE_MS) break
     }
-    if (best >= 0 && bestDelta <= TRANSLATION_TOLERANCE_MS) {
+    if (best >= 0) {
       lines[best].translation = entry.text
     }
   }

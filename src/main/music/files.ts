@@ -30,7 +30,7 @@ import logger from '../logger'
 import { inspectAudio, MAX_IMPORT_FILES, stageAudioCopy } from './audio'
 import type { AudioMetadata } from './audio'
 import { BilibiliClient, bilibiliSourceUrl } from './bilibili'
-import { MusicLibrary, trackDto } from './library'
+import { MusicLibrary, clearFailedLyricCache, trackDto } from './library'
 import { MusicMedia } from './media'
 import type { ResolvedAudio } from './media'
 import { MusicStorage, verifiedMusicPath, verifyMusicArea } from './storage'
@@ -451,6 +451,14 @@ export class MusicFiles {
             page,
             sourceUrl
           }
+          const previousTitles = existing
+            ? normalizeTitlePair(
+                existing.originalTitle ?? existing.title,
+                existing.translatedTitle,
+                existing.title
+              )
+            : null
+          const previousArtist = existing?.artist?.trim() || null
           let track: MusicTrack
           if (staged) {
             const values = {
@@ -466,6 +474,21 @@ export class MusicFiles {
             track = await existing.update(details, { transaction })
           } else {
             throw new AppError('Cached audio is unavailable.', 'MUSIC_FILE_MISSING')
+          }
+          if (existing && previousTitles) {
+            const nextTitles = normalizeTitlePair(
+              track.originalTitle ?? track.title,
+              track.translatedTitle,
+              track.title
+            )
+            const nextArtist = track.artist?.trim() || null
+            if (
+              previousTitles.originalTitle !== nextTitles.originalTitle ||
+              previousTitles.translatedTitle !== nextTitles.translatedTitle ||
+              previousArtist !== nextArtist
+            ) {
+              await clearFailedLyricCache(userId, track.id, transaction)
+            }
           }
           await this.library.editPlaylist(userId, playlistId, [track.id], 'add', transaction)
           keep = true

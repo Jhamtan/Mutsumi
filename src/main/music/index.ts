@@ -9,6 +9,7 @@
 import { app, protocol } from 'electron'
 import { dirname } from 'node:path'
 import type { Sequelize } from 'sequelize-typescript'
+import { getUserSessionSenders } from '../ipc/security'
 import { BilibiliClient } from './bilibili'
 import { MusicFiles } from './files'
 import { MusicLibrary } from './library'
@@ -43,7 +44,17 @@ export async function initializeMusic(database: Sequelize): Promise<MusicModule>
     appData: app.getPath('appData')
   })
   const library = new MusicLibrary(database, storage.defaultRoot)
-  const lyrics = new LyricService(database, library, createLyricEngine())
+  const lyrics = new LyricService(database, library, createLyricEngine(), {
+    onChange: (userId, lyric) => {
+      for (const sender of getUserSessionSenders(userId)) {
+        try {
+          sender.send('music:lyrics:changed', lyric)
+        } catch {
+          // Ignore senders destroyed between enumeration and send.
+        }
+      }
+    }
+  })
   const media = new MusicMedia()
   const bilibili = new BilibiliClient()
   const files = new MusicFiles(library, storage, media, bilibili)

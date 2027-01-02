@@ -77,6 +77,7 @@ const en = {
     emptyLyric: 'Enter or import lyric text first.',
     saved: 'Lyrics saved.',
     fileTooLarge: 'The lyric file is too large. Choose a file up to 200 KB.',
+    textTooLong: 'Lyrics text cannot exceed 100,000 characters.',
     readFailed: 'The lyric file could not be read.',
     unsyncedHint:
       'These lyrics have no timestamps, so they do not follow playback or support seeking.',
@@ -158,6 +159,7 @@ const zh: LyricsMessages = {
     emptyLyric: '请先输入或导入歌词内容。',
     saved: '歌词已保存。',
     fileTooLarge: '歌词文件过大，请选择不超过 200 KB 的文件。',
+    textTooLong: '歌词文本不能超过 100,000 个字符。',
     readFailed: '无法读取歌词文件。',
     unsyncedHint: '这些歌词没有时间轴，不会跟随播放进度，也不支持点击跳转。',
     clickToSeekHint: '点击任意一行可跳转到对应播放位置。'

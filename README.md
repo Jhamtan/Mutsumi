@@ -103,7 +103,10 @@ exists. Restarting restores the saved queue and position without autoplay.
   when needed. The lyric panel follows playback, seeks to a clicked line, shows
   translations, switches sources or keywords, imports or pastes LRC text, and
   marks a track as instrumental; manually saved lyrics are never overwritten by
-  automatic lookups.
+  automatic lookups. Editing a track's title, translated title or artist retries
+  a failed lookup, manual lyric changes appear in other windows signed in to the
+  same account, switching tracks cancels stale lookups, and a multi-source
+  search stops after 20 seconds.
 - In **Mortis → Settings → Music file storage**, view the current directory or
   move or copy the managed music and preview cache to another local drive.
 

@@ -34,7 +34,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scrolls to the current line, lets you switch the source or adjust the title
   and artist, paste or import an LRC file, and mark a track as instrumental.
   Unmatched and failed lookups cool down before retrying, and manually saved
-  lyrics are never overwritten by automatic lookups.
+  lyrics are never overwritten by automatic lookups. Manual lyric changes are
+  broadcast to every open window signed in to the same account.
 
 ### Changed
 
@@ -48,6 +49,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Retry lyric lookups immediately after editing a track's title, translated
+  title or artist, and stop stale background lookups when switching tracks.
+  Malformed empty provider responses are reported as errors instead of entering
+  the not-found cooldown.
+- Limit each multi-source lyric search to 20 seconds overall, enforce the
+  100,000-character limit on imported or pasted lyrics before saving, and pair
+  duplicate-timestamp translation lines one-to-one in bilingual LRC files.
 - Fix dark-theme controls losing their rounded corners and itinerary leg labels
   inheriting oversized text: theme-independent scales are now shared by both
   color schemes instead of being declared per theme.

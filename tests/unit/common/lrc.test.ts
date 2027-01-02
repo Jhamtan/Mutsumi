@@ -53,6 +53,44 @@ describe('LRC parsing', () => {
     expect(malformed.synced).toBe(false)
     expect(malformed.plain).toEqual(['Invalid seconds', '[:::]broken'])
   })
+
+  it('handles leading BOM, CRLF line endings and mixed newlines', () => {
+    const doc = parseLrc(
+      '\uFEFF[ar:Artist]\r\n[offset:500]\r\n[00:01.00]First\r\n[00:02.00][00:04.00]Chorus\n[00:05.00]End\r\n',
+      '\uFEFF[00:01.00]Line one\r\n[00:02.00][00:04.00]Refrain\r\n[00:05.10]Tail'
+    )
+    expect(doc.synced).toBe(true)
+    expect(doc.lines).toEqual([
+      { time: 500, text: 'First', translation: 'Line one' },
+      { time: 1_500, text: 'Chorus', translation: 'Refrain' },
+      { time: 3_500, text: 'Chorus', translation: 'Refrain' },
+      { time: 4_500, text: 'End', translation: 'Tail' }
+    ])
+  })
+
+  it('pairs duplicate-timestamp translations with matching lines in order', () => {
+    const doc = parseLrc('[00:05.00]A\n[00:05.00]B', '[00:05.00]Trans A\n[00:05.00]Trans B')
+    expect(doc.lines).toEqual([
+      { time: 5_000, text: 'A', translation: 'Trans A' },
+      { time: 5_000, text: 'B', translation: 'Trans B' }
+    ])
+  })
+
+  it('parses oversized LRC documents and resolves active lines cleanly', () => {
+    const rows = Array.from({ length: 3_000 }, (_, index) => {
+      const minutes = String(Math.floor(index / 60)).padStart(2, '0')
+      const seconds = String(index % 60).padStart(2, '0')
+      return `[${minutes}:${seconds}.00]${'L'.repeat(30)}-${index}`
+    })
+    const source = rows.join('\r\n')
+    expect(source.length).toBeGreaterThan(100_000)
+    const doc = parseLrc(source)
+    expect(doc.synced).toBe(true)
+    expect(doc.lines).toHaveLength(3_000)
+    expect(activeLrcLineIndex(doc.lines, 0)).toBe(0)
+    expect(activeLrcLineIndex(doc.lines, 1_500.5)).toBe(1_500)
+    expect(activeLrcLineIndex(doc.lines, 2_999)).toBe(2_999)
+  })
 })
 
 describe('active LRC line lookup', () => {

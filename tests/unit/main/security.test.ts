@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { createIpcEvent } from '../helpers/ipc-event'
 import {
   assertTrustedSender,
@@ -6,6 +6,7 @@ import {
   clearSession,
   revokeAllSessions,
   requireSession,
+  getUserSessionSenders,
   beginAuthentication,
   captureSender,
   captureSession,
@@ -97,6 +98,60 @@ describe('IPC sessions', () => {
     clearSession(first)
     clearSession(first)
     expect(() => requireSession(first)).toThrow(expect.objectContaining({ code: 'AUTH_REQUIRED' }))
+  })
+
+  it('lists only active trusted windows of one user and delivers broadcasts past send failures', () => {
+    const first = createIpcEvent()
+    const second = createIpcEvent()
+    const foreign = createIpcEvent()
+    const loggedOut = createIpcEvent()
+    const destroyed = createIpcEvent()
+    const untrustedRemoved = createIpcEvent()
+    const firstSend = vi.fn(() => {
+      throw new Error('Object has been destroyed')
+    })
+    const secondSend = vi.fn()
+    const foreignSend = vi.fn()
+    const loggedOutSend = vi.fn()
+    const destroyedSend = vi.fn()
+    const untrustedRemovedSend = vi.fn()
+    Object.assign(first.sender, { send: firstSend })
+    Object.assign(second.sender, { send: secondSend })
+    Object.assign(foreign.sender, { send: foreignSend })
+    Object.assign(loggedOut.sender, { send: loggedOutSend })
+    Object.assign(destroyed.sender, { send: destroyedSend })
+    Object.assign(untrustedRemoved.sender, { send: untrustedRemovedSend })
+
+    setSession(first.event, 42)
+    setSession(second.event, 42)
+    setSession(foreign.event, 7)
+    setSession(loggedOut.event, 42)
+    clearSession(loggedOut.event)
+    setSession(destroyed.event, 42)
+    destroyed.sender.isDestroyed.mockReturnValue(true)
+    setSession(untrustedRemoved.event, 42)
+    untrustedRemoved.sender.emit('destroyed')
+
+    const senders = getUserSessionSenders(42)
+    expect(senders).toEqual([first.sender, second.sender])
+
+    const lyric = { trackId: 4, status: 'matched' }
+    // Mirrors the broadcast loop in src/main/music/index.ts.
+    for (const sender of senders) {
+      try {
+        sender.send('music:lyrics:changed', lyric)
+      } catch {
+        // Ignore senders destroyed between enumeration and send.
+      }
+    }
+    expect(firstSend).toHaveBeenCalledWith('music:lyrics:changed', lyric)
+    expect(secondSend).toHaveBeenCalledExactlyOnceWith('music:lyrics:changed', lyric)
+    expect(foreignSend).not.toHaveBeenCalled()
+    expect(loggedOutSend).not.toHaveBeenCalled()
+    expect(destroyedSend).not.toHaveBeenCalled()
+    expect(untrustedRemovedSend).not.toHaveBeenCalled()
+    expect(getUserSessionSenders(7)).toEqual([foreign.sender])
+    expect(getUserSessionSenders(99)).toEqual([])
   })
 
   it('revokes every session and unlocked key on system lock or shutdown', () => {

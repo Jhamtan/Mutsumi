@@ -44,9 +44,14 @@ interface QqCandidate {
   durationSeconds: number | null
 }
 
+const QQ_BUSINESS_FIELDS = ['code', 'retcode', 'data', 'lyric', 'trans']
+
 function qqPayload(payload: unknown): Record<string, unknown> {
   const record = lyricObject(payload)
   if (!record) throw lyricError('LYRIC_PARSE_FAILED')
+  if (!QQ_BUSINESS_FIELDS.some((field) => record[field] !== undefined)) {
+    throw lyricError('LYRIC_PARSE_FAILED')
+  }
   const codes = [record.code, record.retcode].filter(
     (value): value is number => typeof value === 'number'
   )

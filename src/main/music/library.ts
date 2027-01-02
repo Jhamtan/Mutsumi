@@ -39,6 +39,26 @@ export const MUSIC_QUEUE_LIMIT = 1_000
 const MUSIC_PLAYLIST_LIMIT = 100
 const STORAGE_SETTINGS_ID = 1
 
+/**
+ * Drops cached failure rows after a track's lookup metadata changes so the next
+ * automatic request retries immediately. Manual, matched and instrumental rows stay.
+ */
+export async function clearFailedLyricCache(
+  userId: number,
+  trackId: number,
+  transaction: Transaction
+): Promise<void> {
+  await MusicTrackLyric.destroy({
+    where: {
+      userId,
+      trackId,
+      status: { [Op.in]: ['not_found', 'error'] },
+      [Op.or]: [{ source: null }, { source: { [Op.ne]: 'manual' } }]
+    },
+    transaction
+  })
+}
+
 export function trackDto(track: MusicTrack): MusicTrackDTO {
   const {
     id,
@@ -225,6 +245,12 @@ export class MusicLibrary {
   ): Promise<MusicTrackDTO> {
     return this.write(guard, async (transaction) => {
       const track = await this.requireTrack(userId, input.trackId, transaction)
+      const previousTitles = normalizeTitlePair(
+        track.originalTitle ?? track.title,
+        track.translatedTitle,
+        track.title
+      )
+      const previousArtist = track.artist?.trim() || null
       const titles = normalizeTitlePair(
         input.originalTitle,
         input.translatedTitle,
@@ -241,6 +267,13 @@ export class MusicLibrary {
         },
         { transaction }
       )
+      if (
+        previousTitles.originalTitle !== titles.originalTitle ||
+        previousTitles.translatedTitle !== titles.translatedTitle ||
+        previousArtist !== artist
+      ) {
+        await clearFailedLyricCache(userId, input.trackId, transaction)
+      }
       return trackDto(track)
     })
   }

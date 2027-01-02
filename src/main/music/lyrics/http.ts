@@ -177,7 +177,7 @@ export class LyricHttp {
     guard: () => void,
     options: LyricHttpRequestOptions
   ): Promise<string | null> {
-    return await this.enqueue(async () => {
+    return await this.enqueue(guard, async () => {
       guard()
       const request = new LyricHttpRequest(this.timeoutMs, guard, this.guardPollMs)
       try {
@@ -205,10 +205,14 @@ export class LyricHttp {
     })
   }
 
-  private enqueue<T>(task: () => Promise<T>): Promise<T> {
+  private enqueue<T>(guard: () => void, task: () => Promise<T>): Promise<T> {
     const run = this.queue.then(async () => {
+      guard()
       const wait = this.lastStart + this.throttleMs - this.clock()
-      if (wait > 0) await this.sleep(wait)
+      if (wait > 0) {
+        await this.sleep(wait)
+        guard()
+      }
       this.lastStart = this.clock()
       return await task()
     })

@@ -31,6 +31,8 @@ const ERROR_CODES = [
 type LyricErrorCode = (typeof ERROR_CODES)[number]
 
 const FILE_SIZE_LIMIT = 200 * 1024
+// Matches the IPC LyricSaveSchema limit for each lyric text field.
+const LYRIC_TEXT_MAX_LENGTH = 100_000
 const noticeClass =
   'flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-line bg-surface-muted p-5 text-center text-sm text-ink-muted'
 
@@ -107,7 +109,8 @@ const showPreservedHint = computed(
     canOperate.value
 )
 
-// Search keywords start from the track metadata and are reset whenever the track changes.
+// Search keywords start from the track metadata. Switching tracks resets everything, while
+// same-track metadata edits only refresh fields the user has not edited by hand.
 const searchSource = ref<LyricSearchSource>('auto')
 const searchTitle = ref('')
 const searchArtist = ref('')
@@ -128,19 +131,31 @@ const manualDisabled = computed(() => manualBusy.value || !canOperate.value)
 
 const lineList = ref<HTMLElement | null>(null)
 
+let syncedTrackId: number | null | undefined
+let autoSearch = { title: '', artist: '' }
+
 watch(
-  () => music.currentTrack?.id ?? null,
   () => {
     const track = music.currentTrack
-    searchSource.value = 'auto'
-    searchTitle.value = track ? displayMusicTitle(track) : ''
-    searchArtist.value = track?.artist ?? ''
-    searchError.value = null
-    manualOpen.value = false
-    manualError.value = null
-    savedNotice.value = false
-    lrcDraft.value = ''
-    translatedDraft.value = ''
+    return [track?.id ?? null, track ? displayMusicTitle(track) : '', track?.artist ?? ''] as const
+  },
+  ([trackId, title, artist]) => {
+    if (trackId !== syncedTrackId) {
+      syncedTrackId = trackId
+      searchSource.value = 'auto'
+      searchTitle.value = title
+      searchArtist.value = artist
+      searchError.value = null
+      manualOpen.value = false
+      manualError.value = null
+      savedNotice.value = false
+      lrcDraft.value = ''
+      translatedDraft.value = ''
+    } else {
+      if (searchTitle.value === autoSearch.title) searchTitle.value = title
+      if (searchArtist.value === autoSearch.artist) searchArtist.value = artist
+    }
+    autoSearch = { title, artist }
   },
   { immediate: true }
 )
@@ -228,7 +243,12 @@ function importFile(event: Event): void {
   const reader = new FileReader()
   reader.onload = () => {
     if (music.state.trackId !== trackId) return
-    lrcDraft.value = typeof reader.result === 'string' ? reader.result : ''
+    const text = typeof reader.result === 'string' ? reader.result : ''
+    if (text.length > LYRIC_TEXT_MAX_LENGTH) {
+      manualError.value = copy.value.manual.textTooLong
+      return
+    }
+    lrcDraft.value = text
     translatedDraft.value = ''
     manualError.value = null
   }
@@ -251,10 +271,14 @@ async function saveManual(): Promise<void> {
     manualError.value = copy.value.manual.emptyLyric
     return
   }
+  const translated = translatedDraft.value.trim()
+  if (lrcText.length > LYRIC_TEXT_MAX_LENGTH || translated.length > LYRIC_TEXT_MAX_LENGTH) {
+    manualError.value = copy.value.manual.textTooLong
+    return
+  }
   const trackId = music.state.trackId
   manualSaving.value = true
   try {
-    const translated = translatedDraft.value.trim()
     const ok = await music.saveLyrics({
       lrcText,
       translatedLrcText: translated || null
@@ -299,7 +323,7 @@ async function saveManual(): Promise<void> {
                 ? 'bg-accent-tint text-accent-ink'
                 : 'bg-brand-tint text-brand-ink'
             "
-            data-testid="mortis-lyrics-source"
+            data-testid="mortis-lyrics-source-badge"
             >{{ sourceLabel }}</span
           >
           <span

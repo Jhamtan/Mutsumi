@@ -411,9 +411,20 @@ describe('Music store lyrics', () => {
     await expect(music.searchLyrics({ source: 'auto', title: 'Anything' })).resolves.toBe(false)
     await expect(music.saveLyrics({ lrcText: '[00:01.00]New line' })).resolves.toBe(false)
     await expect(music.markLyricsInstrumental()).resolves.toBe(false)
+    await expect(music.refreshLyrics()).resolves.toBe(false)
     expect(backend.searchLyrics).not.toHaveBeenCalled()
     expect(backend.saveLyrics).not.toHaveBeenCalled()
     expect(backend.markLyricsInstrumental).not.toHaveBeenCalled()
+    expect(backend.getLyrics).toHaveBeenCalledTimes(reads)
+    expect(backend.requestLyrics).toHaveBeenCalledTimes(requests)
+
+    music.exitPreview()
+    await settle()
+    music.previewPending = true
+    await expect(music.refreshLyrics()).resolves.toBe(false)
+    expect(backend.getLyrics).toHaveBeenCalledTimes(reads)
+    expect(backend.requestLyrics).toHaveBeenCalledTimes(requests)
+    expect(music.lyrics).toEqual(cached)
   })
 
   it('saves manual lyrics, trims fields and rejects empty text without IPC', async () => {
@@ -683,7 +694,7 @@ describe('Lyrics panel', () => {
     const wrapper = mountPanel(context.pinia)
     await settle()
     await wrapper.vm.$nextTick()
-    expect(wrapper.get('[data-testid="mortis-lyrics-source"]').text()).toBe('LRCLIB')
+    expect(wrapper.get('[data-testid="mortis-lyrics-source-badge"]').text()).toBe('LRCLIB')
     expect(wrapper.text()).toContain('First line')
     expect(wrapper.text()).toContain('Second translation')
     expect(wrapper.text()).toContain('Third line')
@@ -855,7 +866,66 @@ describe('Lyrics panel', () => {
       artist: 'Edited artist'
     })
     expect(wrapper.text()).toContain('Found line')
-    expect(wrapper.get('[data-testid="mortis-lyrics-source"]').text()).toBe('NetEase Cloud Music')
+    expect(wrapper.get('[data-testid="mortis-lyrics-source-badge"]').text()).toBe(
+      'NetEase Cloud Music'
+    )
+  })
+
+  it('syncs search fields with same-track metadata edits without overwriting manual input', async () => {
+    const backend = mockApi()
+    backend.getLyrics.mockResolvedValue(success(null))
+    backend.requestLyrics.mockResolvedValue(success({ lyric: null, searching: false }))
+    const context = setup()
+    pinia = context.pinia
+    const wrapper = mountPanel(context.pinia)
+    await settle()
+    const title = () => wrapper.get('[data-testid="mortis-lyrics-search-title"]')
+    const artist = () => wrapper.get('[data-testid="mortis-lyrics-search-artist"]')
+    const source = () => wrapper.get('[data-testid="mortis-lyrics-source"]')
+    const inputValue = (selector: ReturnType<typeof title>) =>
+      (selector.element as HTMLInputElement).value
+    expect(inputValue(title())).toBe('Track 1')
+    expect(inputValue(artist())).toBe('Artist')
+
+    context.music.rememberTracks([
+      track(1, {
+        originalTitle: 'Original title',
+        translatedTitle: 'Translated title',
+        artist: 'New artist'
+      })
+    ])
+    await wrapper.vm.$nextTick()
+    expect(inputValue(title())).toBe('Original title')
+    expect(inputValue(artist())).toBe('New artist')
+
+    context.music.rememberTracks([
+      track(1, {
+        originalTitle: null,
+        translatedTitle: 'Translated title',
+        artist: 'New artist'
+      })
+    ])
+    await wrapper.vm.$nextTick()
+    expect(inputValue(title())).toBe('Translated title')
+
+    await title().setValue('Custom title')
+    await source().setValue('netease')
+    context.music.rememberTracks([
+      track(1, {
+        originalTitle: 'Updated original',
+        translatedTitle: 'Updated translation',
+        artist: 'Updated artist'
+      })
+    ])
+    await wrapper.vm.$nextTick()
+    expect(inputValue(title())).toBe('Custom title')
+    expect(inputValue(artist())).toBe('Updated artist')
+
+    await context.music.playQueuedTrack(2)
+    await settle()
+    expect(inputValue(title())).toBe('Track 2')
+    expect(inputValue(artist())).toBe('Artist')
+    expect((source().element as HTMLSelectElement).value).toBe('auto')
   })
 
   it('validates the manual editor, saves pasted lyrics and rejects oversized files', async () => {
@@ -900,6 +970,67 @@ describe('Lyrics panel', () => {
     expect(wrapper.find('[data-testid="mortis-lyrics-manual"]').exists()).toBe(false)
     expect(wrapper.get('[data-testid="mortis-lyrics-saved"]').text()).toContain('Lyrics saved.')
     expect(wrapper.text()).toContain('Pasted line')
+  })
+
+  it('enforces the lyric text character limit when importing and saving', async () => {
+    const backend = mockApi()
+    backend.getLyrics.mockResolvedValue(success(null))
+    backend.requestLyrics.mockResolvedValue(success({ lyric: null, searching: false }))
+    const saved = lyric(1, {
+      source: 'manual',
+      lrcText: 'a'.repeat(100_000),
+      translatedLrcText: null
+    })
+    backend.saveLyrics.mockResolvedValue(success(saved))
+    const context = setup()
+    pinia = context.pinia
+    const wrapper = mountPanel(context.pinia)
+    await settle()
+    await wrapper.get('[data-testid="mortis-lyrics-manual-toggle"]').trigger('click')
+    expect(wrapper.find('[data-testid="mortis-lyrics-manual-error"]').exists()).toBe(false)
+
+    // FileReader uses real asynchronous tasks in jsdom; advancing fake timers is not a completion signal.
+    vi.useRealTimers()
+    const input = wrapper.get('[data-testid="mortis-lyrics-file"]')
+    const tooLong = new File(['a'.repeat(100_001)], 'long.lrc', { type: 'text/plain' })
+    Object.defineProperty(input.element, 'files', { value: [tooLong], configurable: true })
+    await input.trigger('change')
+    await vi.waitFor(() =>
+      expect(wrapper.get('[data-testid="mortis-lyrics-manual-error"]').text()).toContain(
+        'Lyrics text cannot exceed 100,000 characters.'
+      )
+    )
+    expect(
+      (wrapper.get('[data-testid="mortis-lyrics-lrc"]').element as HTMLTextAreaElement).value
+    ).toBe('')
+    vi.useFakeTimers()
+
+    await wrapper.get('[data-testid="mortis-lyrics-lrc"]').setValue('b'.repeat(100_001))
+    await wrapper.get('[data-testid="mortis-lyrics-save"]').trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="mortis-lyrics-manual-error"]').text()).toContain(
+      'Lyrics text cannot exceed 100,000 characters.'
+    )
+    expect(backend.saveLyrics).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="mortis-lyrics-lrc"]').setValue('a'.repeat(100_000))
+    await wrapper.get('[data-testid="mortis-lyrics-translated"]').setValue('c'.repeat(100_001))
+    await wrapper.get('[data-testid="mortis-lyrics-save"]').trigger('click')
+    await settle()
+    expect(wrapper.get('[data-testid="mortis-lyrics-manual-error"]').text()).toContain(
+      'Lyrics text cannot exceed 100,000 characters.'
+    )
+    expect(backend.saveLyrics).not.toHaveBeenCalled()
+
+    await wrapper.get('[data-testid="mortis-lyrics-translated"]').setValue('')
+    await wrapper.get('[data-testid="mortis-lyrics-save"]').trigger('click')
+    await settle()
+    expect(backend.saveLyrics).toHaveBeenCalledExactlyOnceWith({
+      trackId: 1,
+      lrcText: 'a'.repeat(100_000),
+      translatedLrcText: null
+    })
+    expect(wrapper.get('[data-testid="mortis-lyrics-saved"]').text()).toContain('Lyrics saved.')
   })
 
   it('shows the preview notice instead of library lyrics while previewing', async () => {
@@ -964,5 +1095,153 @@ describe('Lyrics panel', () => {
     context.users.setUser(user(2))
     await wrapper.vm.$nextTick()
     expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('keeps the Manual badge and anti-overwrite state when an explicit source switch fails', async () => {
+    const backend = mockApi()
+    const manual = lyric(1, {
+      source: 'manual',
+      providerTrackId: null,
+      lrcText: '[00:01.00]Manual line'
+    })
+    backend.getLyrics.mockResolvedValue(success(manual))
+    backend.requestLyrics.mockResolvedValue(success({ lyric: manual, searching: false }))
+    const context = setup()
+    pinia = context.pinia
+    const wrapper = mountPanel(context.pinia)
+    await settle()
+    expect(wrapper.get('[data-testid="mortis-lyrics-source-badge"]').text()).toBe('Manual')
+
+    backend.searchLyrics.mockResolvedValueOnce(
+      success({ lyric: manual, outcome: 'not_found', errorCode: null, preserved: true })
+    )
+    await wrapper.get('select[data-testid="mortis-lyrics-source"]').setValue('qqmusic')
+    await wrapper.get('[data-testid="mortis-lyrics-search"]').trigger('submit')
+    await settle()
+    expect(context.music.lyrics).toEqual(manual)
+    expect(context.music.lyricSearching).toBe(false)
+    expect(context.music.lyricError).toBeNull()
+    expect(context.music.lyricSearchPreserved).toBe(true)
+    expect(wrapper.get('[data-testid="mortis-lyrics-source-badge"]').text()).toBe('Manual')
+    expect(wrapper.get('[data-testid="mortis-lyrics-preserved"]').text()).toContain(
+      'Your existing lyrics were kept.'
+    )
+
+    backend.searchLyrics.mockResolvedValueOnce(
+      success({ lyric: manual, outcome: 'error', errorCode: 'LYRIC_UNAVAILABLE', preserved: true })
+    )
+    await wrapper.get('[data-testid="mortis-lyrics-search"]').trigger('submit')
+    await settle()
+    expect(context.music.lyrics).toEqual(manual)
+    expect(context.music.lyricSearching).toBe(false)
+    expect(context.music.lyricError).toBe('LYRIC_UNAVAILABLE')
+    expect(context.music.lyricSearchPreserved).toBe(true)
+    expect(wrapper.get('[data-testid="mortis-lyrics-source-badge"]').text()).toBe('Manual')
+  })
+
+  it('converges loading and drops stale replies across rapid track switches', async () => {
+    const backend = mockApi(snapshot(1), [track(1), track(2), track(3)])
+    const state = backend.read()
+    state.state.queueTrackIds = [1, 2, 3]
+    const firstGet = delayed<IpcResponse<TrackLyricDTO | null>>()
+    const secondReq = delayed<IpcResponse<LyricRequestResultDTO>>()
+    const third = lyric(3, { lrcText: '[00:01.00]Track three' })
+    backend.getLyrics.mockImplementation(({ trackId }) => {
+      if (trackId === 1) return firstGet.promise
+      if (trackId === 2) return Promise.resolve(success(null))
+      return Promise.resolve(success(third))
+    })
+    backend.requestLyrics.mockImplementation(({ trackId }) => {
+      if (trackId === 2) return secondReq.promise
+      return Promise.resolve(
+        success<LyricRequestResultDTO>({ lyric: trackId === 3 ? third : null, searching: false })
+      )
+    })
+    const context = setup()
+    pinia = context.pinia
+    const { music } = context
+    await settle()
+    await music.playQueuedTrack(2)
+    await music.playQueuedTrack(3)
+    await settle()
+    expect(music.lyricTrackId).toBe(3)
+    expect(music.lyrics).toEqual(third)
+    expect(music.lyricLoading).toBe(false)
+    expect(music.lyricSearching).toBe(false)
+
+    firstGet.resolve(success(lyric(1)))
+    secondReq.resolve(success({ lyric: lyric(2), searching: true }))
+    backend.pushLyric(lyric(1, { status: 'instrumental' }))
+    backend.pushLyric(lyric(2, { status: 'instrumental' }))
+    await settle()
+    expect(music.lyrics).toEqual(third)
+    expect(music.lyricLoading).toBe(false)
+    expect(music.lyricSearching).toBe(false)
+  })
+
+  it('converges loading and searching when requestLyrics rejects without cached lyrics', async () => {
+    const backend = mockApi()
+    backend.getLyrics.mockResolvedValue(success(null))
+    backend.requestLyrics.mockRejectedValue(new Error('IPC destroyed'))
+    const context = setup()
+    pinia = context.pinia
+    const { music } = context
+    await settle()
+    expect(music.lyrics).toBeNull()
+    expect(music.lyricLoading).toBe(false)
+    expect(music.lyricSearching).toBe(false)
+    expect(music.lyricError).toBe('MUSIC_REQUEST_FAILED')
+  })
+
+  it('restores the underlying library lyrics without refetching after exiting preview', async () => {
+    const backend = mockApi()
+    const cached = lyric(1)
+    backend.getLyrics.mockResolvedValue(success(cached))
+    backend.requestLyrics.mockResolvedValue(success({ lyric: cached, searching: false }))
+    const context = setup()
+    pinia = context.pinia
+    const { music } = context
+    await settle()
+    const reads = backend.getLyrics.mock.calls.length
+    const requests = backend.requestLyrics.mock.calls.length
+    music.preview = preview()
+    await settle()
+    music.exitPreview()
+    await settle()
+    expect(music.lyrics).toEqual(cached)
+    expect(music.lyricTrackId).toBe(1)
+    expect(backend.getLyrics).toHaveBeenCalledTimes(reads)
+    expect(backend.requestLyrics).toHaveBeenCalledTimes(requests)
+  })
+
+  it('resets pending lyric operations and ignores late replies on disconnect', async () => {
+    const backend = mockApi()
+    const pendingRequest = delayed<IpcResponse<LyricRequestResultDTO>>()
+    const pendingSearch = delayed<IpcResponse<LyricSearchResultDTO>>()
+    backend.getLyrics.mockResolvedValue(success(null))
+    backend.requestLyrics.mockReturnValue(pendingRequest.promise)
+    backend.searchLyrics.mockReturnValue(pendingSearch.promise)
+    const context = setup()
+    pinia = context.pinia
+    const { music } = context
+    await settle()
+    expect(music.lyricLoading).toBe(true)
+    const searchPromise = music.searchLyrics({ source: 'netease' })
+    expect(music.lyricPending).toBe(true)
+    music.disconnect()
+    expect(music.lyricLoading).toBe(false)
+    expect(music.lyricSearching).toBe(false)
+    expect(music.lyricPending).toBe(false)
+    expect(music.lyrics).toBeNull()
+    pendingRequest.resolve(success({ lyric: lyric(1), searching: true }))
+    pendingSearch.resolve(
+      success({ lyric: lyric(1), outcome: 'matched', errorCode: null, preserved: false })
+    )
+    await expect(searchPromise).resolves.toBe(false)
+    await settle()
+    expect(music.lyrics).toBeNull()
+    expect(music.lyricLoading).toBe(false)
+    expect(music.lyricSearching).toBe(false)
+    expect(music.lyricPending).toBe(false)
   })
 })

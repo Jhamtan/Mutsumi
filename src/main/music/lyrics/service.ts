@@ -47,12 +47,20 @@ export interface LyricServiceOptions {
   onChange?: (userId: number, lyric: TrackLyricDTO) => void
 }
 
+interface AutoLookupSubscriber {
+  guard: OperationGuard
+  notify?: (lyric: TrackLyricDTO) => void
+}
+
 interface AutoLookupJob {
-  notify: Set<(lyric: TrackLyricDTO) => void>
+  /** Waiting windows; the job stays alive while at least one subscriber guard passes. */
+  subscribers: Set<AutoLookupSubscriber>
   /** Row timestamp observed at scheduling; null means the row did not exist yet. */
   updatedAt: number | null
   /** Set when a manual save or explicit search supersedes this lookup. */
   superseded: boolean
+  /** Set when a newer track lookup for the same account replaces this lookup. */
+  aborted: boolean
 }
 
 type LyricValues = Pick<
@@ -141,6 +149,8 @@ export class LyricService {
       return { track, row }
     })
     guard()
+    // The account plays one track at a time, so any other in-flight lookup is stale now.
+    this.abortOtherJobs(userId, trackId)
     const key = jobKey(userId, trackId)
     const current = row ? lyricDto(row) : null
     let job = this.jobs.get(key)
@@ -151,19 +161,21 @@ export class LyricService {
     }
     if (job) {
       if (this.shouldLookup(row)) {
-        if (notify) job.notify.add(notify)
+        this.subscribe(job, guard, notify)
         return { lyric: current, searching: true }
       }
       return { lyric: current, searching: false }
     }
     if (!this.shouldLookup(row)) return { lyric: current, searching: false }
     const next: AutoLookupJob = {
-      notify: new Set(notify ? [notify] : []),
+      subscribers: new Set(),
       updatedAt: row ? row.updatedAt.getTime() : null,
-      superseded: false
+      superseded: false,
+      aborted: false
     }
+    this.subscribe(next, guard, notify)
     this.jobs.set(key, next)
-    void this.runAutoLookup(userId, trackId, track, guard, next)
+    void this.runAutoLookup(userId, trackId, track, next)
     return { lyric: current, searching: true }
   }
 
@@ -298,13 +310,14 @@ export class LyricService {
     userId: number,
     trackId: number,
     track: MusicTrack,
-    guard: OperationGuard,
     job: AutoLookupJob
   ): Promise<void> {
     const key = jobKey(userId, trackId)
+    const guard = this.jobGuard(job)
     try {
       const result = await this.lookup(this.engineQuery(track), { source: 'auto' }, guard, trackId)
       guard()
+      let discardReason: string = 'stale'
       const saved = await this.library.write(guard, async (transaction) => {
         // The track may have been removed while the upstream request was in flight.
         const stillOwned = await MusicTrack.findOne({
@@ -312,20 +325,40 @@ export class LyricService {
           where: { id: trackId, userId },
           transaction
         })
-        if (!stillOwned) return null
+        if (!stillOwned) {
+          discardReason = 'track_removed'
+          return null
+        }
         const current = await MusicTrackLyric.findOne({
           where: { userId, trackId },
           transaction
         })
-        if (!this.canApplyAutoResult(current, job)) return null
+        if (!this.canApplyAutoResult(current, job)) {
+          discardReason = 'row_changed'
+          return null
+        }
         return lyricDto(await this.writeResult(userId, trackId, result, current, transaction))
       })
-      if (!saved || job.superseded) return
+      if (!saved) {
+        logger.warn('[Lyrics] Background lookup result discarded.', {
+          trackId,
+          reason: discardReason
+        })
+        return
+      }
+      if (job.aborted) return
+      if (job.superseded) {
+        logger.warn('[Lyrics] Background lookup result discarded.', {
+          trackId,
+          reason: 'superseded'
+        })
+        return
+      }
       guard()
       this.notify(job, saved)
     } catch (error) {
-      // A failed guard means the window or session that scheduled the lookup is gone.
-      if (this.isCancelled(guard)) return
+      // A cancelled, superseded or revoked lookup must not persist failures or log noise.
+      if (job.aborted || job.superseded || this.isCancelled(guard)) return
       logger.warn('[Lyrics] Background lookup failed.', {
         trackId,
         provider: null,
@@ -337,7 +370,7 @@ export class LyricService {
   }
 
   private canApplyAutoResult(current: MusicTrackLyric | null, job: AutoLookupJob): boolean {
-    if (job.superseded) return false
+    if (job.aborted || job.superseded) return false
     if (!current) return job.updatedAt === null
     // Manual content and already usable rows are never replaced by an automatic lookup.
     if (isUsable(current)) return false
@@ -398,6 +431,17 @@ export class LyricService {
   private supersedePending(userId: number, trackId: number): void {
     const job = this.jobs.get(jobKey(userId, trackId))
     if (job) job.superseded = true
+  }
+
+  /** Only one automatic lookup per account is active at a time. */
+  private abortOtherJobs(userId: number, trackId: number): void {
+    const activeKey = jobKey(userId, trackId)
+    const prefix = `${userId}:`
+    for (const [key, job] of this.jobs) {
+      if (key === activeKey || !key.startsWith(prefix)) continue
+      job.aborted = true
+      this.jobs.delete(key)
+    }
   }
 
   private async writeResult(
@@ -485,10 +529,39 @@ export class LyricService {
     }
   }
 
+  private subscribe(
+    job: AutoLookupJob,
+    guard: OperationGuard,
+    notify?: (lyric: TrackLyricDTO) => void
+  ): void {
+    job.subscribers.add(notify ? { guard, notify } : { guard })
+  }
+
+  /** The job survives while it is neither cancelled nor all waiting windows are gone. */
+  private jobGuard(job: AutoLookupJob): OperationGuard {
+    return () => {
+      if (job.aborted || job.superseded) {
+        throw new AppError('The lyric lookup was cancelled.', 'OPERATION_CANCELLED')
+      }
+      let lastError: unknown = null
+      for (const subscriber of job.subscribers) {
+        try {
+          subscriber.guard()
+          return
+        } catch (error) {
+          lastError = error
+        }
+      }
+      throw lastError ?? new AppError('The lyric lookup was cancelled.', 'OPERATION_CANCELLED')
+    }
+  }
+
   private notify(job: AutoLookupJob, lyric: TrackLyricDTO): void {
-    for (const listener of job.notify) {
+    for (const subscriber of job.subscribers) {
+      if (!subscriber.notify) continue
       try {
-        listener(lyric)
+        subscriber.guard()
+        subscriber.notify(lyric)
       } catch {
         // One window's failure must not prevent the other waiting windows from updating.
       }
